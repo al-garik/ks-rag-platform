@@ -6,7 +6,7 @@
 
 ## Approved Phase 0 / Phase 1 goals
 
-The owner-approved boundaries are recorded in [PHASE-0-1-PLAN-DECISION.md](PHASE-0-1-PLAN-DECISION.md); the [dependency graph](PHASE-0-1-DEPENDENCIES.md) owns the dependency and research-blocker details. G001 is next. Planning base: G000 integrated at `816f4715f314f42c26a2331eda5d443a3c38583e`; the exact post-closure base for G001 is recorded in its goal spec after the planning commit. The pre-existing `config/README.md` worktree modification is excluded from all planning commits.
+The owner-approved boundaries are recorded in [PHASE-0-1-PLAN-DECISION.md](PHASE-0-1-PLAN-DECISION.md); the [dependency graph](PHASE-0-1-DEPENDENCIES.md) owns the dependency and research-blocker details. G001 is next. Planning base: G000 integrated at `816f4715f314f42c26a2331eda5d443a3c38583e`; G001 dependency baseline: `d0a0fadc4a31ad7bf2cf7cd00b455186cdee7f30`. Start G001 from the latest integrated `main` state; the closure follow-up records this SHA and changes no G001 dependency. The pre-existing `config/README.md` worktree modification is excluded from all planning commits.
 
 | Goal | Type / outcome | Dependencies | State | Superpowers plan |
 |---|---|---|---|---|
@@ -36,4 +36,4 @@ Detailed executable implementation plans are intentionally deferred until their 
 - **Runtime validation remains open.** C1-C4 and M1-M12 feed [downstream research and implementation gates](G000-DECISION-PACKET.md#prioritized-dependency-order). This closure ran no service, endpoint, private-corpus or rendered UI acceptance tests. C5 verifies the current ignore rules with a real Docker build and synthetic data.
 - **Routing evidence.** The configured technical, architecture and UX delegates completed the design review. The exact primary model and reasoning effort could not be verified from available session metadata. The owner accepted this limitation.
 
-Next action: execute G001 in a fresh primary session from the exact post-planning integrated commit recorded in docs/execution/goals/G001.md. Read AGENTS.md, FOUNDATION.md, docs/DECISIONS.md, this ledger, docs/execution/goals/G001.md and its linked Superpowers plan, then applicable contracts. Do not repeat G000.
+Next action: execute G001 R12 in a fresh primary session from the latest integrated `main` state. Read AGENTS.md, FOUNDATION.md, docs/DECISIONS.md, this ledger, docs/execution/goals/G001.md and its linked Superpowers plan, then applicable contracts. Treat `d0a0fadc4a31ad7bf2cf7cd00b455186cdee7f30` as the exact planning/dependency baseline. Do not repeat G000 or begin application implementation.
