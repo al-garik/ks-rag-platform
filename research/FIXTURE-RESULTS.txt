@@ -1,0 +1,9 @@
+09b_table_ae_complex_periods.docx 4418bf4e7d67738d72942d287dc25737f665ac1044297c488f5f7d1e515cff1d
+a308212ac3efae22.json aabdc10d1b93a7ad634d291d81bc83bfe079e28a0cad61c40659ca9b05017e16
+0001_01d0b716c43d77bf.json 3e1aaade1d5c26c15d9d7ee4b796be227d9a323ae383ea23dcb6ead3ba9fd065
+09b_table_ae_complex_periods.R e8b9875c7bd3761fc4caebe02b33bf427a984b9cd2acb40c4041be7bdba73478
+physical rows/grid/merge elements: 27 8 10
+physical rows/grid/merge elements: 7 8 5
+Matched measure-bearing cells: 144 candidate typed observations: 216 headers: 6 spacers: 4
+Top-level subject counts: 18 (50.0%) 9 (25.0%) 22 (61.1%)
+PASS: fixture structural inspection only; not a parser or clinical validation.

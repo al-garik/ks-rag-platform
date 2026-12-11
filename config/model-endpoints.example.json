@@ -1,0 +1,252 @@
+{
+  "schema_version": 1,
+  "capacity_pools": [
+    {
+      "id": "chat-local",
+      "description": "Set shared pool ID if endpoints use same hardware",
+      "max_concurrent_requests": 1
+    },
+    {
+      "id": "embedding-local",
+      "description": "Set shared pool ID if endpoints use same hardware",
+      "max_concurrent_requests": 2
+    },
+    {
+      "id": "sparse-local",
+      "description": "Set shared pool ID if endpoints use same hardware",
+      "max_concurrent_requests": 1
+    },
+    {
+      "id": "rerank-local",
+      "description": "Set shared pool ID if endpoints use same hardware",
+      "max_concurrent_requests": 1
+    }
+  ],
+  "endpoints": [
+    {
+      "id": "chat-local",
+      "name": "chat-local",
+      "enabled": false,
+      "description": "Replace with actual authorized endpoint",
+      "base_url": "http://REPLACE-ME:8000/v1",
+      "adapter": "openai_chat",
+      "trust_class": "unverified",
+      "capacity_pool_id": "chat-local",
+      "max_concurrent_requests": 1,
+      "auth": {
+        "kind": "bearer",
+        "secret_env": "RAG_CHAT_API_KEY",
+        "header_name": null
+      },
+      "operation_paths": {
+        "chat": "chat/completions",
+        "models": "models"
+      },
+      "timeout_seconds": 120,
+      "retry_max": 2,
+      "rate_limits": {
+        "requests_per_minute": null,
+        "tokens_per_minute": null
+      },
+      "tls_verify": true
+    },
+    {
+      "id": "embedding-local",
+      "name": "embedding-local",
+      "enabled": false,
+      "description": "Replace with actual authorized endpoint",
+      "base_url": "http://REPLACE-ME:8001/v1",
+      "adapter": "openai_embeddings",
+      "trust_class": "unverified",
+      "capacity_pool_id": "embedding-local",
+      "max_concurrent_requests": 2,
+      "auth": {
+        "kind": "bearer",
+        "secret_env": "RAG_EMBED_API_KEY",
+        "header_name": null
+      },
+      "operation_paths": {
+        "embed": "embeddings"
+      },
+      "timeout_seconds": 120,
+      "retry_max": 2,
+      "rate_limits": {
+        "requests_per_minute": null,
+        "tokens_per_minute": null
+      },
+      "tls_verify": true
+    },
+    {
+      "id": "sparse-local",
+      "name": "sparse-local",
+      "enabled": false,
+      "description": "Replace with actual authorized endpoint",
+      "base_url": "http://REPLACE-ME:8002/v1",
+      "adapter": "provider_specific",
+      "trust_class": "unverified",
+      "capacity_pool_id": "sparse-local",
+      "max_concurrent_requests": 1,
+      "auth": {
+        "kind": "bearer",
+        "secret_env": "RAG_SPARSE_API_KEY",
+        "header_name": null
+      },
+      "operation_paths": {
+        "sparse": "REPLACE-ME"
+      },
+      "timeout_seconds": 120,
+      "retry_max": 2,
+      "rate_limits": {
+        "requests_per_minute": null,
+        "tokens_per_minute": null
+      },
+      "tls_verify": true
+    },
+    {
+      "id": "rerank-local",
+      "name": "rerank-local",
+      "enabled": false,
+      "description": "Replace with actual authorized endpoint",
+      "base_url": "http://REPLACE-ME:8003/v1",
+      "adapter": "provider_specific",
+      "trust_class": "unverified",
+      "capacity_pool_id": "rerank-local",
+      "max_concurrent_requests": 1,
+      "auth": {
+        "kind": "bearer",
+        "secret_env": "RAG_RERANK_API_KEY",
+        "header_name": null
+      },
+      "operation_paths": {
+        "rerank": "REPLACE-ME"
+      },
+      "timeout_seconds": 120,
+      "retry_max": 2,
+      "rate_limits": {
+        "requests_per_minute": null,
+        "tokens_per_minute": null
+      },
+      "tls_verify": true
+    }
+  ],
+  "models": [
+    {
+      "id": "chat-local-model",
+      "endpoint_id": "chat-local",
+      "enabled": false,
+      "display_name": "REPLACE-ME",
+      "description": "Describe use and known limitations",
+      "provider_model_id": "REPLACE-ME",
+      "revision": null,
+      "capabilities": [
+        "chat"
+      ],
+      "max_concurrent_requests": 1,
+      "limits": {
+        "context_tokens": null,
+        "output_tokens": null,
+        "input_tokens": null,
+        "batch_items": null
+      },
+      "parameters": {},
+      "parameter_mapping": {},
+      "embedding": null,
+      "sparse": null,
+      "rerank": null,
+      "chat": {
+        "tool_calling": null,
+        "structured_output": null,
+        "vision": null
+      }
+    },
+    {
+      "id": "embedding-local-model",
+      "endpoint_id": "embedding-local",
+      "enabled": false,
+      "display_name": "REPLACE-ME",
+      "description": "Describe use and known limitations",
+      "provider_model_id": "REPLACE-ME",
+      "revision": null,
+      "capabilities": [
+        "dense_embedding"
+      ],
+      "max_concurrent_requests": 2,
+      "limits": {
+        "context_tokens": null,
+        "output_tokens": null,
+        "input_tokens": null,
+        "batch_items": null
+      },
+      "parameters": {},
+      "parameter_mapping": {},
+      "embedding": {
+        "dimension": null,
+        "metric": null,
+        "normalize": null,
+        "query_prefix": null,
+        "document_prefix": null
+      },
+      "sparse": null,
+      "rerank": null,
+      "chat": null
+    },
+    {
+      "id": "sparse-local-model",
+      "endpoint_id": "sparse-local",
+      "enabled": false,
+      "display_name": "REPLACE-ME",
+      "description": "Describe use and known limitations",
+      "provider_model_id": "REPLACE-ME",
+      "revision": null,
+      "capabilities": [
+        "sparse_embedding"
+      ],
+      "max_concurrent_requests": 1,
+      "limits": {
+        "context_tokens": null,
+        "output_tokens": null,
+        "input_tokens": null,
+        "batch_items": null
+      },
+      "parameters": {},
+      "parameter_mapping": {},
+      "embedding": null,
+      "sparse": {
+        "format": null,
+        "vocabulary_revision": null,
+        "query_document_mode": null
+      },
+      "rerank": null,
+      "chat": null
+    },
+    {
+      "id": "rerank-local-model",
+      "endpoint_id": "rerank-local",
+      "enabled": false,
+      "display_name": "REPLACE-ME",
+      "description": "Describe use and known limitations",
+      "provider_model_id": "REPLACE-ME",
+      "revision": null,
+      "capabilities": [
+        "rerank"
+      ],
+      "max_concurrent_requests": 1,
+      "limits": {
+        "context_tokens": null,
+        "output_tokens": null,
+        "input_tokens": null,
+        "batch_items": null
+      },
+      "parameters": {},
+      "parameter_mapping": {},
+      "embedding": null,
+      "sparse": null,
+      "rerank": {
+        "response_format": null,
+        "score_semantics": null,
+        "max_documents": null
+      },
+      "chat": null
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.worktrees/
+__pycache__/
+*.pyc
+playwright-report/
+test-results/
+
+config/*.local.json
+config/*.local.env
+.runtime/
+.local/
+*.secret
+
+# Confidential owner-provided corpus and all derived test material
+/test-corpus/
+/test-corpus-results/

@@ -1,0 +1,12 @@
+# Project overrides only. Keep the existing ksai-sub provider and global agents.
+model = "gpt-6-luna"
+model_reasoning_effort = "medium"
+
+[features]
+goals = true
+
+[agents]
+max_concurrent_threads_per_session = 3
+
+[mcp_servers.playwright]
+enabled = true

@@ -1,0 +1,9 @@
+test-corpus
+test-corpus-results
+.env
+.env.*
+config/*.local.json
+.git
+node_modules
+.runtime
+.local
