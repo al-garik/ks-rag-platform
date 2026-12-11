@@ -20,15 +20,17 @@ The owner-approved boundaries are recorded in [PHASE-0-1-PLAN-DECISION.md](PHASE
 | [G008](goals/G008.md) | Research: R09 uncertain-send capacity | G002 | Proposed | Independent of G007; fake provider; strict D36 criteria |
 | [G009](goals/G009.md) | Research: early R14 authorization/egress | G001, G002 | Proposed | Full restore remains later |
 | [G010](goals/G010.md) | Research: narrow R03/R10 namespace path | G001, G002 | Proposed | No Data API freeze |
-| [G011](goals/G011.md) | Implementation: identity/session foundation | G002, G004, G009 | Proposed | Admin UI is G018 |
+| [G011](goals/G011.md) | Implementation: identity/session foundation | G002, G004, G009, G019 | Proposed | Admin UI is G018 |
 | [G012](goals/G012.md) | Implementation: collection provisioning/deletion saga | G005, G010, G011, G017 | Proposed | Shared lifecycle/recovery owner is G017 |
 | [G013](goals/G013.md) | Implementation: safe catalog and collection grants/access | G004, G009, G011, G012, G017, G018 | Proposed | Uses shared authorized event delivery |
-| [G014](goals/G014.md) | Implementation: persistent model/tool endpoint registry | G001, G011, G016, G018 | Proposed | Gateway/admission owner is G016 |
+| [G014](goals/G014.md) | Implementation: persistent model/tool endpoint registry | G001, G011, G016, G018, G019 | Proposed | Gateway/admission owner is G016 |
 | [G015](goals/G015.md) | Implementation: synthetic durable job vertical | G004, G008, G011, G016, G017 | Proposed | Extends G017; calls G016; queue/wakeup selected by G007 through G017 |
-| [G016](goals/G016.md) | Implementation: sole Model Gateway/admission/effect owner | G001, G002, G008, G017 | Proposed | Validates G017 job fences; critical Sol review via principal_reviewer |
-| [G017](goals/G017.md) | Implementation: sole Job Manager/event/SSE owner | G002, G007, G009, G011 | Proposed | Consumed by G012/G013/G015 |
+| [G016](goals/G016.md) | Implementation: sole Model Gateway/admission/effect owner | G001, G002, G008, G017, G019 | Proposed | Validates G017 job fences; critical Sol review via principal_reviewer |
+| [G017](goals/G017.md) | Implementation: sole Job Manager/event/SSE owner | G002, G007, G009, G011, G019 | Proposed | Consumed by G012/G013/G015 |
 | [G018](goals/G018.md) | Implementation: admin user/team/platform-role UI | G004, G011 | Proposed | Collection grants remain G013 |
-Detailed executable implementation plans are intentionally deferred until their preceding research decisions and, for UI, owner visual approval are available. Each goal runs in a fresh primary session on an integrated commit; parallel research may use isolated worktrees and the agreed test slot only.
+| [G019](goals/G019.md) | Research/decision: PostgreSQL access and migration tooling | G002; before persistent control-plane schema implementation | Proposed | Evaluate SQLAlchemy Core/ORM, Alembic and proportionate alternatives; no custom framework by default |
+| [G020](goals/G020.md) | Research/decision: blob-storage backend behind stable interface | G002 plus ingestion-format/storage requirements; before ingestion depends on persistent blob storage | Proposed | Compare managed filesystem and proportionate service options; no implementation in G001/G002 |
+Detailed executable implementation plans are intentionally deferred until their preceding research decisions and, for UI, owner visual approval are available. G019 is a prerequisite before any persistent control-plane schema/migration implementation; G020 is a prerequisite before ingestion depends on persistent blob storage. Each goal runs in a fresh primary session on an integrated commit; parallel research may use isolated worktrees and the agreed test slot only.
 
 ## G000 closure evidence
 
@@ -36,4 +38,4 @@ Detailed executable implementation plans are intentionally deferred until their 
 - **Runtime validation remains open.** C1-C4 and M1-M12 feed [downstream research and implementation gates](G000-DECISION-PACKET.md#prioritized-dependency-order). This closure ran no service, endpoint, private-corpus or rendered UI acceptance tests. C5 verifies the current ignore rules with a real Docker build and synthetic data.
 - **Routing evidence.** The configured technical, architecture and UX delegates completed the design review. The exact primary model and reasoning effort could not be verified from available session metadata. The owner accepted this limitation.
 
-Next action: start G002 in a fresh session from the integrated G001 decision commit. Verify the owner-device LAN preview and HMR on port 5173; then continue the bounded managed service/runtime work using the exact pins in ADR-0002. Do not add application features or expose backend/stateful service ports.
+G001 remains complete. Next: prepare and activate G002 in a fresh session from the integrated documentation closure commit; G002 must verify owner-device HTTP LAN reachability/HMR and establish the reproducible managed environment. G002 remains unstarted here. G019 gates persistent control-plane schema/migration implementation; G020 gates persistent blob-storage dependency before ingestion. Do not add application functionality or expose backend/stateful service ports as part of this documentation closure.

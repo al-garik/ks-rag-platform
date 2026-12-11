@@ -10,6 +10,10 @@
 
 This supports only the minimal G002 development environment and initial bounded probes. The recommendations and LAN preview scope were approved by the owner on 2026-12-11. No application code, product endpoint, credential, private corpus content, or global Codex configuration was touched.
 
+## Owner clarification after G001 acceptance
+
+The following owner clarification supersedes any narrower proposed preview constraint in this historical research record: direct HTTP access to frontend ports 5173/5174 over the trusted home LAN is approved for ordinary application development and testing, including authentication and private-corpus workflows. No TLS, proxy, tunnel, VPN, private DNS, additional firewall rules or IP allowlists are prerequisites. G002 must verify actual owner-device reachability and HMR. Preserve product security guarantees and keep any HTTP-specific cookie/transport settings explicitly development-only; production HTTPS and deployment hardening remain release requirements. Backend/stateful ports remain internal by default. This clarification does not change recorded G001 measurements or reopen its research.
+
 ## Baseline reconciliation
 
 `git rev-parse d0a0fadc4a31ad7bf2cf7cd00b455186cdee7f30` returned the full SHA recorded by G001. `git merge-base HEAD d0a0fadc4a31ad7bf2cf7cd00b455186cdee7f30` returned the same SHA, and Git history places it in current `main` ancestry. The goal's note that latest `main` adds “only the closure metadata” is imprecise: descendants include `816f471` (G000 review closure), `0a1c11a` (pins the baseline SHA), and `b960a5f` (clarifies endpoint secret loading). Their net changes after the dependency baseline are documentation only, including the C5 evidence and endpoint-bootstrap clarification. No dependency or implementation changes intervene. Work therefore started from latest integrated `main`, retaining `d0a0fad…` as the exact planning/dependency baseline.
@@ -67,16 +71,16 @@ PostgreSQL 18.7 is the mature supported line; 19.0 is newly released and unneces
 
 ## Preview, process ownership and ports
 
-**Proposed transport (owner-approved direction):** expose the Vite frontend directly on the agreed trusted LAN interface for direct browser access. Keep the dev frontend on 5173 and isolated test frontend on 5174; set `strictPort=true` and bind to the LAN interface address. Vite allows IP Host headers by default; if using a private DNS alias, allow only that exact host and never set `allowedHosts: true`. HMR WebSocket uses the same origin. Vite proxies `/api` to backend `127.0.0.1:8080`; backend and databases remain loopback/Compose-internal and are not LAN-published. The LAN exposure is for frontend preview only and does not replace product login/session authorization.
+**G001 proposal (clarified by the owner after acceptance):** expose Vite directly over HTTP on the trusted home LAN at 5173 (development) and 5174 (isolated test), with `strictPort=true` and same-origin HMR. Direct HTTP is approved for ordinary application development/testing, including authenticated flows and private-corpus workflows. Binding to `0.0.0.0` or the appropriate LAN interface is acceptable; no Host/IP allowlist or other extra network restriction is required absent concrete need. Vite proxies `/api` to backend 8080; backend and stateful services remain internal by default. Application authorization and confidentiality remain required. Development-specific HTTP cookie/transport settings must not become production defaults; production HTTPS/hardening is a release gate. G001 did not verify owner-device reachability or HMR; G002 owns that acceptance.
 
 | Role | Port | Proposed binding |
 |---|---:|---|
-| Dev frontend | 5173 | Agreed trusted LAN interface; Vite strict port and Host allowlist |
+| Dev frontend | 5173 | `0.0.0.0` or appropriate LAN interface; Vite strict port |
 | Dev backend | 8080 | Loopback or Compose-internal; same-origin proxy |
-| Isolated test frontend | 5174 | Agreed trusted LAN interface when needed; isolated test state |
+| Isolated test frontend | 5174 | `0.0.0.0` or appropriate LAN interface when needed; isolated test state |
 | Isolated test backend | 8081 | Loopback or test-network internal |
 
-No database, queue or object-service host port is public. G002 must record the active private LAN address/origin in local `.runtime/`, use owned managed processes, and verify browser access and HMR from the owner's device. Network/firewall reachability and HMR are NOT RUN here. If the agreed LAN does not reach the host, do not choose a fallback port or expose backend/data services; return with that blocker. The preview may be unauthenticated until product authentication exists; in that state it must contain only synthetic/public content and no credentials, confidential collections or real endpoint interactions. HTTP preview does not authorize sending secrets over the LAN.
+No database, queue or object-service host port is published. G002 records the active LAN address/origin in local `.runtime/`, uses owned managed processes, and verifies browser access and HMR from the owner's device. Network reachability and HMR were NOT RUN in G001. Do not choose a fallback port or expose backend/data services to work around an implementation defect. Product authentication and authorization apply to actual workflows; the approved HTTP transport does not authorize exposing credentials in browser bundles, static files or logs.
 
 ## Endpoint bootstrap convention
 
@@ -124,7 +128,7 @@ G001 decision research is complete and owner-approved. Runtime reachability/HMR 
 - Fixed ports are free now, but this is point-in-time. G002 must recheck ownership and never choose fallback ports or stop an unknown process.
 - Owner browser reachability and HMR are untested; SSH presence alone does not establish owner access.
 - ClickHouse CPU feature support is unverified. Service pulls, full transitive license scans, actual resource ceilings and readiness probes have not run.
-- `psycopg` LGPL-3.0 is a future R15 sign-off; TypeScript 7 compatibility is unverified; Docling standard-extra footprint/model-license implications are unmeasured.
+- At G001 time, `psycopg` LGPL-3.0 was flagged for review before the provisional LangGraph checkpointer choice. The owner later clarified that LGPL is permitted when obligations are met; do not treat it as categorically excluded or requiring special approval. G019 evaluates PostgreSQL driver/tooling compatibility where justified. TypeScript 7 compatibility is unverified; Docling standard-extra footprint/model-license implications are unmeasured.
 - PostgreSQL-first dispatch remains the G000 baseline. Valkey is only an optional candidate. No queue, event, job, session, API, identity or storage contract is selected.
 - No secrets, private corpus data, product endpoints or global Codex configuration values were disclosed or used.
 
@@ -174,9 +178,9 @@ G002 starts from the integrated G001 decision commit. Its plan must:
 2. Pull only the accepted PostgreSQL 18.7, ArcadeDB 26.12.1 and ClickHouse 26.11.16.15 images; verify amd64 child digests/licenses. Add Valkey 9.2.2 only behind an explicit isolated optional profile. No database or queue port is public.
 3. Confirm ClickHouse CPU support; test service readiness; record resource limits and observe combined memory/disk. No product probes.
 4. Preserve ports 5173/8080 and 5174/8081 with strict no-fallback behavior, managed project-owned process records, isolated test volumes/project name and one healthy dev preview.
-5. Bind only the Vite preview to the agreed private LAN interface; validate owner-device browser access, Host allowlist, login origin and HMR. If network policy blocks this, return to the owner rather than exposing backend/data services or choosing another port.
+5. Bind Vite to `0.0.0.0` or the appropriate LAN interface on the approved fixed ports; verify owner-device browser access, login origin and HMR in G002. No added firewall rule or Host/IP allowlist is a prerequisite.
 6. Preserve root exclusions and prove effective contexts with synthetic sentinels for every actual G002 build context. Never include local endpoint files or private corpus.
 7. Treat `model-endpoints.local.json` as seed input only; load its env file only through an explicit trusted process loader. No startup import, activation, real credentials or endpoint calls.
-8. Leave shared component selection to G003/R11 and parser/runtime/queue/API/identity contracts to their research goals. Record license approval for psycopg before R15 adds it.
+8. Leave shared component selection to G003/R11 and parser/runtime/queue/API/identity contracts to their research goals. `asyncpg` remains approved for G002; LGPL libraries may be used when obligations are met, and driver reassessment belongs to justified later engineering such as LangGraph persistence.
 
 G001 is complete after owner approval. G002 remains proposed and was not started in this session.

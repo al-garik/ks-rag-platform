@@ -25,13 +25,13 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | D19 | Provisional | Modular backend, workers, Compose, React/TS/Vite, declarative forms + reviewed compiled contributions |
 | D20 | Provisional | One active dense and sparse profile per collection; independent retrieval strategy |
 | D21 | Provisional | Strictest sensitivity for session/history/output, external web tools blocked in confidential sessions; safe catalog fields |
-| D22 | Open | Backend language/framework, object store, auth implementation, exact queue library, UI libs and versions |
+| D22 | Open | Auth implementation, exact queue library, UI libraries and versions, and object-storage backend; G001 accepts the backend/frontend stack and service pins in ADR-0002 |
 | D23 | Open | Atomic visibility/index isolation and read snapshot protocol, proven with actual ArcadeDB version |
 | D24 | Open | Model/encoder/rerank/parser selection, RU analyzers, retrieval strategy defaults, performance targets |
 | D25 | Open | Retention defaults, resource quotas, backup schedule and measured RPO/RTO. Endpoint-specific exceptions may be proposed under D36. |
 | D26 | Rejected v1 | DuckDB comparison, separate vector DB by default, graph federation, executing uploaded code, arbitrary SQL, global entity auto-merge |
 | D27 | Deferred | Third-party plugin sandbox, generated Python runtime, full release snapshots, distributed HA, advanced evaluation studio |
-| D28 | Accepted | Dedicated development machine, managed owned processes, hot reload and owner preview. Development frontend/backend 5173/8080, isolated test frontend/backend 5174/8081. G001 selects trusted-network preview transport and browser authentication. |
+| D28 | Accepted | Dedicated development machine, managed owned processes, hot reload and owner preview. Development frontend/backend 5173/8080, isolated test frontend/backend 5174/8081. G001 selects direct HTTP over the trusted LAN; product authentication remains an application requirement implemented from G011. |
 | D29 | Accepted | Local test endpoint bootstrap transitioning to persistent UI-managed registry; separate from Codex provider |
 | D30 | Provisional | Existing eight global agents, Luna default, Max/Flash implementation, Terra UX, Sol critical escalation; three project threads; Playwright MCP enabled |
 | D31 | Accepted | Owner-provided private real-study corpus under test-corpus/ for applicable testing; never commit corpus or sensitive derivatives |
@@ -41,8 +41,12 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | D35 | Accepted | Current authorization and classification take precedence over execution snapshots. Lineage, bounded retention, non-content-bearing tombstones and honest reproducibility status are required. Quarantine restores until security, deletion, credentials and runnable work are reconciled. Numeric defaults remain open under D25. |
 | D36 | Accepted | Strict fail-closed admission by default for uncertain provider requests, across aliases and configuration revisions. Release after confirmed termination or verified, audited operator reset. Other policies are explicit, endpoint-specific, configurable and subject to owner approval of residual risk. |
 | D37 | Accepted | Platform owns authorization, model gateway, knowledge access, tool registry, job management and working space. Runtime contracts support advanced workflows and recovery. Agent engine selection stays provisional under D33. |
-| D38 | Accepted | G001 development stack and service image pins, direct LAN access limited to Vite ports 5173/5174, backend/stateful ports internal, and explicit local endpoint seed/secret loading. See [ADR-0002](../decisions/ADR-0002-G001-STACK-AND-PREVIEW.md). |
+| D38 | Accepted | G001 development stack and service image pins, owner-approved direct HTTP LAN access to Vite ports 5173/5174 for ordinary authenticated/confidential development workflows, backend/stateful ports internal by default, explicit development-only transport settings, production HTTPS/hardening at release, and explicit local endpoint seed/secret loading. See [ADR-0002](../decisions/ADR-0002-G001-STACK-AND-PREVIEW.md). |
 
 [ADR-0001](../decisions/ADR-0001-G000-OWNER-DECISION.md) records accepted G000 direction. D14 remains provisional. Investigate PostgreSQL-first dispatch as the comparison baseline and prefer Valkey where verified benefits justify it. Direct LangGraph leads R15. Neither investigation changes required behavior.
 
 D14-D21 remain provisional implementation choices subject to D34-D37. D23 blocks release of affected retrieval capabilities. D29 seed field names remain proposed defaults. Verify D30 against the installed CLI and provider.
+
+Before persistent control-plane schema/migration implementation, G019 evaluates established PostgreSQL access and migration tooling, including SQLAlchemy Core/ORM and Alembic. Before ingestion requires blob storage, G020 selects a proportionate backend behind a stable interface, including managed filesystem and service options. Neither gate reopens G001 or implements its component.
+
+Prefer commercially usable open-source dependencies. LGPL licensing is permitted when applicable obligations are met; do not reject suitable established dependencies or create replacements solely to avoid LGPL. `asyncpg` remains approved for G002; revisit PostgreSQL driver choice only when subsequent engineering justifies it, including agent-runtime persistence.
