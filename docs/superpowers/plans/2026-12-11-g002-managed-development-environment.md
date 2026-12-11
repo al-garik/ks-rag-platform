@@ -74,7 +74,7 @@
 - [x] Test safe occupied-port behavior and test-project isolation/cleanup without disturbing preview data.
 - [x] Obtain independent Luna code/QA review and Terra review of the rendered status UI; fix material findings and rerun affected checks.
 - [x] Ask the owner to open the LAN URL from their device and confirm page plus HMR; record owner confirmation separately from local browser evidence.
-- [ ] Update goal/index with exact commands, PASS/FAIL/BLOCKED/NOT RUN results, commit and remaining limitations; verify staged paths and secret/corpus exclusions before the reviewed integration commit.
+- [x] Update goal/index with exact commands, PASS/FAIL/BLOCKED/NOT RUN results, commit and remaining limitations; verify staged paths and secret/corpus exclusions before the reviewed integration commit.
 
 ## Activation
 
@@ -92,4 +92,5 @@
 - Browser evidence is in `docs/execution/reviews/G002/`. The 390 px layout has no horizontal overflow. Frontend HMR updated the page after the responsive CSS fix; backend reload replaced its worker after a source edit. Reversed concurrent health responses retained the latest result in both orderings, and retry recovered.
 - The independent code review findings were corrected: a mismatched process-group leader now blocks signaling; dev-up requires both app processes; multi-file Compose labels are read structurally; memory limits fit the current host; shutdown verifies agreed ports are released before clearing ownership. Lifecycle tests no longer write the live ownership ledger. The independent UX review's stale-response finding was corrected and its follow-up passed.
 - Accepted manifest index digests were used. Pulled PostgreSQL linux/amd64 child digest differed from the G001 registry snapshot (`d85ae67fe12097155adffdb34affff847446a61d4a0a778179bc648324c1a1af` vs recorded `21972f924ebcc8ab732377382b38f1c8e192ec060c4a6e52fe6f593ee9b52272`); the accepted parent index digest and pinned tag are unchanged. Other pulled image child digests matched G001 evidence. CPU is x86_64 with ClickHouse's required x86-64-v3 feature set. Service licenses remain those recorded in the G001 R12 evidence: PostgreSQL License, ArcadeDB/ClickHouse Apache-2.0, Valkey BSD-3-Clause.
-- **Owner-device check: PENDING.** Local browser and LAN-bound listener checks pass; owner confirmation of reachability and HMR is still required before G002 can be marked accepted. The preview remains running at the ignored runtime origin; open it from a device on the same LAN and confirm the page shows `Backend health: OK`, then keep the tab open while making a harmless edit in `frontend/src/styles.css` to verify HMR.
+- **Owner-device check: PASS.** The owner confirmed the LAN preview loaded with backend health `OK` and confirmed the temporary CSS outline appeared on the owner device. The temporary probe was reverted.
+- **Integration: PASS.** Implementation integrated on `main` as `12b2b720522da0b5c568f1d99a560a1da19eb165`; all required checks reran green on that commit. Closure record is updated in G002 and the execution index.
