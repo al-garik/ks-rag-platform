@@ -11,7 +11,7 @@ The owner-approved boundaries are recorded in [PHASE-0-1-PLAN-DECISION.md](PHASE
 | Goal | Type / outcome | Dependencies | State | Superpowers plan |
 |---|---|---|---|---|
 | [G001](goals/G001.md) | Research: R12 bounded environment decision | G000 | Complete (owner accepted) | [plan](../superpowers/plans/2026-12-11-g001-environment-decision.md) |
-| [G002](goals/G002.md) | Implementation: minimal managed app, services and fixed-port owner preview | G001 | Proposed | Detailed plan after G001 decisions |
+| [G002](goals/G002.md) | Implementation: minimal managed app, services and fixed-port owner preview | G001 | Review (owner-device acceptance pending) | [plan](../superpowers/plans/2026-12-11-g002-managed-development-environment.md) |
 | [G003](goals/G003.md) | Research: R11 workflow/component evaluation in the managed app | G001, G002 | Proposed | [plan](../superpowers/plans/2026-12-11-g003-ui-component-research.md) |
 | [G004](goals/G004.md) | Implementation: reusable Design System and application shell | G002, G003; owner preview/visual approval | Proposed | Detailed plan after R11 result |
 | [G005](goals/G005.md) | Research: R01 ArcadeDB namespace capabilities | G001, G002 | Proposed | Candidate first: ArcadeDB 26.12.1 |

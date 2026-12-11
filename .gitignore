@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 node_modules/
+dist/
 .worktrees/
 __pycache__/
 *.pyc

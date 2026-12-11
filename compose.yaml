@@ -1,0 +1,123 @@
+name: ks-rag-dev
+
+x-resources:
+  postgres: &postgres-resources
+    limits:
+      cpus: "2"
+      memory: 1g
+  arcadedb: &arcadedb-resources
+    limits:
+      cpus: "4"
+      memory: 2g
+  clickhouse: &clickhouse-resources
+    limits:
+      cpus: "4"
+      memory: 2g
+  valkey: &valkey-resources
+    limits:
+      cpus: "1"
+      memory: 256m
+
+services:
+  postgres:
+    image: postgres:18.7-alpine3.24@sha256:ac1095d3d8f13389d89c7e136adc59e9052b550bb5be1cd5f32348e81502a35a
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rag}
+      POSTGRES_DB: ${POSTGRES_DB:-rag}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing POSTGRES_PASSWORD; lifecycle commands supply a generated 0600 .runtime/<project>-db.env via --env-file}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+    restart: unless-stopped
+    deploy:
+      resources: *postgres-resources
+
+  arcadedb:
+    image: arcadedata/arcadedb:26.12.1@sha256:6d1f66511614d59c8d696963eefb6be176bc65d23986df2c66d99871c02f4892
+    environment:
+      ARCADEDB_SETTINGS: -Darcadedb.server.rootPassword=${ARCADEDB_ROOT_PASSWORD:?missing ARCADEDB_ROOT_PASSWORD; lifecycle commands supply a generated 0600 .runtime/<project>-db.env via --env-file}
+    volumes:
+      - arcadedb-config:/home/arcadedb/config
+      - arcadedb-databases:/home/arcadedb/databases
+      - arcadedb-replication:/home/arcadedb/replication
+      - arcadedb-backups:/home/arcadedb/backups
+      - arcadedb-log:/home/arcadedb/log
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:2480/api/v1/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+      start_period: 30s
+    restart: unless-stopped
+    deploy:
+      resources: *arcadedb-resources
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.11.16.15@sha256:c022323edbf6b5ca624226ba3f8b0aa7065ad8ce7ff907f9c66e61c0e7982e5d
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-rag}
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-rag}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?missing CLICKHOUSE_PASSWORD; lifecycle commands supply a generated 0600 .runtime/<project>-db.env via --env-file}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    cap_add:
+      - SYS_NICE
+      - NET_ADMIN
+      - IPC_LOCK
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null \"http://localhost:8123/ping\""]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+    restart: unless-stopped
+    deploy:
+      resources: *clickhouse-resources
+
+  valkey:
+    image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+    profiles: ["queue-candidate"]
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+    deploy:
+      resources: *valkey-resources
+
+networks:
+  default:
+    internal: true
+
+volumes:
+  pgdata:
+    name: ks-rag-dev-pgdata
+  arcadedb-config:
+    name: ks-rag-dev-arcadedb-config
+  arcadedb-databases:
+    name: ks-rag-dev-arcadedb-databases
+  arcadedb-replication:
+    name: ks-rag-dev-arcadedb-replication
+  arcadedb-backups:
+    name: ks-rag-dev-arcadedb-backups
+  arcadedb-log:
+    name: ks-rag-dev-arcadedb-log
+  clickhouse-data:
+    name: ks-rag-dev-clickhouse-data
+  valkey-data:
+    name: ks-rag-dev-valkey-data

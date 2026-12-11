@@ -1,0 +1,44 @@
+name: ks-rag-test
+
+services:
+  postgres:
+    restart: "no"
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+  arcadedb:
+    restart: "no"
+    volumes:
+      - arcadedb-config:/home/arcadedb/config
+      - arcadedb-databases:/home/arcadedb/databases
+      - arcadedb-replication:/home/arcadedb/replication
+      - arcadedb-backups:/home/arcadedb/backups
+      - arcadedb-log:/home/arcadedb/log
+
+  clickhouse:
+    restart: "no"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+
+  valkey:
+    restart: "no"
+    volumes:
+      - valkey-data:/data
+
+volumes:
+  pgdata:
+    name: ks-rag-test-pgdata
+  arcadedb-config:
+    name: ks-rag-test-arcadedb-config
+  arcadedb-databases:
+    name: ks-rag-test-arcadedb-databases
+  arcadedb-replication:
+    name: ks-rag-test-arcadedb-replication
+  arcadedb-backups:
+    name: ks-rag-test-arcadedb-backups
+  arcadedb-log:
+    name: ks-rag-test-arcadedb-log
+  clickhouse-data:
+    name: ks-rag-test-clickhouse-data
+  valkey-data:
+    name: ks-rag-test-valkey-data

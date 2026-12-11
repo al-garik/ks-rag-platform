@@ -1,0 +1,28 @@
+{
+  "name": "ks-rag-platform-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": "24.23.0"
+  },
+  "scripts": {
+    "dev": "vite --config frontend/vite.config.ts",
+    "dev:test": "vite --config frontend/vite.config.ts --mode test",
+    "build": "tsc -p frontend/tsconfig.json && vite build --config frontend/vite.config.ts",
+    "preview": "vite preview --config frontend/vite.config.ts",
+    "test:config": "node --test frontend/vite.config.test.mjs",
+    "test:e2e": "node --test \"frontend/tests/e2e/*.test.mjs\""
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
+  }
+}
