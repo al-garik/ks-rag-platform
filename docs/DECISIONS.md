@@ -41,6 +41,7 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | D35 | Accepted | Current authorization and classification take precedence over execution snapshots. Lineage, bounded retention, non-content-bearing tombstones and honest reproducibility status are required. Quarantine restores until security, deletion, credentials and runnable work are reconciled. Numeric defaults remain open under D25. |
 | D36 | Accepted | Strict fail-closed admission by default for uncertain provider requests, across aliases and configuration revisions. Release after confirmed termination or verified, audited operator reset. Other policies are explicit, endpoint-specific, configurable and subject to owner approval of residual risk. |
 | D37 | Accepted | Platform owns authorization, model gateway, knowledge access, tool registry, job management and working space. Runtime contracts support advanced workflows and recovery. Agent engine selection stays provisional under D33. |
+| D38 | Accepted | G001 development stack and service image pins, direct LAN access limited to Vite ports 5173/5174, backend/stateful ports internal, and explicit local endpoint seed/secret loading. See [ADR-0002](../decisions/ADR-0002-G001-STACK-AND-PREVIEW.md). |
 
 [ADR-0001](../decisions/ADR-0001-G000-OWNER-DECISION.md) records accepted G000 direction. D14 remains provisional. Investigate PostgreSQL-first dispatch as the comparison baseline and prefer Valkey where verified benefits justify it. Direct LangGraph leads R15. Neither investigation changes required behavior.
 

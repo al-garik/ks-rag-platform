@@ -6,11 +6,11 @@
 
 ## Approved Phase 0 / Phase 1 goals
 
-The owner-approved boundaries are recorded in [PHASE-0-1-PLAN-DECISION.md](PHASE-0-1-PLAN-DECISION.md); the [dependency graph](PHASE-0-1-DEPENDENCIES.md) owns the dependency and research-blocker details. G001 is next. Planning base: G000 integrated at `816f4715f314f42c26a2331eda5d443a3c38583e`; G001 dependency baseline: `d0a0fadc4a31ad7bf2cf7cd00b455186cdee7f30`. Start G001 from the latest integrated `main` state; the closure follow-up records this SHA and changes no G001 dependency. The pre-existing `config/README.md` worktree modification is excluded from all planning commits.
+The owner-approved boundaries are recorded in [PHASE-0-1-PLAN-DECISION.md](PHASE-0-1-PLAN-DECISION.md); the [dependency graph](PHASE-0-1-DEPENDENCIES.md) owns the dependency and research-blocker details. G001 is complete. Its owner-approved stack and preview decisions are recorded in ADR-0002; G002 owns actual owner-device access/HMR acceptance. Planning base: G000 integrated at `816f4715f314f42c26a2331eda5d443a3c38583e`; G001 dependency baseline: `d0a0fadc4a31ad7bf2cf7cd00b455186cdee7f30`. Descendants record the G000 closure and baseline pin, then clarify endpoint secret loading; these are documentation changes, with the endpoint clarification relevant to G001 bootstrap research. The tree was clean at G001 start.
 
 | Goal | Type / outcome | Dependencies | State | Superpowers plan |
 |---|---|---|---|---|
-| [G001](goals/G001.md) | Research: R12 bounded environment decision | G000 | Ready after planning closure | [plan](../superpowers/plans/2026-12-11-g001-environment-decision.md) |
+| [G001](goals/G001.md) | Research: R12 bounded environment decision | G000 | Complete (owner accepted) | [plan](../superpowers/plans/2026-12-11-g001-environment-decision.md) |
 | [G002](goals/G002.md) | Implementation: minimal managed app, services and fixed-port owner preview | G001 | Proposed | Detailed plan after G001 decisions |
 | [G003](goals/G003.md) | Research: R11 workflow/component evaluation in the managed app | G001, G002 | Proposed | [plan](../superpowers/plans/2026-12-11-g003-ui-component-research.md) |
 | [G004](goals/G004.md) | Implementation: reusable Design System and application shell | G002, G003; owner preview/visual approval | Proposed | Detailed plan after R11 result |
@@ -36,4 +36,4 @@ Detailed executable implementation plans are intentionally deferred until their 
 - **Runtime validation remains open.** C1-C4 and M1-M12 feed [downstream research and implementation gates](G000-DECISION-PACKET.md#prioritized-dependency-order). This closure ran no service, endpoint, private-corpus or rendered UI acceptance tests. C5 verifies the current ignore rules with a real Docker build and synthetic data.
 - **Routing evidence.** The configured technical, architecture and UX delegates completed the design review. The exact primary model and reasoning effort could not be verified from available session metadata. The owner accepted this limitation.
 
-Next action: execute G001 R12 in a fresh primary session from the latest integrated `main` state. Read AGENTS.md, FOUNDATION.md, docs/DECISIONS.md, this ledger, docs/execution/goals/G001.md and its linked Superpowers plan, then applicable contracts. Treat `d0a0fadc4a31ad7bf2cf7cd00b455186cdee7f30` as the exact planning/dependency baseline. Do not repeat G000 or begin application implementation.
+Next action: start G002 in a fresh session from the integrated G001 decision commit. Verify the owner-device LAN preview and HMR on port 5173; then continue the bounded managed service/runtime work using the exact pins in ADR-0002. Do not add application features or expose backend/stateful service ports.
