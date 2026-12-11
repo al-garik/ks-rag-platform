@@ -19,6 +19,13 @@ These are required engineering spikes, not completed benchmarks. Run in pinned C
 | R13 | Enrichment quality | intra-document explicit reference/definition vs inferred links, cross-artifact data schema joins, candidate recall/cost, false identity merges, incremental replacement | before broad enrichment |
 | R14 | Backup, security and agent | restore full manifest; scope leakage tests across every API/stream/file/tool; numerical agent answers compared against known truth | before pilot rollout |
 
+## G000 binding gates
+
+- R01/R02 verify the pinned ArcadeDB capabilities and physical topology. Add a late contributing write, ambiguous commit status, concurrent review and replacement, and an old pinned reader. Require verified write completion and prove a sealed generation remains immutable after selection. Verify dependency membership and per-capability isolation, starting with exact and lexical. Material reductions require owner approval under D34.
+- R08 compares PostgreSQL-first dispatch and the Valkey accelerator candidate against the same durability, control, recovery and responsiveness requirements. R09 injects crashes around provider send and receipt, and verifies that uncertain calls retain capacity across worker lease changes, aliases and endpoint revisions under D36. Any alternative recovery policy needs separate documented approval.
+- R14/A13 restore in quarantine with external dispatch and ordinary access disabled. Exercise grants and deletions changed after backup, secret recovery, retained derivatives and historical outputs, and runnable-work reconciliation before reopening. Measure recovery to propose configurable defaults under D25/D35.
+- G001 checks the effective Docker context for credentials, configuration and private corpus exclusions using synthetic sentinels. It also verifies the confirmed ports and owner-origin transport. R11/A14 require rendered browser evidence and independent UX assessment, with separate owner approval of visual direction before wider screens. The G000 context check covers the current root rules. Repeat against actual build contexts when defined.
+
 ## Acceptance scenarios (mandatory, negative paths included)
 - A01: real invitation/login, team grant, collection create, safe catalog, in-app request/approval, contributor vs viewer, revoked access, admin no implicit read. Verify direct API and stale SSE/session denial, not only hidden buttons.
 - A02: real configured model/tool registry and health, local/cloud enforcement, capacity across all workers. Queue and resume a request after slot release. Confidential query must not reach external tools, including local metasearch forwarding.

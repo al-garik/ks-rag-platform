@@ -28,19 +28,20 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | D22 | Open | Backend language/framework, object store, auth implementation, exact queue library, UI libs and versions |
 | D23 | Open | Atomic visibility/index isolation and read snapshot protocol, proven with actual ArcadeDB version |
 | D24 | Open | Model/encoder/rerank/parser selection, RU analyzers, retrieval strategy defaults, performance targets |
-| D25 | Open | Retention defaults, resource quotas, endpoint uncertainty drain policy, operational backup RPO/RTO |
+| D25 | Open | Retention defaults, resource quotas, backup schedule and measured RPO/RTO. Endpoint-specific exceptions may be proposed under D36. |
 | D26 | Rejected v1 | DuckDB comparison, separate vector DB by default, graph federation, executing uploaded code, arbitrary SQL, global entity auto-merge |
 | D27 | Deferred | Third-party plugin sandbox, generated Python runtime, full release snapshots, distributed HA, advanced evaluation studio |
-| D28 | Accepted | Dedicated development machine; authorized project setup; fixed agreed ports, managed owned processes, hot reload and live owner preview |
+| D28 | Accepted | Dedicated development machine, managed owned processes, hot reload and owner preview. Development frontend/backend 5173/8080, isolated test frontend/backend 5174/8081. G001 selects trusted-network preview transport and browser authentication. |
 | D29 | Accepted | Local test endpoint bootstrap transitioning to persistent UI-managed registry; separate from Codex provider |
 | D30 | Provisional | Existing eight global agents, Luna default, Max/Flash implementation, Terra UX, Sol critical escalation; three project threads; Playwright MCP enabled |
-
 | D31 | Accepted | Owner-provided private real-study corpus under test-corpus/ for applicable testing; never commit corpus or sensitive derivatives |
 | D32 | Accepted | Limited necessary real-corpus inspection by configured Codex engineering models/subagents is permitted, including cloud models; minimize disclosure, prohibit bulk transfer and external search disclosure; Confidential product runtime policy unchanged (doc 18) |
-
-D14–D21 are not represented as owner-ratified decisions. In particular Valkey is a recommendation rather than an imposed Redis choice. D23 is a release blocker, not solved merely by marking a PostgreSQL row active.
-
-
-D28 concrete port values and D29 seed field names are proposed implementation defaults, not ratified public contracts. D30 must be verified against actual installed CLI/provider.
-
 | D33 | Provisional | Reuse self-hostable agent orchestration; LangGraph leading candidate, selective LangChain/Deep Agents SDK; platform retains authority, validate R15 before freezing runtime (doc 19) |
+| D34 | Accepted | PostgreSQL owns publication-head selection. Published generations are sealed after verified write completion, with explicit compatibility and dependency membership. Search isolation gates each affected retrieval capability. Material reductions require owner approval. Physical topology remains open under D23. |
+| D35 | Accepted | Current authorization and classification take precedence over execution snapshots. Lineage, bounded retention, non-content-bearing tombstones and honest reproducibility status are required. Quarantine restores until security, deletion, credentials and runnable work are reconciled. Numeric defaults remain open under D25. |
+| D36 | Accepted | Strict fail-closed admission by default for uncertain provider requests, across aliases and configuration revisions. Release after confirmed termination or verified, audited operator reset. Other policies are explicit, endpoint-specific, configurable and subject to owner approval of residual risk. |
+| D37 | Accepted | Platform owns authorization, model gateway, knowledge access, tool registry, job management and working space. Runtime contracts support advanced workflows and recovery. Agent engine selection stays provisional under D33. |
+
+[ADR-0001](../decisions/ADR-0001-G000-OWNER-DECISION.md) records accepted G000 direction. D14 remains provisional. Investigate PostgreSQL-first dispatch as the comparison baseline and prefer Valkey where verified benefits justify it. Direct LangGraph leads R15. Neither investigation changes required behavior.
+
+D14-D21 remain provisional implementation choices subject to D34-D37. D23 blocks release of affected retrieval capabilities. D29 seed field names remain proposed defaults. Verify D30 against the installed CLI and provider.

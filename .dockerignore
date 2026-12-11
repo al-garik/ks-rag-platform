@@ -3,6 +3,7 @@ test-corpus-results
 .env
 .env.*
 config/*.local.json
+config/*.local.env
 .git
 node_modules
 .runtime
