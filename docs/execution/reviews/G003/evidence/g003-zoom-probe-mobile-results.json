@@ -1,0 +1,141 @@
+{
+  "profile": "/home/igor/g003-zoom-tmp/profile-xTfuhq",
+  "steps": [
+    {
+      "step": "serviceWorkers",
+      "urls": [
+        "chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+        "chrome-extension://admccjkmockfdflocgggjfgdacdodkdf/background.js",
+        "chrome-extension://nhgmhdpdnadkoadomgnfmkibmmfdjpid/sw.js"
+      ]
+    },
+    {
+      "step": "baseline",
+      "zoom": {
+        "tabId": 172555842,
+        "url": "http://192.168.1.12:5173/showcase/collections",
+        "factor": 1
+      },
+      "metrics": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "devicePixelRatio": 1,
+        "outerWidth": 500,
+        "docScrollWidth": 390,
+        "bodyFontPx": "13px",
+        "h1Rect": {
+          "w": 366,
+          "h": 24
+        }
+      }
+    },
+    {
+      "step": "setZoom2",
+      "resp": {
+        "tabId": 172555842,
+        "url": "http://192.168.1.12:5173/showcase/collections",
+        "factor": 2
+      },
+      "metrics": {
+        "innerWidth": 195,
+        "innerHeight": 422,
+        "devicePixelRatio": 2,
+        "outerWidth": 500,
+        "docScrollWidth": 187,
+        "bodyFontPx": "13px",
+        "h1Rect": {
+          "w": 164,
+          "h": 24
+        }
+      }
+    },
+    {
+      "step": "mobileMenuButton",
+      "hasMenu": 1
+    },
+    {
+      "step": "drawerOpen200",
+      "drawerState": {
+        "active": "KKnowledge & Research Platform",
+        "inRail": true,
+        "docScrollWidth": 187,
+        "innerWidth": 195
+      }
+    },
+    {
+      "step": "drawerEsc200",
+      "focusBack": "☰Navigation menu"
+    },
+    {
+      "step": "mobileReaderZoom",
+      "zoom": {
+        "tabId": 172555842,
+        "url": "http://192.168.1.12:5173/showcase/collections/collection-public-works/ku/ku-pw-documents/artifact/artifact-pw-maintenance-manual?collectionId=collection-public-works&sourceRevisionId=revision-pw-manual-2",
+        "factor": 2
+      },
+      "metrics": {
+        "innerWidth": 195,
+        "innerHeight": 422,
+        "devicePixelRatio": 2,
+        "outerWidth": 500,
+        "docScrollWidth": 187,
+        "bodyFontPx": "13px",
+        "h1Rect": {
+          "w": 164,
+          "h": 95
+        }
+      }
+    },
+    {
+      "step": "mobileReaderOverflow",
+      "readerOverflow": {
+        "doc": 187,
+        "inner": 195
+      }
+    },
+    {
+      "step": "mobileGraphLegend200",
+      "legend": {
+        "items": [
+          {
+            "text": "Structure",
+            "right": 88,
+            "fits": true
+          },
+          {
+            "text": "Source-backed",
+            "right": 117,
+            "fits": true
+          },
+          {
+            "text": "Reviewed enrichment",
+            "right": 155,
+            "fits": true
+          },
+          {
+            "text": "Proposed (dashed)",
+            "right": 139,
+            "fits": true
+          }
+        ],
+        "doc": 187,
+        "inner": 195
+      },
+      "zoom": {
+        "tabId": 172555842,
+        "url": "http://192.168.1.12:5173/showcase/graph/collection-public-works?collectionId=collection-public-works",
+        "factor": 2
+      }
+    },
+    {
+      "step": "reset",
+      "resp": {
+        "tabId": 172555842,
+        "url": "http://192.168.1.12:5173/showcase/graph/collection-public-works?collectionId=collection-public-works",
+        "factor": 1
+      }
+    }
+  ],
+  "extId": "nhgmhdpdnadkoadomgnfmkibmmfdjpid",
+  "profileRemoved": true
+}

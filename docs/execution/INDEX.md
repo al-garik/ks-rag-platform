@@ -12,7 +12,7 @@ The owner-approved boundaries are recorded in [PHASE-0-1-PLAN-DECISION.md](PHASE
 |---|---|---|---|---|
 | [G001](goals/G001.md) | Research: R12 bounded environment decision | G000 | Complete (owner accepted) | [plan](../superpowers/plans/2026-12-11-g001-environment-decision.md) |
 | [G002](goals/G002.md) | Implementation: minimal managed app, services and fixed-port owner preview | G001 | Accepted (`12b2b72`; owner-device page and HMR verified) | [plan](../superpowers/plans/2026-12-11-g002-managed-development-environment.md) |
-| [G003](goals/G003.md) | Research: R11 workflow/component evaluation in the managed app | G001, G002 | Proposed | [plan](../superpowers/plans/2026-12-11-g003-ui-component-research.md) |
+| [G003](goals/G003.md) | Research: R11 workflow/component evaluation in the managed app | G001, G002 | Closed early by owner; findings accepted, remaining experiments deferred | [closure and evidence](reviews/G003/CLOSURE.md) · [ADR-0003](../../decisions/ADR-0003-G003-UI-RESEARCH-CLOSURE.md) |
 | [G004](goals/G004.md) | Implementation: reusable Design System and application shell | G002, G003; owner preview/visual approval | Proposed | Detailed plan after R11 result |
 | [G005](goals/G005.md) | Research: R01 ArcadeDB namespace capabilities | G001, G002 | Proposed | Candidate first: ArcadeDB 26.12.1 |
 | [G006](goals/G006.md) | Research: R02 publication sealing/search isolation | G005, G002 | Proposed | No ready search until per-capability gate |

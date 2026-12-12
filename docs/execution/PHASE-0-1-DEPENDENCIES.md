@@ -91,7 +91,7 @@ Every goal is a separate fresh-primary-session goal. Research completion means t
 | Research result | Blocks | Does not block |
 |---|---|---|
 | R12 / G001 | Only minimum runtime, preview transport, bootstrap convention and service pins required for G002 and initial experiments; G002 establishes actual local/test services | Future schema, gateway, auth, queue, object-store, data API, SDK and contracts whose evidence is owned by later goals |
-| R11 / G003 | Shared production component choice and reusable UI patterns in G004 | Backend auth or namespace experiments; G003 evaluates patterns using synthetic scenarios and does not implement full future screens |
+| R11 / G003 | Owner-authorized early closure supplies accepted starting direction to G004; component-specific evidence still gates the relevant real implementation | G004 planning, backend auth or namespace experiments; G003 mock work is stopped and does not implement future screens |
 | R01 / G005 | Real ArcadeDB namespace lifecycle/readiness in G012 | Auth, safe catalog model, or R02 mechanism research beyond candidate pinning |
 | R02 / G006 | Published generations and each search/retrieval capability affected by isolation | Auth/access, empty collection metadata, namespace lifecycle, admin UI |
 | R08 / G007 | Shared job/event contract G017 and its authorized replay semantics; queue/wakeup selected by G017 and transitively consumed by G012/G013/G015 and G016 job-bound fence validation | Auth foundation, collection namespace research and independent R09 experiments |

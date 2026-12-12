@@ -1,0 +1,166 @@
+{
+  "profile": "/home/igor/g003-zoom-tmp/profile-SnssQ8",
+  "steps": [
+    {
+      "step": "serviceWorkers",
+      "urls": [
+        "chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+        "chrome-extension://admccjkmockfdflocgggjfgdacdodkdf/background.js",
+        "chrome-extension://nhgmhdpdnadkoadomgnfmkibmmfdjpid/sw.js"
+      ]
+    },
+    {
+      "step": "baseline",
+      "zoom": {
+        "tabId": 2059978475,
+        "url": "http://192.168.1.12:5173/showcase/collections",
+        "factor": 1
+      },
+      "metrics": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "devicePixelRatio": 1,
+        "outerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyFontPx": "13px",
+        "h1Rect": {
+          "w": 774,
+          "h": 28
+        }
+      }
+    },
+    {
+      "step": "setZoom2",
+      "resp": {
+        "tabId": 2059978475,
+        "url": "http://192.168.1.12:5173/showcase/collections",
+        "factor": 2
+      },
+      "metrics": {
+        "innerWidth": 720,
+        "innerHeight": 450,
+        "devicePixelRatio": 2,
+        "outerWidth": 1440,
+        "docScrollWidth": 712,
+        "bodyFontPx": "13px",
+        "h1Rect": {
+          "w": 505,
+          "h": 28
+        }
+      }
+    },
+    {
+      "step": "readerUrl",
+      "url": "http://192.168.1.12:5173/showcase/collections/collection-public-works/ku/ku-pw-documents/artifact/artifact-pw-maintenance-manual?collectionId=collection-public-works&sourceRevisionId=revision-pw-manual-2"
+    },
+    {
+      "step": "readerZoom",
+      "zoom": {
+        "tabId": 2059978475,
+        "url": "http://192.168.1.12:5173/showcase/collections/collection-public-works/ku/ku-pw-documents/artifact/artifact-pw-maintenance-manual?collectionId=collection-public-works&sourceRevisionId=revision-pw-manual-2",
+        "factor": 2
+      },
+      "metrics": {
+        "innerWidth": 720,
+        "innerHeight": 450,
+        "devicePixelRatio": 2,
+        "outerWidth": 1440,
+        "docScrollWidth": 712,
+        "bodyFontPx": "13px",
+        "h1Rect": {
+          "w": 379,
+          "h": 55
+        }
+      }
+    },
+    {
+      "step": "readerHasTabs",
+      "tabCheck": true
+    },
+    {
+      "step": "readerTabRight",
+      "active": "Original source",
+      "view": "source"
+    },
+    {
+      "step": "navZoom",
+      "zoom": {
+        "tabId": 2059978475,
+        "url": "http://192.168.1.12:5173/showcase/collections",
+        "factor": 2
+      },
+      "metrics": {
+        "innerWidth": 720,
+        "innerHeight": 450,
+        "devicePixelRatio": 2,
+        "outerWidth": 1440,
+        "docScrollWidth": 712,
+        "bodyFontPx": "13px",
+        "h1Rect": {
+          "w": 505,
+          "h": 28
+        }
+      }
+    },
+    {
+      "step": "navLinks",
+      "navVisible": [
+        {
+          "text": "Collections",
+          "right": 167,
+          "fits": true
+        },
+        {
+          "text": "Applications",
+          "right": 167,
+          "fits": true
+        },
+        {
+          "text": "My files",
+          "right": 167,
+          "fits": true
+        },
+        {
+          "text": "Jobs & reviews",
+          "right": 167,
+          "fits": true
+        },
+        {
+          "text": "Administration",
+          "right": 167,
+          "fits": true
+        }
+      ]
+    },
+    {
+      "step": "graphZoom",
+      "zoom": {
+        "tabId": 2059978475,
+        "url": "http://192.168.1.12:5173/showcase/graph/collection-public-works?collectionId=collection-public-works",
+        "factor": 2
+      },
+      "metrics": {
+        "innerWidth": 720,
+        "innerHeight": 450,
+        "devicePixelRatio": 2,
+        "outerWidth": 1440,
+        "docScrollWidth": 712,
+        "bodyFontPx": "13px",
+        "h1Rect": {
+          "w": 410,
+          "h": 55
+        }
+      }
+    },
+    {
+      "step": "reset",
+      "resp": {
+        "tabId": 2059978475,
+        "url": "http://192.168.1.12:5173/showcase/graph/collection-public-works?collectionId=collection-public-works",
+        "factor": 1
+      }
+    }
+  ],
+  "extId": "nhgmhdpdnadkoadomgnfmkibmmfdjpid",
+  "profileRemoved": true
+}

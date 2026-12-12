@@ -1,5 +1,7 @@
 # G003 R11 UI Component and Interaction Research Plan
 
+> **Historical plan, superseded 2026-12-12:** The owner authorized early G003 research closure. Do not execute the remaining mock checklists or treat unperformed acceptance items as passed. See [G003 closure](../../execution/reviews/G003/CLOSURE.md) and [ADR-0003](../../../decisions/ADR-0003-G003-UI-RESEARCH-CLOSURE.md). G004 is planned separately in a fresh session.
+
 > **For agentic workers:** Use superpowers:executing-plans for this bounded research goal. Do not implement the production Design System or application screens.
 
 **Goal:** Select evidence-backed shared UI components and visual patterns for a Russian-first research workspace without implementing its future product features.

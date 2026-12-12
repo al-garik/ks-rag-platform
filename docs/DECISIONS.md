@@ -25,7 +25,7 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | D19 | Provisional | Modular backend, workers, Compose, React/TS/Vite, declarative forms + reviewed compiled contributions |
 | D20 | Provisional | One active dense and sparse profile per collection; independent retrieval strategy |
 | D21 | Provisional | Strictest sensitivity for session/history/output, external web tools blocked in confidential sessions; safe catalog fields |
-| D22 | Open | Auth implementation, exact queue library, UI libraries and versions, and object-storage backend; G001 accepts the backend/frontend stack and service pins in ADR-0002 |
+| D22 | Open | Auth implementation, exact queue library, exact UI versions and specialized viewer choices, and object-storage backend; G001 accepts the backend/frontend stack and service pins in ADR-0002; D39 records the accepted UI starting direction |
 | D23 | Open | Atomic visibility/index isolation and read snapshot protocol, proven with actual ArcadeDB version |
 | D24 | Open | Model/encoder/rerank/parser selection, RU analyzers, retrieval strategy defaults, performance targets |
 | D25 | Open | Retention defaults, resource quotas, backup schedule and measured RPO/RTO. Endpoint-specific exceptions may be proposed under D36. |
@@ -42,6 +42,7 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | D36 | Accepted | Strict fail-closed admission by default for uncertain provider requests, across aliases and configuration revisions. Release after confirmed termination or verified, audited operator reset. Other policies are explicit, endpoint-specific, configurable and subject to owner approval of residual risk. |
 | D37 | Accepted | Platform owns authorization, model gateway, knowledge access, tool registry, job management and working space. Runtime contracts support advanced workflows and recovery. Agent engine selection stays provisional under D33. |
 | D38 | Accepted | G001 development stack and service image pins, owner-approved direct HTTP LAN access to Vite ports 5173/5174 for ordinary authenticated/confidential development workflows, backend/stateful ports internal by default, explicit development-only transport settings, production HTTPS/hardening at release, and explicit local endpoint seed/secret loading. See [ADR-0002](../decisions/ADR-0002-G001-STACK-AND-PREVIEW.md). |
+| D39 | Accepted | G003 closes early as bounded research. Mantine is the primary UI starting direction; AG Grid Community and TanStack Table/Virtual remain available where appropriate. Retain the restrained, compact, light/dark direction and plugin-owned specialized workflows around the core knowledge library. Mocks are not an approved product UI baseline. See [ADR-0003](../decisions/ADR-0003-G003-UI-RESEARCH-CLOSURE.md). |
 
 [ADR-0001](../decisions/ADR-0001-G000-OWNER-DECISION.md) records accepted G000 direction. D14 remains provisional. Investigate PostgreSQL-first dispatch as the comparison baseline and prefer Valkey where verified benefits justify it. Direct LangGraph leads R15. Neither investigation changes required behavior.
 
