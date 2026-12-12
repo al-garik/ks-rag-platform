@@ -2,6 +2,8 @@
 
 Status: accepted. Owner review: 2026-12-11. Authority: owner-approved G001-G015 decomposition and targeted corrections in the current planning session. This records goal boundaries and implementation ownership only; it does not select unapproved technology or relax later acceptance gates.
 
+> Historical decision. [ADR-0004](../../decisions/ADR-0004-EARLY-FUNCTIONAL-FOUNDATION.md) revises foundation scope, sequencing and role reuse. The [current dependency graph](PHASE-0-1-DEPENDENCIES.md) governs execution. G021 now owns the candidate verification workflow, and G022 adds job fencing to the G016 Gateway.
+
 ## Accepted planning decisions
 
 - G001 is the next execution objective. It decides only the runtime/transport/bootstrap and service pins needed for G002 and initial experiments; technology contracts remain with their research goals.

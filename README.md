@@ -2,7 +2,7 @@
 
 **Baseline 0.6 · 2026-12-11 · English · for Codex/Superpowers**
 
-Start with [FOUNDATION.md](FOUNDATION.md), then read all documents below for initial planning; later goals use targeted contract reads. This is a product and architecture baseline, not a claim that the system is implemented. The original conversation and RAG-PLAN are background, not competing specifications. This baseline incorporates the later user decisions and explicitly marks remaining engineering hypotheses.
+Start with [product context](docs/PRODUCT-CONTEXT.md) and [FOUNDATION.md](FOUNDATION.md), then read all documents below for initial planning; later goals use targeted contract reads. This is a product and architecture baseline, not a claim that the system is implemented. The original conversation and RAG-PLAN are background, not competing specifications. This baseline incorporates the later user decisions and explicitly marks remaining engineering hypotheses.
 
 | Document | Responsibility |
 |---|---|
@@ -33,7 +33,7 @@ Start with [FOUNDATION.md](FOUNDATION.md), then read all documents below for ini
 Use [AGENTS.md](AGENTS.md) as the engineering entry point. Copy only the documents into a new repository (no previous implementation is assumed). The fixture study records observations, not clinical validity. Source documents are not duplicated into this package; obtain authorized local copies before running fixture tests.
 
 ## Local setup before Codex
-Prepare the authorized endpoint seed and load credentials locally as described in [doc 16](docs/16-TEST-ENDPOINTS.md). Project `.codex/config.toml` uses existing global provider and agents with a proposed Luna default, three concurrent threads and Playwright MCP enabled. Verify effective configuration and model availability. G000 is accepted. Start the next planning session with its [execution ledger](docs/execution/INDEX.md) and follow [model routing](docs/15-MODEL-ROUTING.md). The seed importer and dev lifecycle scripts are future deliverables.
+Prepare the authorized endpoint seed and load credentials locally as described in [doc 16](docs/16-TEST-ENDPOINTS.md). Project `.codex/config.toml` uses existing global provider and agents with a proposed Luna default, three concurrent threads and Playwright MCP enabled. Verify effective configuration and model availability. G000 is accepted. Start the next planning session with its [execution ledger](docs/execution/INDEX.md) and follow [model routing](docs/15-MODEL-ROUTING.md). The managed lifecycle is delivered in G002. The seed importer is planned in G024.
 
 ## Real-study test corpus
 Create `test-corpus/` at the repository root and place authorized research artifacts there before corpus-dependent goals. The directory is deliberately absent from the archive and ignored by Git. Keep private outputs in `test-corpus-results/` (also ignored), or a controlled ignored runtime volume. Agents must discover actual contents locally and follow [the private corpus policy](docs/18-PRIVATE-TEST-CORPUS.md). Codex and configured engineering subagents may inspect selected real content when necessary, including via cloud engineering models. Prefer local deterministic analysis, minimize disclosure and keep full private evidence local. Confidential runtime processing remains local-endpoint-only. Portable synthetic tests and private corpus tests are separate suites.

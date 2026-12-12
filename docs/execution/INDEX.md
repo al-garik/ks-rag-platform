@@ -4,33 +4,39 @@
 |---|---|---|---|---|
 | G000 founding architecture review | Founding v0.6 at `edf5891` | Accepted (architecture review) | [Owner decision](../../decisions/ADR-0001-G000-OWNER-DECISION.md), [findings](G000-ARCHITECTURE-REVIEW.md), [decision packet](G000-DECISION-PACKET.md), [technical evidence](../../research/FOUNDING-TECHNICAL-EVIDENCE.md) | G000 closure commit on main |
 
-## Approved Phase 0 / Phase 1 goals
+## Phase 0 / Phase 1 goals
 
-The owner-approved boundaries are recorded in [PHASE-0-1-PLAN-DECISION.md](PHASE-0-1-PLAN-DECISION.md); the [dependency graph](PHASE-0-1-DEPENDENCIES.md) owns the dependency and research-blocker details. G001 is complete. Its owner-approved stack and preview decisions are recorded in ADR-0002; G002 owns actual owner-device access/HMR acceptance. Planning base: G000 integrated at `816f4715f314f42c26a2331eda5d443a3c38583e`; G001 dependency baseline: `d0a0fadc4a31ad7bf2cf7cd00b455186cdee7f30`. Descendants record the G000 closure and baseline pin, then clarify endpoint secret loading; these are documentation changes, with the endpoint clarification relevant to G001 bootstrap research. The tree was clean at G001 start.
+The [original planning decision](PHASE-0-1-PLAN-DECISION.md) is historical where amended by [ADR-0004](../../decisions/ADR-0004-EARLY-FUNCTIONAL-FOUNDATION.md). Use the current [dependency graph](PHASE-0-1-DEPENDENCIES.md) and individual goal specs. G003 closure integrated at `b3fe01b912ba1272fbf778532040e7c960c6f45e`. See [preparation and handoff](reviews/FOUNDATION-PREPARATION.md).
 
 | Goal | Type / outcome | Dependencies | State | Superpowers plan |
 |---|---|---|---|---|
 | [G001](goals/G001.md) | Research: R12 bounded environment decision | G000 | Complete (owner accepted) | [plan](../superpowers/plans/2026-12-11-g001-environment-decision.md) |
 | [G002](goals/G002.md) | Implementation: minimal managed app, services and fixed-port owner preview | G001 | Accepted (`12b2b72`; owner-device page and HMR verified) | [plan](../superpowers/plans/2026-12-11-g002-managed-development-environment.md) |
 | [G003](goals/G003.md) | Research: R11 workflow/component evaluation in the managed app | G001, G002 | Closed early by owner; findings accepted, remaining experiments deferred | [closure and evidence](reviews/G003/CLOSURE.md) · [ADR-0003](../../decisions/ADR-0003-G003-UI-RESEARCH-CLOSURE.md) |
-| [G004](goals/G004.md) | Implementation: reusable Design System and application shell | G002, G003; owner preview/visual approval | Proposed | Detailed plan after R11 result |
+| [G004](goals/G004.md) | Production Mantine shell on live environment status | G002, G003 | Proposed | [Executable plan](../superpowers/plans/2026-12-12-g004-production-ui-foundation.md) |
 | [G005](goals/G005.md) | Research: R01 ArcadeDB namespace capabilities | G001, G002 | Proposed | Candidate first: ArcadeDB 26.12.1 |
 | [G006](goals/G006.md) | Research: R02 publication sealing/search isolation | G005, G002 | Proposed | No ready search until per-capability gate |
 | [G007](goals/G007.md) | Research: R08 durable jobs/realtime comparison | G001, G002 | Proposed | PostgreSQL authority; accelerator evidence-gated |
 | [G008](goals/G008.md) | Research: R09 uncertain-send capacity | G002 | Proposed | Independent of G007; fake provider; strict D36 criteria |
-| [G009](goals/G009.md) | Research: early R14 authorization/egress | G001, G002 | Proposed | Full restore remains later |
+| [G009](goals/G009.md) | Early R14 and identity/egress decisions | G001, G002 | Proposed | Gates identity and real provider egress |
 | [G010](goals/G010.md) | Research: narrow R03/R10 namespace path | G001, G002 | Proposed | No Data API freeze |
-| [G011](goals/G011.md) | Implementation: identity/session foundation | G002, G004, G009, G019 | Proposed | Admin UI is G018 |
+| [G011](goals/G011.md) | Bootstrap, identity, sessions and invite redemption | G004, G009, G023 | Proposed | Actual setup, login and registration |
 | [G012](goals/G012.md) | Implementation: collection provisioning/deletion saga | G005, G010, G011, G017 | Proposed | Shared lifecycle/recovery owner is G017 |
 | [G013](goals/G013.md) | Implementation: safe catalog and collection grants/access | G004, G009, G011, G012, G017, G018 | Proposed | Uses shared authorized event delivery |
-| [G014](goals/G014.md) | Implementation: persistent model/tool endpoint registry | G001, G011, G016, G018, G019 | Proposed | Gateway/admission owner is G016 |
-| [G015](goals/G015.md) | Implementation: synthetic durable job vertical | G004, G008, G011, G016, G017 | Proposed | Extends G017; calls G016; queue/wakeup selected by G007 through G017 |
-| [G016](goals/G016.md) | Implementation: sole Model Gateway/admission/effect owner | G001, G002, G008, G017, G019 | Proposed | Validates G017 job fences; critical Sol review via principal_reviewer |
-| [G017](goals/G017.md) | Implementation: sole Job Manager/event/SSE owner | G002, G007, G009, G011, G019 | Proposed | Consumed by G012/G013/G015 |
-| [G018](goals/G018.md) | Implementation: admin user/team/platform-role UI | G004, G011 | Proposed | Collection grants remain G013 |
+| [G014](goals/G014.md) | Persistent model registry, credentials and admin UI | G018, G023, G009 | Proposed | Configuration without provider calls |
+| [G015](goals/G015.md) | Synthetic durable job vertical | G004, G011, G017, G022 | Proposed | Uses G017 and job-fenced Gateway |
+| [G016](goals/G016.md) | Shared Gateway and admitted durable provider effects | G001, G008, G009, G014, G023 | Proposed | G007/G017 conditional if required by research |
+| [G017](goals/G017.md) | Shared Job Manager/event/SSE authority | G002, G007, G009, G011, G023 | Proposed | G022 consumes job fences |
+| [G018](goals/G018.md) | User, invitation and team administration | G004, G011 | Proposed | Collection grants remain G013 |
 | [G019](goals/G019.md) | Research/decision: PostgreSQL access and migration tooling | G002; before persistent control-plane schema implementation | Proposed | Evaluate SQLAlchemy Core/ORM, Alembic and proportionate alternatives; no custom framework by default |
 | [G020](goals/G020.md) | Research/decision: blob-storage backend behind stable interface | G002 plus ingestion-format/storage requirements; before ingestion depends on persistent blob storage | Proposed | Compare managed filesystem and proportionate service options; no implementation in G001/G002 |
-Detailed executable implementation plans are intentionally deferred until their preceding research decisions and, for UI, owner visual approval are available. G019 is a prerequisite before any persistent control-plane schema/migration implementation; G020 is a prerequisite before ingestion depends on persistent blob storage. Each goal runs in a fresh primary session on an integrated commit; parallel research may use isolated worktrees and the agreed test slot only.
+| [G021](goals/G021.md) | Integrated real candidate verification | G016, G024, G018 | Proposed | [Milestone acceptance](FOUNDATION-ACCEPTANCE.md) |
+| [G022](goals/G022.md) | Job-bound provider effects | G016, G017, G008 | Proposed | Extends G016 using G017 fences |
+| [G023](goals/G023.md) | PostgreSQL control-plane substrate | G002, G019 | Proposed | Domain schemas owned by consumers |
+| [G024](goals/G024.md) | Explicit model registry seed transition | G014, G001 | Proposed | Persistent registry is sole authority |
+| [G025](goals/G025.md) | Persistent Tool Registry | G018, G023, G009 | Proposed | Later policy/runtime integration |
+
+G004 is the next proposed implementation. Activate only in a fresh session and record the actual integrated base. Prepare later implementation plans as prerequisites resolve. G019 precedes persistent schemas and G020 precedes persistent ingestion blob use.
 
 ## G000 closure evidence
 

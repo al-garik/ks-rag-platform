@@ -1,29 +1,34 @@
-# Engineering model routing (Codex only)
+# Codex engineering model routing
 
-This project uses the existing global engineering policy, Superpowers Native, project-lifecycle and eight global agents. Do not copy their definitions into this repository or modify global settings. Project-specific review briefs are supplied below and in the relevant contracts. The supplied global configuration uses `ksai-sub`, Responses API, LiteLLM authentication via `LITELLM_API_KEY`, workspace-write sandbox, on-request approvals and network access. Preserve these. The global default is Flash; the project default is proposed as Luna medium. Explicit CLI model selection wins for each goal. Check project trust, actual merged configuration, model catalog and supported effort levels in the installed CLI before execution. No live endpoint availability or price measurement was performed when preparing this document.
+Codex engineering providers and product model providers are separate. The trusted project config retains the existing inherited provider, Luna medium default, Playwright and three project threads. Use explicit activation routing. Keep global settings and credentials outside project changes.
 
-## Routing matrix
+| Assignment | Configured role and alias |
+|---|---|
+| Coordination, integration, planning | Primary `gpt-6-luna`, medium |
+| Product alignment, workflow semantics | `ks_product_architect`, `gpt-6.1-terra`, medium |
+| Independent rendered UX and workflow design | `ks_ux_architect`, `gpt-6.1-terra`, medium |
+| Ordinary architecture within accepted contracts | `ks_system_architect`, `gpt-6.1-terra`, medium |
+| Substantial knowledge and plugin engineering | `ks_knowledge_engineer`, `ks_plugin_engineer`, `qwen4-max`, medium |
+| Frontend/backend engineering and technical research | Global `senior_engineer`, `technical_researcher`, `qwen4-max`, medium |
+| Bounded coding, CRUD forms, fixtures and tests | Global `implementation_worker`, `qwen3.8-flash`, medium |
+| Routine execution of prescribed tests and hypotheses | `ks_test_runner`, `qwen3.8-flash`, medium |
+| Independent technical QA and engineering review | Global `qa_engineer`, `code_reviewer`, `gpt-6-luna`, medium |
+| Exceptional architecture or critical independent review | Global `principal_architect`, `gpt-6.2-sol`, medium, or `principal_reviewer`, `gpt-6.2-sol`, high |
+| Lightweight extraction or image description | `qwen-3.6-35b` only after discovery confirms alias and availability |
 
-| Assignment | Model alias | Existing role / effort |
-|---|---|---|
-| Initial holistic design review, publication/security contradictions, final decision on hard blockers | gpt-6.2-sol | primary session high; principal_reviewer high for independent escalation |
-| Dependency DAG, goal decomposition after design review, ordinary coordination and integration | gpt-6-luna | primary medium; high only if supported and justified |
-| Technical research, version/license verification, reproducible spikes, nontrivial implementation | qwen4-max | technical_researcher or senior_engineer medium |
-| Architecture alternatives within accepted boundaries | gpt-6.1-terra | principal_architect medium (as actually configured); use Max research and Luna synthesis |
-| Design system, workflow design, rendered UX acceptance | gpt-6.1-terra | ux_architect medium; high if available and needed in separate session |
-| Routine scoped CRUD, simple UI against approved design system, fixtures, tests, docs | qwen3.8-flash | implementation_worker medium |
-| Standard independent code review and QA | gpt-6-luna | code_reviewer / qa_engineer medium |
-| Lightweight extraction or image description | qwen-3.6-35b | only after discovery confirms exact alias and capability; no critical engineering acceptance |
-| Atomic visibility, cross-store crash recovery, security policy bypass, capacity fencing, evidence integrity, analytical semantic correctness | gpt-6.2-sol | targeted design decision and independent critical gate; Max may implement/probe under approved contract |
+The six native project roles carry recurring domain preparation and protect scarce Sol capacity. Reuse global Max for substantial frontend/backend work, with Terra for UX, and global Luna/Sol for independent QA/principal review. Critical findings still require the appropriate principal gate. Keep routine assignments focused and avoid activating roles whose expertise the goal does not need.
 
-These aliases come from the supplied agent TOMLs except qwen-3.6-35b, which appears only in global policy. Model catalog was not queried. Do not infer access from the TUI availability hint for gpt-6.1-sol. The matrix is relative routing, not a price claim. Measure actual tokens, latency, failures, retries and cost/quota consumption when observable; optimize cost per accepted result, not per token. No fabricated prices. Prefer synthetic/public fixtures where sufficient. Codex and configured engineering agents may inspect necessary selected real test-corpus content under doc 18, including cloud engineering models; no bulk disclosure. Confidential product runtime data remains local-only. Product runtime model choices are separate (see 16).
+Use the Flash test runner for fixed test commands, prescribed hypotheses, exit-status capture and sanitized evidence. Luna QA owns independent adequacy and acceptance. The runner flags inconclusive tests and preserves the prescribed assertions.
 
-## Delegation and escalation
+Every substantial delegate receives explicit project AGENTS, product context, goal and applicable contract paths. The following references complement task preparation.
 
-Use Luna as normal coordinator, Max for coherent implementation and research, Flash for well-bounded work. A goal with a small deterministic implementation may run Flash directly with Luna review; avoid coordination overhead where unnecessary. Sol initial session reads the baseline, identifies critical contradictions and approves architecture recommendations for owner review; subsequent Luna session turns accepted decisions into bounded goals. Do not run Sol for every goal or every review. For a high-risk goal, use Max to reproduce and collect evidence, Sol to decide the contested issue, then Max/Flash to implement and Luna to verify; Sol independently reviews the critical invariant before acceptance. If two correction attempts fail or a contract/security/integrity blocker is found, stop repetition and escalate with evidence. A model change does not waive gates. If model unavailable, record it; do not silently substitute cheaper model on critical gate.
+| Reused role | Add to the brief as applicable |
+|---|---|
+| Frontend engineer | Docs 09/13, current API and states, shell conventions, accessibility and browser evidence |
+| Backend engineer | Docs 03/07/08 and applicable registry, authorization, schema/migration and failure contracts |
+| QA and code reviewer | Owner objective, goal, applicable requirements and negative cases, independent inputs and expected observations |
+| Principal reviewer | Original accepted invariant, actual implementation or boundary decision, reproducible fault evidence, threat/failure limits |
 
-## Agent reuse and project briefs
+Each assignment names its scope, owner, deliverable and evidence. Review roles give findings and verdict, with no authority to waive owner decisions. UX design and acceptance use independent assignments. If a specialist is unavailable, record the actual status and use a suitably scoped fallback only where it preserves requirements. In a session opened before role changes, start fresh or verify actual role discovery first. See the [preparation evidence](execution/reviews/FOUNDATION-PREPARATION.md) for what the runtime established.
 
-The prior project agents architecture-reviewer, integrity-reviewer and ux-reviewer duplicate global roles and are removed in v0.3. Use principal_architect for ordinary design, principal_reviewer for exceptional risk, code_reviewer and qa_engineer for technical acceptance, ux_architect for independent UX review. UX design and acceptance must be separate assignments; if same model/role, use fresh delegate or separate session with no author's conclusions as authority. Review actual browser screenshots, keyboard flows, responsive sizes, contrast, density and docs/13-UI-STANDARD.md; PASS/FAIL/BLOCKED with evidence. For critical review provide relevant docs/02,03,07,08,10,11, explicit fault matrix and raw test evidence; reviewer must independently verify. Review-only instructions are not a security sandbox; use separate read-only session if necessary. QA may create tests only when authorized; never change production code in independent review.
-
-Default project parallelism proposed at three concurrent threads (global config currently five). Keep actual delegates typically 1–3; higher only for demonstrably independent work with separate resources. No recursive team spawning by default. Do not confuse Codex agent threads with product endpoint concurrency caps. Validate project config with installed CLI; if unsupported remove only offending override after recording, retain global provider. Browser MCP enabled locally using inherited Playwright settings; prefer pinned project Playwright tests for repeatability. Do not enable both browser MCPs automatically or bypass approval rules.
+Native configuration references: [custom agents](https://developers.openai.com/codex/subagents#custom-agents) and [AGENTS.md discovery](https://developers.openai.com/codex/guides/agents-md). Project role instructions supplement the trusted project and global instruction layers. Review-only instructions do not define a permission boundary.
