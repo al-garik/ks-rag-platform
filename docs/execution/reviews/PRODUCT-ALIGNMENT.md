@@ -21,7 +21,13 @@ The Product Architect derived that compatible published manuals and maintenance 
 
 Independent final preparation review passed for product alignment, routing, G004 scope and unchanged Gateway ownership. Used the global Luna code reviewer as a documented exception after the project Quality Engineer invocation did not return before the time limit. The exception covers this read-only planning review.
 
-The exercise surfaced a later design question if saved-result import into a differently classified collection is supported. Doc 08 requires the strictest source-derived sensitivity and current authorization, and doc 01 restricts downgrades. The owning import design can either deny an incompatible destination or propose explicit lineage-preserving enforcement with its own acceptance evidence. Prefer denial until a supported policy is approved. This does not block or expand G004 or the early foundation.
+The exercise surfaced a later design question if saved-result import into a differently classified collection is supported. Doc 08 requires the strictest source-derived sensitivity and current authorization, and doc 01 restricts downgrades. The owning workflow must deny an incompatible destination until a lineage-preserving contract is approved. This does not block or expand G004 or the early foundation.
+
+## Owner acceptance
+
+The owner accepted the product alignment corrections, ADR-0005, product context and project engineering organization at `f46914179b0a1331112d6d0cff1254bfe3b0a570`. Preparation has no remaining blocker. The Quality Engineer timeout does not block G004 activation. Verify and record the role's successful independent operation when it first performs actual implementation acceptance. Preserve separate evidence for static validation, runtime discovery, invocation and a completed independent verdict.
+
+The owner plans a separate bounded technology coverage and component reuse review. It adds no G004 prerequisite and leaves accepted architectural decisions in force. G004 remains proposed.
 
 ## First implementation session
 
