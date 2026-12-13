@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>People list and selected member | G026 design reference</title>
+  <link rel="stylesheet" href="workbench.css">
+</head>
+<body>
+<span id="dark" hidden></span><span id="unavailable" hidden></span><span id="access-changed" hidden></span>
+<a class="skip" href="#main">Skip to workspace</a>
+<div class="screen">
+  <header class="mast">
+    <details class="mobile-nav">
+      <summary aria-label="Workspace navigation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary>
+      <nav class="account-menu" aria-label="Workspace navigation"><div class="nav-group"><span class="nav-label">Workspace</span>
+<span class="nav-item" title="Overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/></svg><span>Overview</span></span>
+<span class="nav-item" title="Library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h4v15H4zM10 5h4v15h-4zM16 6l3-1 4 14-4 1z"/></svg><span>Library</span></span></div>
+<div class="nav-group"><span class="nav-label">Administration</span>
+<a class="nav-item" href="admin.html" title="Admin overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/></svg><span>Admin overview</span></a>
+<a class="nav-item" href="people.html" title="People" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2"/></svg><span>People</span></a>
+<span class="nav-item" title="Collection access"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg><span>Collection access</span></span>
+<span class="nav-item" title="Models"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg><span>Models</span></span></div></nav>
+    </details>
+    <div class="brand"><span class="mark" aria-hidden="true">K</span><span>Knowledge Workbench</span></div>
+    <span class="sample">Design reference · synthetic</span>
+    <details class="account">
+      <summary aria-label="Mara Ellis, personal preferences"><span class="avatar">ME</span><span class="account-name">Mara Ellis</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="account-menu">
+        <h3>Personal preferences</h3>
+        <p><small>Language</small><br>English · Русский</p>
+        <p><small>Appearance</small><br><span data-normal-scope><a href="#">Light</a> · <a href="#dark">Dark</a></span><span class="scope-fallback">Light · Dark</span></p>
+      </div>
+    </details>
+  </header>
+  <nav class="side" aria-label="Workspace navigation"><div class="nav-group"><span class="nav-label">Workspace</span>
+<span class="nav-item" title="Overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/></svg><span>Overview</span></span>
+<span class="nav-item" title="Library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h4v15H4zM10 5h4v15h-4zM16 6l3-1 4 14-4 1z"/></svg><span>Library</span></span></div>
+<div class="nav-group"><span class="nav-label">Administration</span>
+<a class="nav-item" href="admin.html" title="Admin overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/></svg><span>Admin overview</span></a>
+<a class="nav-item" href="people.html" title="People" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2"/></svg><span>People</span></a>
+<span class="nav-item" title="Collection access"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg><span>Collection access</span></span>
+<span class="nav-item" title="Models"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg><span>Models</span></span></div></nav>
+  <main id="main" tabindex="-1"><div class="page">
+<div class="breadcrumbs"><a href="admin.html">Administration</a><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>People</div>
+<div class="heading"><div><div class="heading-action"><h1>People</h1><span class="control primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Invite user</span></div><p>Manage user accounts, teams and platform roles.</p></div></div>
+<div class="split people-layout">
+  <section class="surface" aria-label="People directory">
+    <div class="tabs"><span class="tab current">Users</span><span class="tab">Teams</span><span class="tab">Platform roles</span><span class="tab">Invitations</span></div>
+    <div class="toolbar"><span class="control search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>Find by name or email</span><span class="control"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Platform role</span><span class="control"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Account state</span><small>62 users</small></div>
+    <div class="table-scroll"><table aria-label="User accounts">
+      <thead><tr><th scope="col">Name</th><th scope="col">Platform role</th><th class="teams-column" scope="col">Teams</th><th scope="col">Account</th><th scope="col">Last change</th></tr></thead>
+      <tbody><tr class="ordinary"><td><span class="cell-item"><span class="avatar">AE</span>Avery Ellis</span></td><td>Administrator</td><td class="teams-column">Operations</td><td><span class="tag good">Active</span></td><td class="num">12 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">AT</span>Alex Tan</span></td><td>Member</td><td class="teams-column">Field Services</td><td><span class="tag good">Active</span></td><td class="num">12 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">BM</span>Bea Moreno</span></td><td>Member</td><td class="teams-column">Engineering</td><td><span class="tag good">Active</span></td><td class="num">11 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">CN</span>Cameron Ng</span></td><td>Member</td><td class="teams-column">Operations</td><td><span class="tag good">Active</span></td><td class="num">11 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">DO</span>Dara Okafor</span></td><td>Member</td><td class="teams-column">Engineering</td><td><span class="tag good">Active</span></td><td class="num">10 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">EP</span>Elliot Price</span></td><td>Member</td><td class="teams-column">Field Services</td><td><span class="tag warn">Suspended</span></td><td class="num">09 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">HB</span>Harper Bell</span></td><td>Member</td><td class="teams-column">Operations</td><td><span class="tag good">Active</span></td><td class="num">09 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">JK</span>Jordan Kim</span></td><td>Member</td><td class="teams-column">Field Services</td><td><span class="tag good">Active</span></td><td class="num">08 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">LM</span>Lee Martin</span></td><td>Member</td><td class="teams-column">Engineering</td><td><span class="tag good">Active</span></td><td class="num">06 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">ME</span>Mara Ellis</span></td><td>Administrator</td><td class="teams-column">Platform</td><td><span class="tag good">Active</span></td><td class="num">05 Dec</td></tr>
+<tr class="selected"><td><span class="cell-item"><span class="avatar">NP</span><a href="#person">Nina Park</a></span></td><td>Member</td><td class="teams-column">Operations</td><td><span class="tag good">Active</span></td><td class="num">05 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">SP</span>Samir Patel</span></td><td>Member</td><td class="teams-column">Engineering</td><td><span class="tag good">Active</span></td><td class="num">02 Dec</td></tr></tbody>
+    </table></div>
+    <div class="pagination"><small>1–12 of 62 users</small><div class="page-buttons" aria-label="Illustrated pagination"><span class="current">1</span><span>2</span><span>3</span><span>…</span><span>6</span></div></div>
+  </section>
+  <aside class="surface" id="person" tabindex="-1" aria-label="Selected user">
+    <div class="section-head"><div class="inline-heading"><span class="avatar large">NP</span><div class="inspector-title"><h2>Nina Park</h2><small>nina.park@example.invalid</small></div></div><span class="tag good">Active</span></div>
+    <div class="surface-content details">
+      <h3>Account settings</h3>
+      <div class="field"><span>Platform role</span><div class="value">Member <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div><small>Controls platform-wide capabilities.</small></div>
+      <div class="field"><span>Team memberships</span><div class="value"><span class="tag ">Operations</span> <span class="muted">Edit teams</span></div><small>Team membership may affect access through explicit grants.</small></div>
+      <div class="form-actions"><button class="control inactive" type="button" disabled>Save changes</button><small>No unsaved changes</small></div>
+      <div class="section-rule details"><h3>Collection grants</h3><p class="muted">Manage grants in Collection access.</p></div>
+    </div>
+  </aside>
+  <aside class="surface wide-only" aria-label="Selected user activity">
+    <div class="section-head"><h2>Recent account changes</h2></div>
+    <div class="surface-content">
+      <ul class="list timeline">
+        <li><strong>Added to Operations</strong><p class="item-caption">5 Dec 2026 · Mara Ellis</p></li>
+        <li><strong>Invitation redeemed</strong><p class="item-caption">4 Dec 2026</p></li>
+        <li><strong>Invitation issued</strong><p class="item-caption">3 Dec 2026 · Avery Ellis</p></li>
+      </ul>
+    </div>
+  </aside>
+</div></div></main>
+  <div class="status" role="region" aria-label="Application status">
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-7 4 14 3-7h5"/></svg> Last check: application responded</span>
+    <span class="muted check-time num">10:42:18</span>
+  </div>
+</div>
+</body>
+</html>

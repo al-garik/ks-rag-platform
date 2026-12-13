@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Knowledge Workbench | G026 corrected primary direction</title>
+  <link rel="stylesheet" href="../workbench.css">
+  <link rel="stylesheet" href="reference.css">
+  <script defer src="frames.js"></script>
+</head>
+<body>
+<a class="skip" href="#workspace">Skip to workspace</a>
+<div class="screen">
+  <header class="mast">
+    <details class="mobile-nav"><summary>Navigate</summary><nav class="account-menu" aria-label="Mobile workbench" id="mobile-links"></nav></details>
+    <div class="brand"><span class="mark" aria-hidden="true">K</span>Knowledge Workbench</div>
+    <span class="sample">Design reference · synthetic</span>
+    <details class="account">
+      <summary><span class="avatar" id="initials">NP</span><span class="account-name" id="account-name">Nina Park</span><span aria-hidden="true">⌄</span></summary>
+      <div class="account-menu">
+        <h3>Personal preferences</h3>
+        <p><small>Language</small><br>English · Русский</p>
+        <p><small>Appearance</small><br>Light · Dark</p>
+        <hr>
+        <h3>Reference scenarios</h3>
+        <p><a href="#start">First visit</a> · <a href="#library">Contributor</a> · <a href="#admin">Administrator</a> · <a href="#denied">Access changed</a></p>
+      </div>
+    </details>
+  </header>
+  <nav class="side" aria-label="Workbench" id="workbench-links"></nav>
+  <main id="workspace" tabindex="-1">
+    <section class="frame landing" id="start" data-persona="new">
+      <div class="crumb">Home</div>
+      <h1 tabindex="-1">Welcome, Alex</h1>
+      <p class="intro">You have no collections yet. Create one for your knowledge or find an existing collection and request access.</p>
+      <div class="start-grid">
+        <section class="surface">
+          <div class="section-head"><h2>Find a collection</h2><a href="#catalog">Browse catalog →</a></div>
+          <div class="surface-content"><small>Available to discover</small></div>
+          <ul class="list">
+            <li><a class="item-link" href="#request"><span class="object-icon" aria-hidden="true">▤</span><div><span class="item-title">Harbor operations</span><span class="item-caption">Operating guidance and inspection material.</span></div><span class="tag">Requestable</span></a></li>
+            <li><a class="item-link" href="#request-engineering"><span class="object-icon" aria-hidden="true">▤</span><div><span class="item-title">Engineering references</span><span class="item-caption">Shared engineering reference material.</span></div><span class="tag">Requestable</span></a></li>
+          </ul>
+        </section>
+        <section class="surface">
+          <div class="section-head"><h2>Start your own collection</h2></div>
+          <div class="surface-content details">
+            <p>Organize source material into typed knowledge units. You’ll own the collection and can add sources when it’s ready.</p>
+            <div><a class="control primary" href="#create">Create collection</a></div>
+          </div>
+        </section>
+      </div>
+    </section>
+    <section class="frame landing" id="catalog" data-persona="new" hidden>
+      <div class="crumb"><a href="#start">Home</a> / Library</div>
+      <div class="heading"><h1 tabindex="-1">Collection catalog</h1><a class="control primary" href="#create">Create collection</a></div>
+      <div class="surface">
+        <div class="toolbar"><span class="control search">Find by catalog name</span><span class="control">Access availability</span></div>
+        <div class="table-scroll"><table><thead><tr><th>Catalog name</th><th>Catalog description</th><th>Access</th></tr></thead><tbody>
+          <tr><td>Harbor operations</td><td>Operating guidance and inspection material.</td><td><a href="#request">Request access</a></td></tr>
+          <tr><td>Engineering references</td><td>Shared engineering reference material.</td><td><a href="#request-engineering">Request access</a></td></tr>
+        </tbody></table></div>
+      </div>
+    </section>
+    <section class="frame compact" id="request" data-persona="new" hidden>
+      <div class="crumb"><a href="#catalog">Collection catalog</a></div>
+      <h1 tabindex="-1">Request access</h1>
+      <p class="intro">Harbor operations</p>
+      <div class="note"><strong>Choose an administrator</strong><p>Mara Ellis · mara.ellis@example.invalid</p><p>The administrator reviews your request in the Workbench.</p></div>
+      <p class="spaced"><a href="#catalog">← Back to catalog</a></p>
+    </section>
+    <section class="frame compact" id="request-engineering" data-persona="new" hidden>
+      <div class="crumb"><a href="#catalog">Collection catalog</a></div>
+      <h1 tabindex="-1">Request access</h1>
+      <p class="intro">Engineering references</p>
+      <div class="note"><strong>Choose an administrator</strong><p>Mara Ellis · mara.ellis@example.invalid</p><p>The administrator reviews your request in the Workbench.</p></div>
+      <p class="spaced"><a href="#catalog">← Back to catalog</a></p>
+    </section>
+    <section class="frame compact" id="create" data-persona="new" hidden>
+      <div class="crumb"><a href="#start">Home</a> / Library</div>
+      <h1 tabindex="-1">Create collection</h1>
+      <p class="intro">New collections are available once their storage is ready.</p>
+      <div class="surface surface-content details">
+        <h2>Collection setup</h2>
+        <dl class="facts">
+          <dt>Identity</dt><dd>Name and description</dd>
+          <dt>Discovery</dt><dd>Catalog name and separate safe description</dd>
+          <dt>Processing policy</dt><dd>Sensitivity and search configuration</dd>
+        </dl>
+      </div>
+      <p class="spaced"><a href="#start">← Back to Home</a></p>
+    </section>
+
+    <section class="frame library-frame workspace-frame" id="library" hidden>
+      <div class="crumb">Library / Harbor operations <span class="scenario">Future mixed-knowledge scenario · Synthetic</span></div>
+      <div class="heading">
+        <div><h1 tabindex="-1">Harbor operations</h1><div class="heading-meta"><span class="tag">Confidential</span><span>Contributor · Read, organize, process and review</span></div></div>
+        <div class="heading-action"><a class="control" href="#search">⌕ Search collection content</a><a class="control" href="#apps">Choose an agent or app</a></div>
+      </div>
+      <div class="library-workarea">
+        <nav class="surface browser" aria-label="Collection and knowledge units">
+          <div class="section-head"><h2>Library</h2></div>
+          <a class="switcher" href="#collections"><span><small>Collection</small><strong>Harbor operations</strong></span><span aria-hidden="true">⌄</span></a>
+          <div class="browser-divider"><a href="#collection">Collection properties</a></div>
+          <div class="tree-label"><strong>Knowledge units</strong><small>3 of 24 shown</small></div>
+          <a class="tree-item active" href="#library" aria-current="location"><span aria-hidden="true">⌄</span><span>Equipment inspection<small>Report corpus</small></span><span class="tree-count">148</span></a>
+          <a class="tree-item tree-child" href="#north-quay"><span aria-hidden="true">▱</span><span>North quay</span><span class="tree-count">42</span></a>
+          <a class="tree-item tree-child" href="#south-quay"><span aria-hidden="true">▱</span><span>South quay</span><span class="tree-count">36</span></a>
+          <a class="tree-item" href="#sensor-readings"><span aria-hidden="true">▦</span><span>Sensor readings<small>Dataset corpus</small></span></a>
+          <a class="tree-item" href="#operating-procedures"><span aria-hidden="true">▤</span><span>Operating procedures<small>Document corpus</small></span></a>
+          <div class="browser-divider"><a href="#units">Find a knowledge unit</a></div>
+        </nav>
+
+        <div class="region-stack library-list">
+          <section class="surface" aria-label="Selected knowledge unit">
+            <div class="section-head">
+              <div><h2>Equipment inspection</h2><small>Report corpus · Incremental publication</small></div>
+              <a class="control primary" href="#intake">Import reports</a>
+            </div>
+            <div class="tabs"><span class="tab current">Artifacts</span><a class="tab" href="#relations">Relationships</a><a class="tab" href="#ku">KU properties</a></div>
+            <div class="toolbar"><span class="control search">⌕ Filter artifact names</span><span class="control">All folders ⌄</span><small>148 artifacts</small></div>
+            <div class="table-scroll"><table aria-label="Equipment inspection artifacts">
+              <thead><tr><th scope="col">Artifact</th><th scope="col">Folder</th><th scope="col">Revision</th><th scope="col">Publication</th><th class="extra-column" scope="col">Updated</th></tr></thead>
+              <tbody>
+                <tr class="selected"><td><a href="#report">Pump performance report</a></td><td>North quay</td><td>r3</td><td><span class="tag good">Published</span></td><td class="extra-column">12 Dec</td></tr>
+                <tr><td>Crane inspection summary</td><td>South quay</td><td>r2</td><td>Published</td><td class="extra-column">11 Dec</td></tr>
+                <tr><td>Dock ladder condition audit</td><td>North quay</td><td>r1</td><td>Published</td><td class="extra-column">11 Dec</td></tr>
+                <tr><td>Hydraulic winch load test</td><td>North quay</td><td>r4</td><td>Published</td><td class="extra-column">10 Dec</td></tr>
+                <tr><td>Berth lighting survey</td><td>South quay</td><td>r1</td><td>Published</td><td class="extra-column">9 Dec</td></tr>
+                <tr><td>Pressure vessel inspection</td><td>North quay</td><td>r3</td><td>Published</td><td class="extra-column">7 Dec</td></tr>
+                <tr><td>Emergency generator assessment</td><td>South quay</td><td>r1</td><td>Published</td><td class="extra-column">7 Dec</td></tr>
+                <tr><td>Mooring bollards condition survey</td><td>South quay</td><td>r2</td><td>Published</td><td class="extra-column">6 Dec</td></tr>
+                <tr><td>Drainage and sump inspection</td><td>North quay</td><td>r1</td><td>Published</td><td class="extra-column">5 Dec</td></tr>
+              </tbody>
+            </table></div>
+            <div class="pagination"><small>1–9 of 148 artifacts</small><div class="page-buttons" aria-label="Illustrated pagination"><span class="current">1</span><span>2</span><span>3</span><span>…</span><span>17</span></div></div>
+          </section>
+        </div>
+
+        <section class="surface canvas wide-reference" aria-label="Selected report preview">
+          <div class="section-head"><div><h2>Report preview</h2><small>Derived layout · source revision r3</small></div><a href="#report">Open viewer →</a></div>
+          <article class="sheet report-sheet" data-report-table></article>
+        </section>
+
+        <aside class="surface" aria-label="Artifact properties">
+          <div class="section-head"><h2>Artifact properties</h2></div>
+          <div class="surface-content details">
+            <div><h3>Pump performance report</h3><small>Inspection report · Active source r3</small></div>
+            <dl class="facts"><dt>Source</dt><dd>pump-performance.pdf</dd><dt>Folder</dt><dd>North quay</dd><dt>Status</dt><dd>Published · 12 Dec</dd></dl>
+            <div class="section-rule details"><h3>Available representations</h3><p>Original PDF · Canonical table layout</p><a href="#report">Open standard viewer →</a></div>
+            <div class="section-rule details"><h3>Related knowledge</h3><a href="#relations">Explore nearby relationships →</a></div>
+            <div class="section-rule details"><h3>Enrichment</h3><a href="#enrich">Open Equipment Link Review →</a><small>Find and review links using compatible report layout r3</small></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+    <section class="frame compact" id="collections" hidden>
+      <div class="crumb"><a href="#library">Library</a> / Collection switcher</div>
+      <h1 tabindex="-1">Your collections</h1>
+      <div class="surface spaced">
+        <div class="toolbar"><span class="control search">Find a collection you can open</span></div>
+        <div class="surface-content"><a href="#library">Harbor operations →</a><small class="item-caption">Contributor · Confidential</small></div>
+      </div>
+    </section>
+    <section class="frame landing" id="units" hidden>
+      <div class="crumb"><a href="#library">Library / Harbor operations</a> <span class="scenario">Future mixed-knowledge scenario · Synthetic</span></div>
+      <h1 tabindex="-1">Find a knowledge unit</h1>
+      <div class="surface spaced">
+        <div class="toolbar"><span class="control search">Filter knowledge unit names</span><span class="control">Corpus type ⌄</span><small>24 knowledge units</small></div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Knowledge unit</th><th>Corpus type</th><th>Available operations</th></tr></thead>
+          <tbody><tr><td><a href="#library">Equipment inspection</a></td><td>Report corpus</td><td>Read layout, inspect evidence</td></tr>
+          <tr><td><a href="#sensor-readings">Sensor readings</a></td><td>Dataset corpus</td><td>Read schema, filter typed rows</td></tr>
+          <tr><td><a href="#operating-procedures">Operating procedures</a></td><td>Document corpus</td><td>Search text, read, cite</td></tr></tbody>
+        </table></div>
+        <div class="pagination"><small>Sample · 3 of 24 knowledge units</small></div>
+      </div>
+    </section>
+    <section class="frame landing" id="operating-procedures" hidden>
+      <div class="crumb"><a href="#library">Library / Harbor operations</a> / Knowledge units</div>
+      <div class="heading"><div><h1 tabindex="-1">Operating procedures</h1><p>Document corpus · Knowledge unit</p></div><a class="control" href="#search">Search published procedures</a></div>
+      <div class="agent-grid">
+        <section class="surface" aria-label="Operating procedures contents">
+          <div class="section-head"><h2>Documents</h2><small>Published revision per document</small></div>
+          <div class="toolbar"><span class="control search">Filter document names</span></div>
+          <div class="table-scroll"><table>
+            <thead><tr><th scope="col">Document</th><th scope="col">Folder</th><th scope="col">Revision</th></tr></thead>
+            <tbody><tr><td><a href="#document//ku" id="ku-checklist">Maintenance checklist</a></td><td>Maintenance</td><td>r2</td></tr>
+            <tr><td>Pump startup procedure</td><td>Operations</td><td>r1</td></tr></tbody>
+          </table></div>
+        </section>
+        <aside class="surface">
+          <div class="section-head"><h2>KU properties</h2></div>
+          <div class="surface-content"><dl class="facts"><dt>Type</dt><dd>Document corpus</dd><dt>Publication</dt><dd>Incremental</dd><dt>Capabilities</dt><dd>Browse and read documents, search text, open and cite passages, follow explicit references</dd><dt>Access</dt><dd>Inherited from Harbor operations</dd></dl></div>
+        </aside>
+      </div>
+    </section>
+    <section class="frame landing" id="sensor-readings" hidden>
+      <div class="crumb"><a href="#library">Library / Harbor operations</a> / Knowledge units <span class="scenario">Future mixed-knowledge scenario · Synthetic</span></div>
+      <div class="heading"><div><h1 tabindex="-1">Sensor readings</h1><p>Dataset corpus · Knowledge unit</p></div></div>
+      <div class="agent-grid">
+        <section class="surface" aria-label="Sensor readings contents">
+          <div class="section-head"><h2>Datasets</h2><small>Published revision per dataset</small></div>
+          <div class="toolbar"><span class="control search">Filter dataset names</span></div>
+          <div class="table-scroll"><table>
+            <thead><tr><th scope="col">Dataset</th><th scope="col">Grain</th><th scope="col">Revision</th></tr></thead>
+            <tbody><tr><td><a href="#dataset" id="ku-dataset">Pump station readings</a></td><td>One reading per pump and test run</td><td>r5</td></tr>
+            <tr><td>North quay calibration log</td><td>One record per calibration event</td><td>r2</td></tr></tbody>
+          </table></div>
+        </section>
+        <aside class="surface">
+          <div class="section-head"><h2>KU properties</h2></div>
+          <div class="surface-content"><dl class="facts"><dt>Type</dt><dd>Dataset corpus</dd><dt>Publication</dt><dd>Incremental</dd><dt>Capabilities</dt><dd>Inspect typed schema, filter rows by exact values, resolve record and field coordinates</dd><dt>Access</dt><dd>Inherited from Harbor operations</dd></dl></div>
+        </aside>
+      </div>
+    </section>
+    <section class="frame compact" id="collection" hidden>
+      <div class="crumb"><a href="#library">Library / Harbor operations</a></div>
+      <h1 tabindex="-1">Collection properties</h1>
+      <div class="surface surface-content details spaced">
+        <dl class="facts">
+          <dt>Name</dt><dd>Harbor operations</dd><dt>Description</dt><dd>North and South quay operating procedures, equipment inspections and instrument readings.</dd>
+          <dt>Sensitivity</dt><dd>Confidential · local processing only</dd><dt>Readiness</dt><dd>Ready</dd><dt>Content search</dt><dd>Text search for operating procedures</dd>
+          <dt>Your access</dt><dd>Contributor · Operations team grant</dd>
+        </dl>
+        <div class="section-rule details"><h2>Catalog listing</h2><p><strong>Harbor operations</strong><br>Operating guidance and inspection material.</p><small>Visible in the catalog before a content grant.</small></div>
+        <div class="section-rule"><p>Collection owners have general responsibility for settings. Edit permissions for individual settings are still being defined. Platform administrators manage grants.</p></div>
+      </div>
+    </section>
+    <section class="frame compact" id="ku" hidden>
+      <div class="crumb"><a href="#library">Library / Harbor operations / Equipment inspection</a></div>
+      <h1 tabindex="-1">Knowledge unit properties</h1>
+      <div class="surface surface-content details spaced">
+        <dl class="facts"><dt>Name</dt><dd>Equipment inspection</dd><dt>Corpus type</dt><dd>Report corpus</dd><dt>Publication mode</dt><dd>Incremental · independently published reports</dd><dt>Accepted sources</dt><dd>Inspection report PDFs supported by Report Intake</dd><dt>Standard access</dt><dd>Original PDF, retained table layout, cell evidence</dd><dt>Compatible enrichment</dt><dd>Equipment Link Review</dd><dt>Folders</dt><dd>Optional organization within this corpus</dd><dt>Access</dt><dd>Inherited from Harbor operations</dd></dl>
+      </div>
+    </section>
+    <section class="frame landing" id="search" hidden>
+      <div class="crumb"><a href="#library">Library / Harbor operations</a></div>
+      <h1 tabindex="-1">Search collection content</h1>
+      <p class="intro">Harbor operations · Published operating procedures</p>
+      <div class="surface">
+        <div class="toolbar"><span class="control search">minimum operating flow</span><span class="control">Scope: Operating procedures</span><span class="tag">Text search</span></div>
+        <div class="section-head"><h2>Matching passages</h2><small>Example result</small></div>
+        <div class="surface-content details">
+          <div><a href="#document//search" id="search-checklist"><strong>Maintenance checklist</strong></a><small class="item-caption">Operating procedures · r2 · §4.2, paragraph 2</small></div>
+          <p>Check measured flow against the <mark>operating minimum</mark> of 115 m³/h at operating speed.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="frame workspace-frame" id="report" hidden>
+      <a class="context-return" data-return hidden></a>
+      <div class="crumb"><a href="#library">Library / Harbor operations / Equipment inspection</a> / <a href="#north-quay">North quay</a> <span class="scenario">Future mixed-knowledge scenario · Synthetic</span></div>
+      <div class="heading"><div><h1 tabindex="-1">Pump performance report</h1><p>Inspection report · Active source r3</p></div><a class="control" href="#relations">Explore relationships</a></div>
+      <div class="reader">
+        <aside class="surface reader-outline">
+          <div class="section-head"><h2>In this source</h2></div>
+          <div class="outline"><span>Test conditions · p. 5</span><span class="active">Table 2 · Flow test · p. 6</span><span>Follow-up actions · p. 7</span></div>
+        </aside>
+        <section class="surface canvas">
+          <div class="section-head"><div class="tabs rep-tabs"><span class="tab current">Canonical table layout</span><a class="tab" href="#original" data-carry-origin>Original PDF</a></div><small>Page 6 / 18</small></div>
+          <article class="sheet report-sheet" data-report-table></article>
+          <div class="notice-inline"><span class="tag warn">Specialized viewer unavailable</span><p>The Report Analysis extension is disabled. The standard table layout and original PDF remain available.</p></div>
+        </section>
+        <section class="surface canvas wide-reference">
+          <div class="section-head"><h2>Original PDF</h2><small>r3 · Page 6 / 18</small></div>
+          <article class="sheet original-sheet" data-report-table></article>
+        </section>
+        <aside class="surface">
+          <div class="section-head"><h2>Selected evidence</h2><span class="tag good">Resolved</span></div>
+          <div class="surface-content details">
+            <div class="source-box"><strong>120 m³/h</strong><p>P-104 · Run 3 · Measured flow</p></div>
+            <dl class="facts"><dt>Source</dt><dd>Original PDF · r3 · p. 6<br>Selected page region</dd><dt>Layout</dt><dd>Table 2 · Cell C5</dd></dl>
+            <a href="#original" data-carry-origin id="show-original">Show region in original PDF →</a>
+            <div class="section-rule details"><a href="#document//report" data-report-document id="report-checklist"><strong>Maintenance checklist</strong></a><small>Source reference · r2 · §4.2</small></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+    <section class="frame landing" id="original" hidden>
+      <div class="crumb"><a href="#report/show-original" data-carry-origin>← Back to table layout and Cell C5</a></div>
+      <h1 tabindex="-1">Pump performance report</h1>
+      <div class="surface canvas spaced"><div class="section-head"><h2>Original PDF</h2><small>r3 · Page 6 / 18 · Selected source region</small></div>
+        <article class="sheet original-sheet" data-report-table></article>
+      </div>
+    </section>
+
+    <section class="frame workspace-frame" id="document" hidden>
+      <a class="context-return" data-return></a>
+      <div class="crumb"><a href="#library">Library / Harbor operations</a> / Operating procedures</div>
+      <div class="heading"><div><h1 tabindex="-1">Maintenance checklist</h1><p>MS1 document reader example · Illustrative DOCX r2 · Format and locator pending selection</p></div><a class="control" href="#doc-relations" data-carry-origin id="open-doc-relations">Explore relationships</a></div>
+      <div class="reader document-reader">
+        <aside class="surface reader-outline"><div class="section-head"><h2>Contents</h2></div><div class="outline"><span>§ 4.1 Preparation</span><span class="active">§ 4.2 Flow test</span><span>§ 4.3 Recording</span></div></aside>
+        <section class="surface canvas" aria-label="Standard document reader">
+          <div class="section-head"><div class="tabs rep-tabs"><span class="tab current">Extracted text</span><span class="tab">Original DOCX</span></div><small>Revision r2</small></div>
+          <article class="sheet" data-document-passage></article>
+        </section>
+        <aside class="surface">
+          <div class="section-head"><h2>Selected passage</h2></div>
+          <div class="surface-content details">
+            <dl class="facts"><dt>Source</dt><dd>Maintenance checklist · r2</dd><dt>Location</dt><dd>§4.2 · paragraph 2 · sentence 1</dd><dt>View</dt><dd>Extracted text mapped to the source paragraph</dd></dl>
+            <div class="section-rule details">
+              <h3>Document assistant <small>· MS2 example</small></h3>
+              <dl class="facts" id="assistant-entry-scope"><dt>Collection scope</dt><dd><strong>Harbor operations</strong><br>All published documents you can access in this collection</dd><dt>Start from</dt><dd>Maintenance checklist · r2 · §4.2</dd></dl>
+              <div><a class="control primary" href="#agent" data-carry-origin id="ask-document" aria-describedby="assistant-entry-scope">Open scoped assistant</a></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="frame landing" id="agent" hidden>
+      <div class="crumb">Agents and apps / Document assistant</div>
+      <div class="heading"><div><h1 tabindex="-1">Document assistant</h1><p>MS2 assistant example · Collection scope: Harbor operations</p></div><a class="control" href="#document/ask-document" data-carry-origin>Return to checklist §4.2</a></div>
+      <div class="agent-grid">
+        <section class="surface">
+          <div class="section-head"><h2>Operating flow minimum</h2><small>Working answer</small></div>
+          <div class="conversation">
+            <div class="question"><small>You</small><p>What minimum flow should I check for at operating speed?</p></div>
+            <div><small>Document assistant</small><p>The maintenance checklist specifies a minimum of <strong>115 m³/h</strong> at operating speed. <a class="citation" href="#citation" data-carry-origin id="citation-link">1<span class="visually-hidden"> Open the cited passage</span></a></p></div>
+          </div>
+        </section>
+        <aside class="surface">
+          <div class="section-head"><h2>Session scope</h2></div>
+          <div class="surface-content details"><div><strong>Harbor operations</strong><small class="item-caption">All published documents you can access · local processing</small></div><div><h3>Starting context</h3><a href="#document/ask-document" data-carry-origin>Maintenance checklist · r2 · §4.2</a></div><small>Starts with your selected collection. Use a new session to add another collection.</small></div>
+        </aside>
+      </div>
+    </section>
+    <section class="frame workspace-frame" id="citation" hidden>
+      <div class="crumb"><a href="#agent/citation-link" data-carry-origin>← Back to assistant answer</a> / Citation 1</div>
+      <div class="heading"><div><h1 tabindex="-1">Maintenance checklist</h1><p>MS2 citation example · Illustrative DOCX r2 · Format and locator pending selection</p></div><span class="tag good">Passage resolved</span></div>
+      <div class="reader citation-reader">
+        <section class="surface canvas">
+          <div class="section-head"><h2>Extracted text</h2><small>Source revision r2</small></div>
+          <article class="sheet" data-document-passage></article>
+        </section>
+        <aside class="surface"><div class="section-head"><h2>Citation 1</h2></div><div class="surface-content details">
+          <dl class="facts"><dt>Collection</dt><dd>Harbor operations</dd><dt>Source</dt><dd>Maintenance checklist · r2</dd><dt>Locator</dt><dd>§4.2 · paragraph 2 · sentence 1</dd></dl>
+          <a href="#agent/citation-link" data-carry-origin>← Back to “Operating flow minimum”</a>
+        </div></aside>
+      </div>
+    </section>
+    <section class="frame compact" id="denied" data-persona="restricted" hidden>
+      <div class="crumb">Source</div>
+      <h1 tabindex="-1">Source unavailable</h1>
+      <div class="note warning spaced"><strong>This item can no longer be opened.</strong><p>Return to your workspace to continue with the collections you can access.</p></div>
+      <p class="spaced"><a href="#restricted-home">← Return to Home</a></p>
+    </section>
+    <section class="frame compact" id="restricted-home" data-persona="restricted" hidden>
+      <div class="crumb">Home</div><h1 tabindex="-1">Welcome, Nina</h1><p class="intro">No collections are currently available to this account.</p>
+    </section>
+
+    <section class="frame landing" id="dataset" hidden>
+      <a class="context-return" href="#sensor-readings/ku-dataset" data-return>← Back to Sensor readings</a>
+      <div class="crumb"><a href="#library">Library / Harbor operations</a> / Sensor readings <span class="scenario">Future mixed-knowledge scenario · Synthetic</span></div>
+      <div class="heading"><div><h1 tabindex="-1">Pump station readings</h1><p>Dataset corpus · Sensor readings · Published source r5</p></div><a class="control" href="#relations">See relation to inspection report</a></div>
+      <div class="agent-grid">
+        <section class="surface">
+          <div class="section-head"><h2>Explore data</h2><span class="tag">Typed rows · Exact filter</span></div>
+          <div class="toolbar"><span class="control">Pump ID = P-104</span><span class="control">Date = 10 Dec 2026</span><small>3 matching rows · 3 shown</small></div>
+          <div class="table-scroll"><table class="data-table">
+            <thead><tr><th>Observation</th><th>Pump ID</th><th>Run</th><th>Flow (m³/h)</th></tr></thead>
+            <tbody><tr><td>R-821</td><td>P-104</td><td>1</td><td>118</td></tr><tr><td>R-822</td><td>P-104</td><td>2</td><td>119</td></tr><tr class="selected"><td>R-823</td><td>P-104</td><td>3</td><td>120</td></tr></tbody>
+          </table></div>
+          <div class="pagination"><small>Published dataset only · Source r5</small></div>
+        </section>
+        <aside class="surface">
+          <div class="section-head"><h2>Dataset properties</h2></div>
+          <div class="surface-content details">
+            <dl class="facts"><dt>Grain</dt><dd>One reading per pump and test run</dd><dt>Source</dt><dd>Pump station readings · r5</dd><dt>Flow</dt><dd>Decimal · m³/h</dd><dt>Operations</dt><dd>Schema, exact row filters</dd></dl>
+            <div class="section-rule details"><h3>Selected source coordinate</h3><p>CSV logical record 823 · flow_m3h · r5</p></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="frame landing" id="relations" hidden>
+      <div class="crumb"><a href="#library">Library / Harbor operations</a> / Relationships <span class="scenario">Future mixed-knowledge scenario · Synthetic</span></div>
+      <h1 tabindex="-1">Relationship explorer</h1>
+      <p class="intro">Explore a bounded neighborhood inside Harbor operations.</p>
+      <div class="agent-grid">
+        <section class="surface">
+          <div class="section-head"><div><h2>Pump performance report</h2><small>Starting object · Report r3</small></div><span class="tag">Neighborhood list</span></div>
+          <div class="toolbar"><span class="control">Outgoing</span><span class="control">1 step</span><span class="control">Reference, describes, corresponds to</span><small>3 shown · limit 20</small></div>
+          <ul class="list edge-list">
+            <li class="edge-selected"><div class="item-static"><span class="object-icon" aria-hidden="true">→</span><div><small>Describes · Source-derived</small><span class="item-title item-caption">Pump P-104</span><span class="item-caption">Equipment entity · Same collection</span></div><span class="tag good">Automatically validated</span></div></li>
+            <li><a class="item-link" href="#document//relations" id="relation-checklist"><span class="object-icon" aria-hidden="true">→</span><div><small>References · Declared source link</small><span class="item-title item-caption">Maintenance checklist</span><span class="item-caption">Document · Source r2 · §4.2</span></div><span class="tag good">Automatically validated</span></a></li>
+            <li><a class="item-link" href="#enrich"><span class="object-icon" aria-hidden="true">→</span><div><small>Corresponds to · Inferred</small><span class="item-title item-caption">Pump station readings · Observation R-823</span><span class="item-caption">Dataset observation · Source r5</span></div><span class="tag warn">Unreviewed hypothesis</span></a></li>
+          </ul>
+        </section>
+        <aside class="surface">
+          <div class="section-head"><h2>Describes Pump P-104</h2></div>
+          <div class="surface-content details">
+            <dl class="facts"><dt>Origin</dt><dd>Extracted from source</dd><dt>Method</dt><dd>Exact equipment ID match</dd><dt>Validation</dt><dd>Automatically validated</dd><dt>Lifecycle</dt><dd>Active</dd><dt>Evidence</dt><dd>PDF r3 · p. 6 · Table 2 · Cell A5 in layout</dd></dl>
+            <a href="#relation-source">Open equipment-ID evidence →</a><a href="#equipment">Inspect Pump P-104 entity →</a>
+          </div>
+        </aside>
+      </div>
+    </section>
+    <section class="frame compact" id="equipment" hidden>
+      <div class="crumb"><a href="#relations">← Back to report neighborhood</a> / Equipment entity</div>
+      <h1 tabindex="-1">Pump P-104</h1>
+      <p class="intro">Harbor operations · Equipment entity</p>
+      <div class="surface surface-content details"><dl class="facts"><dt>Equipment ID</dt><dd>P-104</dd><dt>Location</dt><dd>North quay pump station</dd><dt>Supported operations</dt><dd>Inspect properties and evidenced relationships</dd></dl><a href="#relation-source">Source for the report’s equipment ID →</a></div>
+    </section>
+    <section class="frame landing" id="relation-source" hidden>
+      <div class="crumb"><a href="#relations">← Back to “Describes Pump P-104”</a></div>
+      <h1 tabindex="-1">Pump performance report</h1>
+      <div class="surface canvas spaced"><div class="section-head"><h2>Canonical table layout</h2><small>Source r3 · p. 6 · Table 2 · Cell A5</small></div>
+        <article class="sheet report-sheet" data-report-table="equipment"></article>
+      </div>
+    </section>
+
+    <section class="frame landing" id="apps" hidden>
+      <div class="crumb">Agents and apps</div>
+      <h1 tabindex="-1">Agents and apps</h1>
+      <p class="intro">Available for Harbor operations under your Contributor access.</p>
+      <div class="surface">
+        <div class="table-scroll"><table><thead><tr><th>Task</th><th>Application</th><th>Compatible scope</th></tr></thead><tbody>
+          <tr><td><a href="#agent">Resume “Operating flow minimum”</a></td><td>Document assistant</td><td>Operating procedures</td></tr>
+          <tr><td><a href="#intake">Import inspection reports</a></td><td>Report Intake</td><td>Equipment inspection</td></tr>
+          <tr><td><a href="#enrich">Review equipment links</a></td><td>Equipment Link Review</td><td>Published reports and sensor readings</td></tr>
+        </tbody></table></div>
+      </div>
+    </section>
+    <section class="frame landing" id="intake" hidden>
+      <div class="crumb"><a href="#library">← Back to Equipment inspection</a> / Report Intake</div>
+      <div class="heading"><div><h1 tabindex="-1">Import inspection reports</h1><p>Report Intake · Harbor operations / Equipment inspection</p></div><span class="tag">Contributor · Import permitted</span></div>
+      <div class="surface">
+        <div class="section-head"><h2>Source batch</h2><span class="tag warn">Waiting for job confirmation</span></div>
+        <div class="table-scroll"><table><thead><tr><th>Source</th><th>Destination folder</th><th>Input check</th></tr></thead><tbody>
+          <tr><td>north-quay-crane-audit.pdf</td><td>North quay</td><td>Supported inspection PDF</td></tr>
+          <tr><td>south-quay-load-test.pdf</td><td>South quay</td><td>Supported inspection PDF</td></tr>
+        </tbody></table></div>
+        <div class="surface-content details"><p>Import request sent. A job has yet to be confirmed.</p><a href="#activity">Open shared activity →</a></div>
+      </div>
+    </section>
+    <section class="frame workspace-frame" id="enrich" hidden>
+      <div class="crumb"><a href="#library">← Back to Equipment inspection</a> / Equipment Link Review</div>
+      <div class="heading"><div><h1 tabindex="-1">Review equipment links</h1><p>Equipment Link Review · Harbor operations · Pump performance report r3</p></div><span class="tag">Contributor · Review permitted</span></div>
+      <div class="review-studio">
+        <aside class="surface">
+          <div class="section-head"><h2>Proposals</h2><small>1 to review</small></div>
+          <div class="outline"><span class="active">P-104 / Run 3<small class="item-caption">Report cell ↔ dataset observation</small></span></div>
+        </aside>
+        <section class="surface comparison">
+          <div class="section-head"><div><h2>Does this reading match the report?</h2><small>Proposed relation · Corresponds to</small></div><span class="tag warn">Unreviewed</span></div>
+          <div class="compare-evidence">
+            <div><small>Report evidence</small><h3>Table 2 · Cell C5</h3><p class="measure">120 <small>m³/h</small></p><p>Pump P-104 · Run 3</p><p class="item-caption">Pump performance report · r3 · p. 6</p><a href="#report//review" id="review-report">Open report cell →</a></div>
+            <div><small>Dataset evidence</small><h3>Observation R-823 · Flow</h3><p class="measure">120 <small>m³/h</small></p><p>Pump P-104 · Run 3</p><p class="item-caption">Pump station readings · r5 · CSV record 823</p><a href="#dataset//review" id="review-dataset">Open dataset row →</a></div>
+          </div>
+          <div class="surface-content"><small>Proposed by matching pump ID and run. Confirm the test context before accepting the link.</small></div>
+        </section>
+        <aside class="surface">
+          <div class="section-head"><h2>Review decision</h2></div>
+          <div class="surface-content details"><p>Accept or reject the proposed relationship. Review decisions go through publication before they change the active library.</p><div class="heading-action"><span class="control primary">Accept link</span><span class="control">Reject</span></div><a href="#reviews">Open shared review queue →</a></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="frame landing" id="activity" hidden>
+      <div class="crumb">Activity / Jobs</div>
+      <h1 tabindex="-1">Activity</h1>
+      <p class="intro">Your work in Harbor operations</p>
+      <div class="surface">
+        <div class="tabs"><span class="tab current">Jobs</span><a class="tab" href="#reviews">Reviews</a></div>
+        <div class="table-scroll"><table><thead><tr><th>Confirmed job</th><th>Last confirmed state</th><th>Updated</th><th>Origin</th></tr></thead><tbody>
+          <tr><td>Find links for Pump performance report</td><td><span class="tag good">Completed</span> · 1 proposal ready</td><td>10:39</td><td><a href="#enrich">Equipment Link Review</a></td></tr>
+          <tr><td>Index operating procedures</td><td><span class="tag">Running</span> · 1 of 2 documents indexed</td><td>10:41</td><td><a href="#operating-procedures">Operating procedures</a></td></tr>
+        </tbody></table></div>
+      </div>
+      <p class="spaced"><a href="#intake">Return to Report Intake →</a> · Job confirmation pending in the originating task</p>
+    </section>
+    <section class="frame landing" id="reviews" hidden>
+      <div class="crumb">Activity / Reviews</div>
+      <h1 tabindex="-1">Activity</h1>
+      <p class="intro">Review work available to you in Harbor operations</p>
+      <div class="surface">
+        <div class="tabs"><a class="tab" href="#activity">Jobs</a><span class="tab current">Reviews</span></div>
+        <ul class="list"><li><a class="item-link" href="#enrich"><span class="object-icon" aria-hidden="true">⇄</span><div><span class="item-title">Review proposed equipment link</span><span class="item-caption">Pump performance report · Equipment Link Review</span></div><span class="tag warn">Awaiting review</span></a></li></ul>
+      </div>
+    </section>
+
+    <section class="frame landing" id="admin" data-persona="admin" hidden>
+      <div class="crumb">Administration</div>
+      <h1 tabindex="-1">Administration</h1>
+      <p class="intro">Platform Administrator · This account has no collection content grants.</p>
+      <div class="start-grid">
+        <section class="surface">
+          <div class="section-head"><h2>Needs attention</h2></div>
+          <ul class="list">
+            <li><div class="item-static"><span class="object-icon" aria-hidden="true">◎</span><div><span class="item-title">Expiring invitation</span><span class="item-caption">Jamie Chen · Expires 14 Dec</span></div><span class="tag warn">Pending</span></div></li>
+            <li><div class="item-static"><span class="object-icon" aria-hidden="true">◎</span><div><span class="item-title">Collection access request</span><span class="item-caption">Harbor operations · Catalog name only</span></div><span class="tag warn">Awaiting decision</span></div></li>
+            <li><div class="item-static"><span class="object-icon" aria-hidden="true">◎</span><div><span class="item-title">Model verification pending</span><span class="item-caption">Harbor Text · Configuration r4 saved</span></div><span class="tag warn">Unverified</span></div></li>
+          </ul>
+        </section>
+        <section class="surface">
+          <div class="section-head"><h2>Manage</h2></div>
+          <ul class="list">
+            <li><a class="item-link" href="#people"><div><span class="item-title">People</span><span class="item-caption">Users, teams, platform roles and invitations</span></div>→</a></li>
+            <li><a class="item-link" href="#extensions"><div><span class="item-title">Extensions</span><span class="item-caption">Published availability and versions</span></div>→</a></li>
+          </ul>
+        </section>
+      </div>
+    </section>
+    <section class="frame landing" id="extensions" data-persona="admin" hidden>
+      <div class="crumb"><a href="#admin">Administration</a> / Extensions</div>
+      <h1 tabindex="-1">Extensions</h1>
+      <p class="intro">Platform availability and published versions</p>
+      <div class="surface table-scroll"><table><thead><tr><th>Extension</th><th>Capability</th><th>Version</th><th>Availability</th></tr></thead><tbody>
+        <tr><td>Document assistant</td><td>Agent</td><td>1.0</td><td><span class="tag good">Published</span></td></tr>
+        <tr><td>Report Intake</td><td>Ingestion</td><td>1.2</td><td><span class="tag good">Published</span></td></tr>
+        <tr><td>Equipment Link Review</td><td>Enrichment and review</td><td>1.1</td><td><span class="tag good">Published</span></td></tr>
+        <tr><td>Report Analysis</td><td>Specialized viewer</td><td>1.3</td><td><span class="tag warn">Disabled</span></td></tr>
+      </tbody></table></div>
+    </section>
+    <section class="frame workspace-frame" id="people" data-persona="admin" hidden>
+<div class="breadcrumbs"><a href="#admin">Administration</a><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>People</div>
+<div class="heading"><div><div class="heading-action"><h1 tabindex="-1">People</h1><span class="control primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Invite user</span></div><p>Manage user accounts, teams and platform roles.</p></div></div>
+<div class="split people-layout">
+  <section class="surface" aria-label="People directory">
+    <div class="tabs"><span class="tab current">Users</span><span class="tab">Teams</span><span class="tab">Platform roles</span><span class="tab">Invitations</span></div>
+    <div class="toolbar"><span class="control search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>Find by name or email</span><span class="control"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Platform role</span><span class="control"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Account state</span><small>62 users</small></div>
+    <div class="table-scroll"><table aria-label="User accounts">
+      <thead><tr><th scope="col">Name</th><th scope="col">Platform role</th><th class="teams-column" scope="col">Teams</th><th scope="col">Account</th><th scope="col">Last change</th></tr></thead>
+      <tbody><tr class="ordinary"><td><span class="cell-item"><span class="avatar">AE</span>Avery Ellis</span></td><td>Administrator</td><td class="teams-column">Operations</td><td><span class="tag good">Active</span></td><td class="num">12 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">AT</span>Alex Tan</span></td><td>Member</td><td class="teams-column">Field Services</td><td><span class="tag good">Active</span></td><td class="num">12 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">BM</span>Bea Moreno</span></td><td>Member</td><td class="teams-column">Engineering</td><td><span class="tag good">Active</span></td><td class="num">11 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">CN</span>Cameron Ng</span></td><td>Member</td><td class="teams-column">Operations</td><td><span class="tag good">Active</span></td><td class="num">11 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">DO</span>Dara Okafor</span></td><td>Member</td><td class="teams-column">Engineering</td><td><span class="tag good">Active</span></td><td class="num">10 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">EP</span>Elliot Price</span></td><td>Member</td><td class="teams-column">Field Services</td><td><span class="tag warn">Suspended</span></td><td class="num">09 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">HB</span>Harper Bell</span></td><td>Member</td><td class="teams-column">Operations</td><td><span class="tag good">Active</span></td><td class="num">09 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">JK</span>Jordan Kim</span></td><td>Member</td><td class="teams-column">Field Services</td><td><span class="tag good">Active</span></td><td class="num">08 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">LM</span>Lee Martin</span></td><td>Member</td><td class="teams-column">Engineering</td><td><span class="tag good">Active</span></td><td class="num">06 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">ME</span>Mara Ellis</span></td><td>Administrator</td><td class="teams-column">Platform</td><td><span class="tag good">Active</span></td><td class="num">05 Dec</td></tr>
+<tr class="selected"><td><span class="cell-item"><span class="avatar">NP</span><a href="#people/person">Nina Park</a></span></td><td>Member</td><td class="teams-column">Operations</td><td><span class="tag good">Active</span></td><td class="num">05 Dec</td></tr>
+<tr class="ordinary"><td><span class="cell-item"><span class="avatar">SP</span>Samir Patel</span></td><td>Member</td><td class="teams-column">Engineering</td><td><span class="tag good">Active</span></td><td class="num">02 Dec</td></tr></tbody>
+    </table></div>
+    <div class="pagination"><small>1–12 of 62 users</small><div class="page-buttons" aria-label="Illustrated pagination"><span class="current">1</span><span>2</span><span>3</span><span>…</span><span>6</span></div></div>
+  </section>
+  <aside class="surface" id="person" tabindex="-1" aria-label="Selected user">
+    <div class="section-head"><div class="inline-heading"><span class="avatar large">NP</span><div class="inspector-title"><h2>Nina Park</h2><small>nina.park@example.invalid</small></div></div><span class="tag good">Active</span></div>
+    <div class="surface-content details">
+      <h3>Account settings</h3>
+      <div class="field"><span>Platform role</span><div class="value">Member <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div><small>Controls platform-wide capabilities.</small></div>
+      <div class="field"><span>Team memberships</span><div class="value"><span class="tag ">Operations</span> <span class="muted">Edit teams</span></div><small>Team membership may affect access through explicit grants.</small></div>
+      <div class="form-actions"><button class="control inactive" type="button" disabled>Save changes</button><small>No unsaved changes</small></div>
+      <div class="section-rule details"><h3>Collection grants</h3><p class="muted">Manage grants in Collection access.</p></div>
+    </div>
+  </aside>
+  <aside class="surface wide-only" aria-label="Selected user activity">
+    <div class="section-head"><h2>Recent account changes</h2></div>
+    <div class="surface-content">
+      <ul class="list timeline">
+        <li><strong>Added to Operations</strong><p class="item-caption">5 Dec 2026 · Mara Ellis</p></li>
+        <li><strong>Invitation redeemed</strong><p class="item-caption">4 Dec 2026</p></li>
+        <li><strong>Invitation issued</strong><p class="item-caption">3 Dec 2026 · Avery Ellis</p></li>
+      </ul>
+    </div>
+  </aside>
+</div>
+    </section>
+    <section class="frame landing" id="doc-relations" hidden>
+      <div class="crumb"><a href="#document/open-doc-relations" data-carry-origin>← Back to Maintenance checklist</a> / Relationships</div>
+      <h1 tabindex="-1">Maintenance checklist relationships</h1>
+      <p class="intro">Harbor operations · Outgoing · One step · Explicit references</p>
+      <div class="surface">
+        <div class="section-head"><h2>References Pump startup procedure</h2><span class="tag good">Automatically validated · Active</span></div>
+        <div class="surface-content details">
+          <dl class="facts"><dt>Origin</dt><dd>Reference declared in the checklist</dd><dt>Method</dt><dd>Exact procedure identifier match inside the collection</dd><dt>Source locator</dt><dd>Maintenance checklist · r2 · §4.1 · paragraph 1</dd><dt>Target locator</dt><dd>Pump startup procedure · r1 · §3 · paragraph 1</dd></dl>
+          <a href="#procedure" data-carry-origin>Open referenced procedure →</a>
+        </div>
+      </div>
+    </section>
+    <section class="frame landing" id="procedure" hidden>
+      <div class="crumb"><a href="#doc-relations" data-carry-origin>← Back to checklist relationships</a></div>
+      <h1 tabindex="-1">Pump startup procedure</h1>
+      <div class="surface canvas spaced">
+        <div class="section-head"><h2>Extracted text</h2><small>Source revision r1 · §3 · paragraph 1</small></div>
+        <article class="sheet"><h2>§3 Ready for flow testing</h2><p class="passage-selection">Verify that the pump is at operating speed before beginning the flow check.</p></article>
+      </div>
+    </section>
+
+    <section class="frame compact" id="no-activity" data-persona="new" hidden>
+      <div class="crumb">Activity</div><h1 tabindex="-1">Activity</h1><p class="intro">No jobs or reviews to show.</p><a href="#start">← Return to Home</a>
+    </section>
+    <section class="frame compact" id="admin-activity" data-persona="admin" hidden>
+      <div class="crumb">Activity</div><h1 tabindex="-1">Activity</h1><p class="intro">Platform administration</p>
+      <div class="surface">
+        <div class="section-head"><h2>Pending administration</h2></div>
+        <div class="surface-content details"><p>One expiring invitation and one collection access request require attention.</p><a href="#admin">Open Administration →</a></div>
+      </div>
+    </section>
+  </main>
+  <div class="status corrected-status" role="region" aria-label="Application status">
+    <span><span class="health-dot" aria-hidden="true"></span> Last check: application responded <small>10:42</small></span>
+    <a id="job-status" href="#activity">Jobs · 1 running</a>
+    <a id="review-status" href="#reviews">Reviews · 1 awaiting action</a>
+  </div>
+</div>
+
+<template id="report-table">
+  <small>Equipment inspection · 10 Dec 2026</small>
+  <h2>Pump performance report</h2>
+  <p class="muted">North quay pump station</p>
+  <h3>Table 2. Flow test at operating speed</h3>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">Pump</th><th scope="col">Run</th><th scope="col">Measured (m³/h)</th><th scope="col">Minimum (m³/h)</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr><td>P-104</td><td>1</td><td>118</td><td>115</td><td>Pass</td></tr>
+      <tr><td>P-104</td><td>2</td><td>119</td><td>115</td><td>Pass</td></tr>
+      <tr><td data-equipment>P-104</td><td>3</td><td data-flow>120</td><td>115</td><td>Pass</td></tr>
+      <tr><td>P-105</td><td>1</td><td>122</td><td>115</td><td>Pass</td></tr>
+      <tr><td>P-105</td><td>2</td><td>121</td><td>115</td><td>Pass</td></tr>
+    </tbody>
+  </table></div>
+  <p class="item-caption">Flow values are rounded to the nearest whole unit.</p>
+</template>
+<template id="document-passage">
+  <h2>§4.1 Preparation</h2>
+  <p>Follow Pump startup procedure HP-012, §3, before beginning the flow check.</p>
+  <h2>§4.2 Flow test</h2>
+  <p>Run the pump at operating speed and let the flow reading stabilize.</p>
+  <p class="passage-selection"><span class="item-caption">§4.2 · paragraph 2 · sentence 1</span>Check measured flow against the operating minimum of 115 m³/h at operating speed.</p>
+  <h2>§4.3 Recording</h2>
+  <p>Record the measured flow and applicable minimum in the inspection report.</p>
+</template>
+</body>
+</html>
