@@ -26,7 +26,8 @@ test('isolated test frontend serves the environment page on fixed port 5174', as
   const response = await fetchWithRetry(`${FRONTEND_ORIGIN}/`)
   assert.match(response.headers.get('content-type') ?? '', /text\/html/)
   const html = await response.text()
-  assert.match(html, /Environment status/)
+  assert.match(html, /<html lang="ru">/)
+  assert.match(html, /<title>Knowledge &amp; Research Platform<\/title>/)
   assert.match(html, /\/frontend\/src\/main\.tsx/)
 })
 

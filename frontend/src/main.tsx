@@ -1,6 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { MantineProvider } from '@mantine/core'
 import { App } from './App'
+import { LocaleProvider } from './locale'
+import { colorSchemeManager, theme } from './theme'
+import '@mantine/core/styles.css'
 import './styles.css'
 
 const container = document.getElementById('root')
@@ -10,6 +14,14 @@ if (!container) {
 
 createRoot(container).render(
   <StrictMode>
-    <App />
+    <MantineProvider
+      theme={theme}
+      colorSchemeManager={colorSchemeManager}
+      defaultColorScheme="light"
+    >
+      <LocaleProvider>
+        <App />
+      </LocaleProvider>
+    </MantineProvider>
   </StrictMode>,
 )
