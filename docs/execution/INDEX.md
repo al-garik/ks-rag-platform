@@ -35,7 +35,7 @@ The [original planning decision](PHASE-0-1-PLAN-DECISION.md) is historical where
 | [G023](goals/G023.md) | PostgreSQL control-plane substrate | G002, G019 | Proposed | Domain schemas owned by consumers |
 | [G024](goals/G024.md) | Explicit model registry seed transition | G014, G001 | Proposed | Persistent registry is sole authority |
 | [G025](goals/G025.md) | Persistent Tool Registry | G018, G023, G009 | Proposed | Later policy/runtime integration |
-| [G026](goals/G026.md) | Product interaction and visual blueprint | G004 | Running | Owner accepted Task 2A: B composition with A knowledge semantics; Task 2B and independent final review/owner approval remain |
+| [G026](goals/G026.md) | Product interaction and visual blueprint | G004 | Running | Task 1/2A accepted locally at `cc85c51c88f28ad7ccbea57850b4da594439db6c`; B composition with A knowledge semantics; Task 2B and independent final review/owner approval remain |
 | [G027](goals/G027.md) | Production workbench and shared interaction foundation | G026 | Proposed | Scope refined from approved design |
 
 Next: G026 design in a fresh session under the owner-approved task plan; pause for the primary visual-direction checkpoint before completing the blueprint, then obtain independent review and final owner visual approval before G027. Independent backend research remains eligible. G019 precedes persistent schemas and G020 precedes persistent ingestion blob use. No goal has been activated by this planning session.
