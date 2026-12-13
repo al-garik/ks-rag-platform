@@ -17,6 +17,11 @@ Decision timing (as requested; distinct from candidate quality):
 Candidate postures in the knowledge tables use words such as “preferred candidate”, “conditional”,
 “defer” and “reject”; these are not the A/B/C/D timing classes.
 
+These timing classes preserve existing ownership; they do not prescribe a separate research goal
+for every library. Consequential shared dependencies use their applicable research/decision gates.
+Small, well-understood support libraries may be assessed and adopted inside their owning
+implementation goal with proportionate engineering, security, license and verification checks.
+
 ## 1. Understanding check
 
 - Objective: map which libraries can serve ingestion (formats/structure/tables/locators),
@@ -34,10 +39,10 @@ Candidate postures in the knowledge tables use words such as “preferred candid
   continuation ambiguity (A08); leading-zero identifiers, NULL vs "NA", fanout joins, resource
   truncation (A09); false identity merge, stale-edge invalidation on replacement (A10);
   plugin removal preserving standard reads (A11); uploaded code never executed (invariant 9).
-- ADR-0005 substitution check: the preferred format/operation candidates below are libraries with
-  no clinical assumption. XPT/SAS-transport reading, R-code corpus handling and ksTFL sidecar
-  resolution stay extension-scoped or format-scoped; nothing clinical enters core contracts.
-  The supplied corpus establishes coverage only for its own scenarios (doc 11).
+- ADR-0005 substitution check: the preferred format/operation candidates below are domain-neutral.
+  Any specialized statistical-data, source-code or report-format support stays within an
+  appropriate extension; it creates no core requirement. The supplied corpus is validation
+  evidence only and establishes coverage only for its own scenarios (doc 11).
 
 ## 2. Current state (verified locally)
 
@@ -71,8 +76,11 @@ Candidate postures in the knowledge tables use words such as “preferred candid
 | Verification and operations | Existing `pytest`/`httpx` and frontend tests, pinned Compose environment, synthetic fault acceptance; logging has no shared production convention yet. | No property-testing, metrics or structured-logging package installed. | Use deterministic integration/failure tests first. Add property tests for concrete invariants; define minimal redaction/correlation with owning services. No telemetry service prerequisite. |
 
 Most important already-owned reusable implementations are the accepted stores, Pydantic/FastAPI,
-and the contracts for publication, exact operations, job/event authority, Gateway admission,
-and incremental recomputation. Their absence as additional dependencies is not a missing capability.
+and the contracts for publication, exact operations, job/event authority and Gateway admission.
+Incremental recomputation and dependency tracking have accepted ownership and correctness
+requirements, but their implementation approach is not established by this review. No additional
+framework is currently justified; G017 and the owning enrichment goal may evaluate reusable
+components if they improve correctness or reduce maintenance while preserving platform authority.
 
 ## 4. Early foundation candidates and timing
 
@@ -123,10 +131,10 @@ decomposed; G020 already blocks persistent-blob-dependent ingestion.
 | python-docx + lxml + defusedxml | 1.2.0 MIT; 6.2.1 BSD-3; 0.7.1 PSF | Preferred candidate | Authoritative OOXML path per doc 04: direct `w:tbl`/`gridSpan`/`vMerge` inspection with element-path locators. python-docx alone does not expose full grid semantics; walk OOXML via lxml. Untrusted XML: defusedxml, no external entities. Negative cases: gridBefore/gridAfter offsets, vMerge continuation, one-based vs zero-based locator convention tested against XML (doc 04). |
 | Docling (+docling-core, docling-parse) | 2.158.0 / 2.110.0 / 7.29.1, all MIT; repos active (pushed 2026-12-11/12) | Conditional | Official docs: DoclingDocument pydantic model, ProvenanceItem (bbox, charspan, page_no), TableCell with half-open span offsets; MSWord backend handles gridBefore/gridAfter and vMerge continuation. Limits: `TableData.grid` **repeats a spanned cell at every covered position** — direct conflict with doc 04 merge-anchor/no-duplicate-observation rule unless mapped; no logical continuation-table reconstruction across fragments; PDF pipeline pulls ML models (weights licensing + local-endpoint-only for Confidential, resource cost). Doc 04 already positions it as supplement, not authority. Gate: R05 vs native OOXML on the 144/216-cell fixture. |
 | openpyxl | 3.1.5 MIT | Preferred candidate | XLSX merged cells, formulas as text with separate cached values (doc 04 spreadsheet rule); does not execute formulas/macros — matches invariant 9. |
-| pyreadstat | 1.3.8; PyPI Apache-2.0, repo LICENSE confirms Apache-2.0 + bundled ReadStat (MIT) | Preferred candidate | Reads XPT/sas7bdat/SPSS/Stata with rich metadata (labels, value labels, missing ranges/user-missing codes) — maps directly to doc 06 tier-1 schema and doc 03 "preserve source-specific missing codes". 17 .xpt files in corpus. Documented limits: XPT row count not derivable from metadata (full parse needed); datetime conversion can overflow (`disable_datetime_conversion`); upstream disclaimer "not a validated package" → independent count/value verification mandatory before publication; verify leading-zero identifier preservation (A09). SAS transport is a format, not a domain: substitution check passes. |
+| pyreadstat | 1.3.8; PyPI Apache-2.0, repo LICENSE confirms Apache-2.0 + bundled ReadStat (MIT) | Conditional format-plugin candidate | Reads several statistical table formats with metadata such as value labels and user-missing codes, which could preserve typed source semantics within a specialized plugin. Verify row counts, date bounds, missing-value handling and identifiers against independent fixtures before publication; upstream describes the package as not validated. Adoption is not a core requirement and is not inferred from the supplied corpus. |
 | xport | 3.6.1 MIT | Defer | Pure-Python XPT fallback if pyreadstat fails a probe; verify v5/v8 coverage at the gate. |
 | pypdf / pdfminer.six / pdfplumber | 7.3.1 BSD-3; 20260107 MIT; 0.11.11 MIT | Conditional | PDF text + geometry for page/bbox locators (doc 02). pdfplumber exposes char/rect coordinates suited to cell-geometry proposals; all propose, review decides (doc 04). Gate R05 on representative PDFs plus synthetic scans; OCR path separate. |
-| PyMuPDF | 2.2, dual AGPL-3.0 / Artifex commercial | Reject | AGPL network-copyleft or paid license conflicts with invariant 14 free commercial use; owner's earlier LGPL allowance does not extend to AGPL. Do not adopt. |
+| PyMuPDF | 2.2, dual AGPL-3.0 / Artifex commercial | Not selected for default core path | AGPL permits commercial use, with source and network-use obligations; a commercial license is an alternative. Assess obligations against the intended distribution model at adoption. This review found no unique need to accept that compliance burden for the default extraction path. |
 | unstructured | 0.27.39 Apache-2.0 | Defer | Broad format coverage overlaps Docling + native paths; locator precision weaker than the contract needs; no gap it uniquely fills. |
 | markitdown | 0.1.10 MIT | Reject for canonical extraction | Lossy text conversion drops structure/locators; conflicts with evidence invariants. At most a derived-text utility later. |
 | magika + charset-normalizer | 1.0.3 Apache-2.0; 3.5.3 MIT | Conditional | Content-based media-type/encoding detection at the untrusted-upload boundary; never trust extension or declared MIME. Small local model; verify weights license at pin. |
@@ -162,9 +170,9 @@ decomposed; G020 already blocks persistent-blob-dependent ingestion.
 | pandera | 0.36.0 MIT | Conditional | Dataframe-level validation before staging; complements rather than replaces store-side validation. |
 | ydata-profiling | 4.18.4 MIT | Defer | Report-oriented and pandas-bound; bounded profiles are cheaper to compute deterministically in accepted stores. |
 | great-expectations | 1.25.0 Apache-2.0 | Defer | Adds a broad validation framework where bounded contract checks may suffice. |
-| soda-core | 4.34.0; PyPI license "Proprietary"; repo LICENSE = Elastic License 2.0 | Reject | License conflicts with invariant 14 free commercial use. |
+| soda-core | 4.34.0; PyPI license "Proprietary"; repo LICENSE = Elastic License 2.0 | Not selected | Elastic License 2.0 is not OSI-approved open-source; it permits some commercial self-hosted use but includes restrictions. It does not fit the project's accepted free/open-source dependency policy for the default core path. |
 | rdflib | 7.6.0 BSD-3 | Defer | Possible vocabulary-plugin dependency only if RDF/SKOS source support requires it. |
-| Incremental recompute | — | native | No library needed: doc 05 already specifies outbox-driven, checkpointed, idempotent per-module recompute with dependency invalidation; implement on G017 job/outbox contracts. Any candidate above must accept scoped snapshot inputs and emit generation-keyed outputs. |
+| Incremental recompute and dependency tracking | — | Contract-owned; implementation open | Doc 05 specifies outbox-driven, checkpointed, idempotent recomputation and dependency invalidation. No additional framework is currently justified; evaluate reusable components within G017 and the future enrichment goal if they fit scoped snapshots, generation-keyed outputs and current authorization. |
 
 ### 6.5 Access, query, graph, evidence (R01/R02/R06; G005/G006)
 
@@ -183,28 +191,36 @@ decomposed; G020 already blocks persistent-blob-dependent ingestion.
 | Class | Finding | Owner and reason |
 |---|---|---|
 | **A — Early foundational decision** | Choose established PostgreSQL access/migrations; settle identity/session/recovery and invitation policy; settle credential storage/key custody; settle deny-by-default egress/transport contract. | **G019** precedes G023 and all persistent schemas; **G009** policy precedes G011 identity schema and G016 provider effects; **G014** custody choice precedes registry schema. These are already named prerequisites, not new goals. Evaluate SQLAlchemy Core async with `asyncpg` + Alembic; retain explicit SQL for critical transactions. |
-| **B — Early architectural awareness** | Canonical-vs-derived parser provenance; exact analytics distinct from retrieval; extension interoperability; agent-engine checkpoint/effect boundary. | R04–R15 gates and future bounded implementation goals. These shape later contracts but add no G004 or early-foundation dependency. R04/R05/R06/R07/R13 still need future goal files; record them when the relevant phase is decomposed. |
-| **C — Just-in-time selection** | Password-hashing/session/token and credential-encryption libraries; typed OpenAPI client; config helper; HTTP client/SDK per operation; logging/metrics and property testing; parsers, columnar transforms, matchers and profile/validation helpers. | Select inside **G011/G014/G016/G023** or future owning ingestion/analytics/enrichment goals after their focused evidence. Avoid selecting a catalog of libraries now. |
-| **D — Not justified** | New database/graph/vector/search service; separate job/event manager or provider gateway; external vault/telemetry service as a baseline requirement; user-SQL execution framework; automatic entity merge; AGPL/Elastic licensed components for core use; producer-specific canonical access. | Duplicates accepted ownership, creates unnecessary infrastructure, conflicts with policy/license or undermines standard access. Specialized extensions may use domain-specific tools behind supported contracts. |
+| **B — Early architectural awareness** | Canonical-vs-derived parser provenance; relation validation by type/evidence; exact analytics distinct from retrieval; extension interoperability; agent-engine checkpoint/effect boundary; options for incremental dependency tracking. | R04–R15 gates and future bounded implementation goals. These shape later contracts but add no G004 or early-foundation dependency. R04/R05/R06/R07/R13 still need future goal files; record them when the relevant phase is decomposed. |
+| **C — Just-in-time selection** | Password-hashing/session/token and credential-encryption libraries; typed OpenAPI client; config helper; HTTP client/SDK per operation; logging/metrics and property testing; parsers, columnar transforms, matchers, profile/validation and any incremental/dependency-management helpers. | Select inside **G011/G014/G016/G017/G023** or future owning ingestion/analytics/enrichment goals after proportionate evidence. Avoid selecting a catalog of libraries now. |
+| **D — Not justified** | New database/graph/vector/search service; separate job/event manager or provider gateway; external vault/telemetry service as a baseline requirement; user-SQL execution framework; automatic entity merge; dependencies whose license obligations/restrictions do not fit the intended distribution model; producer-specific canonical access. | Duplicates accepted ownership, creates unnecessary infrastructure, conflicts with policy/license or undermines standard access. Commercial-use permission, copyleft duties, deployment restrictions and product distribution compatibility are separate checks. Specialized extensions may use domain-specific tools behind supported contracts. |
 
 ## 8. Recommended negative cases for the owning gates
 
 1. R05: Docling grid on the supplied fixture — assert 144 distinct measure-bearing cells, no
    duplicate observations from spans, repeated headers excluded; compare against
    `research/FIXTURE-RESULTS.txt` counts and native OOXML output.
-2. R05: pyreadstat XPT — independent row-count/value comparison; leading-zero string column;
-   out-of-range date with `disable_datetime_conversion`; user-missing codes preserved distinct
-   from NULL (A09).
-3. R03/R10: Polars streaming join/group_by order variance across runs — prove `_row_id`
-   determinism only with explicit ordering; sqlglot must reject disallowed AST nodes even
-   though its parser accepts invalid SQL.
-4. R13: Splink/valentine/skrub false-merge and false-match rates on correlated-column and
-   name-collision synthetic fixtures; assert no SemanticEntity merge and no published relation
-   without review; replacement hides stale edges at the publication boundary (A10).
-5. License regression: assert soda-core and PyMuPDF are absent from any lockfile; audit
-   per-grammar tree-sitter licenses and Docling/magika model-weight licenses at pin time.
+2. If a format plugin selects pyreadstat, verify row-count/value, leading-zero identifiers,
+   out-of-range dates and user-missing codes against independent synthetic fixtures; do not make
+   this a core or early-foundation gate.
+3. R03/R10: distinguish source identity, derived-record identity, presentation order and
+   transformation lineage. Cover duplicate source records and non-unique sort keys; ordering
+   alone must not be treated as a stable identity mechanism. Verify any proposed identity with
+   the owning goal; do not prescribe it here. For restricted queries, the platform owns its
+   typed contract, authorization, allowed operations, AST validation and resource limits. If
+   selected, SQLGlot only constructs/serializes SQL; it is not the safety boundary.
+4. R13: assess deterministic and probabilistic findings by relation type, provenance,
+   uncertainty and policy. Preserve the distinction between extracted structure, deterministic
+   findings, inferred relations, labeled hypotheses, validated relations and confirmed
+   assertions. Require human review only where the relation contract/policy requires it; an
+   explicitly labeled hypothesis may be published as a hypothesis, never presented as confirmed
+   fact. Prohibit unsafe automatic entity merging and hide stale current relations on replacement.
+5. License review: assess commercial-use permission, copyleft obligations, deployment
+   restrictions and compatibility with the intended distribution model separately. Recheck
+   applicable software and model-weight licenses at adoption; no blanket claim that AGPL bars
+   commercial use.
 6. ADR-0005: validate shared components with an unrelated heterogeneous fixture as required by
-  doc 11; the supplied clinical corpus alone establishes no general conformance.
+   doc 11; the supplied clinical corpus alone establishes no general conformance.
 
 ## 9. Unresolved risks and open questions
 
