@@ -2,10 +2,10 @@
 
 ## Activation
 
-- Goal: G004 only; Tasks 1–3 are complete; local integration is pending.
+- Goal: G004 only; Tasks 1–3 and local integration are complete.
 - Base: `83991c89b6a677d6cfca07d2bffb18b7c8ec6438` (`main`). The worktree was clean at activation.
 - Prerequisites: G002 managed app and fixed preview contract; G003 closed early with research findings accepted and no production mock promoted.
-- Current state: the owner accepted the revised Knowledge Workbench direction and minimal foundation on a limited basis. After explicit resume, Task 3 verification and both independent acceptance gates passed. Local integration is pending. This does not grant final UX approval for future workflows.
+- Current state: the owner accepted the revised Knowledge Workbench direction and minimal foundation on a limited basis. After explicit resume, Task 3 verification and both independent acceptance gates passed, and the result is integrated locally on `main`. This does not grant final UX approval for future workflows.
 
 ## Task understanding
 
@@ -76,9 +76,9 @@ The project-scoped `ks_ux_architect` inspected the current source, live preview,
 - Recommendation: use compact application chrome, a viewport-filling workspace, an intrinsically bounded left-aligned health work panel, and a persistent bottom status bar. The bar is the concise, non-color-only summary of the last real `/api/healthz` check. Activating it focuses the detail panel. Keep retry, scope explanation and failure detail in that panel; do not repeat a second prominent health badge there or imply continuous monitoring.
 - Recommendation: additional regions consume space only when populated for an actual workflow. On desktop keep application chrome persistent and let work regions own scrolling where useful; on narrow or short screens allow natural scrolling and preserve access to controls. Leave future navigation, workspace arrangements, plugin UI contracts and agent interaction choices open.
 
-The corrective implementation direction is to use one shared health request/state source, a bounded health work panel, a persistent global status bar and small optional composition points. It removes the build-mode environment label and adds no fictional product content or dynamic panel infrastructure. The next owner checkpoint remains pending; do not start Task 3 before explicit approval.
+The corrective implementation direction is to use one shared health request/state source, a bounded health work panel, a persistent global status bar and small optional composition points. It removes the build-mode environment label and adds no fictional product content or dynamic panel infrastructure. At this point in the chronology the owner checkpoint was pending; Task 3 remained gated on explicit approval.
 
-## Current owner checkpoint — panel-oriented workbench
+## Task 2 owner checkpoint — panel-oriented workbench
 
 Preview: `http://192.168.1.12:5173/`. The page makes one real `/api/healthz` request at load and on retry. The persistent bottom status bar reports the last check as “Последняя проверка: приложение ответило” / “Last check: application responded”; pending and unavailable checks have distinct localized labels. Activating the status button focuses the health detail panel. The panel provides the check time, retry, and explicit statement that database and platform readiness are not checked. It has no second prominent status badge. No development environment label is shown because the frontend build mode does not establish backend deployment environment.
 
@@ -96,7 +96,7 @@ Preview: `http://192.168.1.12:5173/`. The page makes one real `/api/healthz` req
 - Geometry inspection across 1440×900, 1920×1080, 2560×1440, 3440×1440, 1280×800, 1024×768, 768×1024, 390×844, 1280×500 and 720×450 found document width equal to viewport width and the status bar within view. In a separate focused check, injected tall content scrolled inside the desktop main region while chrome remained fixed; the narrow document scrolled naturally.
 - Primary live preview showed the application responded. The implementation engineer also exercised status-bar focus, keyboard Enter, skip-link focus, controlled failure and recovery, request abort and repeated retry. Primary browser inspection confirmed that activating the status bar focuses `health-detail-panel`.
 
-Representative current-source captures from the managed preview: [1440×900 RU/light](evidence/workbench-1440x900-ru-light.png), [1920×1080 EN/dark](evidence/workbench-1920x1080-en-dark.png), [2560×1440 RU/light](evidence/workbench-2560x1440-ru-light.png), [3440×1440 EN/dark](evidence/workbench-3440x1440-en-dark.png), [390×844 RU/light](evidence/workbench-390x844-ru-light.png), and [390×844 EN/dark](evidence/workbench-390x844-en-dark.png). The consultation's pre-correction ultrawide capture is [here](evidence/consultation-before-2560x1080.png).
+Task 2 captures from the managed preview: [1440×900 RU/light](evidence/workbench-1440x900-ru-light.png), [1920×1080 EN/dark](evidence/workbench-1920x1080-en-dark.png), [2560×1440 RU/light](evidence/workbench-2560x1440-ru-light.png), [3440×1440 EN/dark](evidence/workbench-3440x1440-en-dark.png), [390×844 RU/light](evidence/workbench-390x844-ru-light.png), and [390×844 EN/dark](evidence/workbench-390x844-en-dark.png). The consultation's pre-correction ultrawide capture is [here](evidence/consultation-before-2560x1080.png).
 
 Focused checks: `npx tsc --noEmit -p frontend/tsconfig.json` PASS; `git diff --check` PASS. Full Task 3 tests and acceptance have not run. Direct 200% browser zoom, production build, and the independent rendered UX acceptance remain for the later acceptance stage.
 
@@ -110,9 +110,9 @@ The owner accepts the documented Knowledge Workbench direction and the current m
 
 The first substantive UX evaluations will occur in actual identity, administration, model-registry and subsequent knowledge-related workflows. The earlier `ks_ux_architect` work was a design consultation only. Task 3 must obtain a separate independent rendered UX acceptance and independent engineering acceptance.
 
-The owner instructed the primary session not to resume execution now; the owner will explicitly resume the existing Goal using `/goal resume`. Until then, Task 3 is not started. After resume, include investigation of the unresolved `make dev-status` runtime ownership issue, isolated composition checks where useful, full prescribed verification, and ultrawide/200% zoom coverage from the current plan. Preserve fixed ports and do not terminate unidentified processes.
+At decision time, the owner instructed the primary session not to resume execution until the owner explicitly used `/goal resume`; Task 3 had not yet started. The subsequent resume, runtime investigation, focused composition checks, full verification and ultrawide/actual 200% zoom evidence are recorded below. Fixed ports were preserved and unidentified processes were not terminated.
 
-Keep the managed preview running. No final integration has occurred.
+At decision time the managed preview remained running and final integration had not occurred; the later local integration is recorded below.
 
 ## Task 3 verification and acceptance after owner resume (2026-12-13)
 
@@ -149,4 +149,8 @@ The owner resumed G004. This section records completion of the G004 verification
 
 All material engineering and rendered UX findings are resolved; the latest independent engineering and UX reviews passed for the limited foundation. Optional navigation/inspector slots have focused populated/unpopulated composition evidence but are intentionally empty in the actual app. There is no activity panel, router/navigation model, resizable docking, workspace persistence, plugin UI SDK, shared notifications service, or simulated business functionality. These remain deferred until real workflows establish requirements. The English/dark mobile capture was replaced after review found its earlier version was Russian despite the filename.
 
-Local integration into `main` is the next G004 action. Preserve the running managed preview; do not push or start another goal.
+### Local integration
+
+- Integrated accepted G004 implementation and evidence locally on `main`: `12fffdcb5103409db616fe06f39e10e74bc53816` (`feat(ui): establish minimal knowledge workbench foundation`), based on reviewed main `83991c89b6a677d6cfca07d2bffb18b7c8ec6438`.
+- Final `make dev-status` after integration reports the same recorded backend/frontend process identities and healthy Compose services. Preview remains at `http://192.168.1.12:5173/`; no remote push occurred.
+- G004 closes with limited foundation approval only. The first substantive UX evaluations remain for actual identity, administration, model-registry and subsequent knowledge workflows. The exact next proposed goal is G005, ArcadeDB namespace capability research; it is not started here.

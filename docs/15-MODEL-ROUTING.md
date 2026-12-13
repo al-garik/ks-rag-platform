@@ -6,7 +6,7 @@ Use project-scoped roles by default. Global policy, provider configuration, skil
 |---|---|---|---|
 | Product and user objectives | `ks_product_architect` | `gpt-6.1-terra` | high |
 | Architecture and failure contracts | `ks_system_architect` | `gpt-6.1-terra` | high |
-| UX design and independent rendered review | `ks_ux_architect` | `gpt-6.1-terra` | high |
+| UX design and independent rendered review | `ks_ux_architect` | `gpt-6.2-sol` | medium |
 | Knowledge semantics, access and evidence | `ks_knowledge_engineer` | `qwen4-max` | medium |
 | Plugin contributions and runtime integration | `ks_plugin_engineer` | `qwen4-max` | medium |
 | Substantial implementation and integration | `ks_senior_engineer` | `qwen4-max` | medium |
@@ -18,7 +18,7 @@ Use project-scoped roles by default. Global policy, provider configuration, skil
 
 The primary coordinator uses explicit `gpt-6-luna` medium for normal goal execution and owns coordination, integration and delivery. Reserve Sol implementation for justified, authorized exceptions. Lightweight extraction can use `qwen-3.6-35b` after alias and capability discovery. Engineering provider setup is separate from product runtime configuration.
 
-In active specs, Max implementation maps to Senior Engineer or the appropriate Knowledge or Plugin Engineer. Max research maps to Technical Researcher. Flash implementation maps to Programmer and prescribed execution to Test Runner. Independent Luna reviews map to Quality Engineer. Use Product Architect or System Architect selectively before consequential implementation, and UX Architect in separate contexts for authoring and rendered acceptance where applicable.
+In active specs, Max implementation maps to Senior Engineer or the appropriate Knowledge or Plugin Engineer. Max research maps to Technical Researcher. Flash implementation maps to Programmer and prescribed execution to Test Runner. Independent Luna reviews map to Quality Engineer. Follow the collaborative architecture gate in AGENTS.md. Use Product, System and UX Architects on shared application design; use separate UX contexts for authoring and rendered acceptance. The configured UX role uses Sol medium; this is a role-specific assignment, not a general escalation of engineering models.
 
 Brief delegates with the actual objective, AGENTS.md, product context, goal and applicable contract paths. Frontend engineering adds docs 09/13 and real API/state contracts. Backend engineering adds applicable docs 03/07/08, registry and migration contracts. Acceptance uses the original user/system objective and observable evidence. Use the smallest relevant team. Review instructions alone do not define a permission boundary.
 
