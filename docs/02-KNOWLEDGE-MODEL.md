@@ -1,5 +1,7 @@
 # Knowledge model and lifecycle
 
+The logical entities below describe the target contract vocabulary, not a mandatory initial physical schema. Preserve stable identities, type/version compatibility, immutable revisions, provenance, relationship semantics and evidence for implemented types. Start with one document KU and supported source/representation types; use contrasting document/data/report examples to challenge shared assumptions without implementing unused types. Do not generalize by discarding typed semantics or treating all artifacts as text. New types and relations must coexist with existing published knowledge and consumers through versioned contracts, without redesigning core identity or storage ownership merely to add a source family. Unsupported formats or semantics are explicit unavailable capabilities, not opaque data advertised as fully understood.
+
 ## Logical entities
 | Entity | Identity / ownership | Semantics |
 |---|---|---|

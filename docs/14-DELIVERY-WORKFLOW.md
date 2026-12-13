@@ -14,6 +14,9 @@ The coordinator briefs substantial work using the product objective, actual doma
 
 Review product alignment before consequential user-facing work and independently evaluate the rendered workflow after implementation. Browser and API verification use actual workflows. Technical research can be verified without a UI. Request architecture review when ownership or contracts materially change and focused critical review for identity, authorization, credentials, publication or admission. A bounded goal need only activate relevant specialists.
 
+## Milestone discipline
+Name the nearest product milestone and the observable increment in every goal. For research, state the blocked capability, exact uncertainty, pass/fail criterion and decision consumer. Do not plan unrelated future implementation in detail. Prepare the dependency path to the first real document agent, then detail only the next ready goal and its tasks. Verify the smallest correct scope; split broad capability gates only through explicit accepted decisions, never by dropping required negative tests. Owner design approval and technical acceptance are separate. A goal with no demonstrated contribution to the nearest milestone must be deferred or justified.
+
 ## Operating cycle
 1. The baseline review and risk direction are accepted in [G000](execution/INDEX.md). Use a fresh Luna planning session for the dependency graph and bounded initial goals. Prepare implementation details as prerequisites are resolved.
 2. Fresh session per goal: inspect Git status/base, read the goal and applicable docs, use relevant Superpowers skill and implement/test the bounded goal. Use default project roles and exact aliases in [model routing](15-MODEL-ROUTING.md). Use focused product and architecture review and the ADR-0005 corpus substitution check for consequential shared design.
@@ -22,7 +25,7 @@ Review product alignment before consequential user-facing work and independently
 5. Start next fresh primary session from integrated commit. Never resume old session just for continuity; resume only interrupted same goal. Do not equate automatic compaction with fresh context.
 
 ## Initial goal set
-Use the [execution ledger](execution/INDEX.md), [dependency graph](execution/PHASE-0-1-DEPENDENCIES.md) and [ADR-0004](../decisions/ADR-0004-EARLY-FUNCTIONAL-FOUNDATION.md) for active scope and sequencing. G000 is accepted and G003 is closed. Keep existing research and acceptance IDs. Planning and technology choices advance as their prerequisites resolve.
+Use the [execution ledger](execution/INDEX.md), [dependency graph](execution/PHASE-0-1-DEPENDENCIES.md), [path through MS2](execution/MS2-DELIVERY-PATH.md), [ADR-0004](../decisions/ADR-0004-EARLY-FUNCTIONAL-FOUNDATION.md) and [ADR-0006](../decisions/ADR-0006-INCREMENTAL-PRODUCT-DELIVERY.md) for active scope and sequencing. G000 is accepted and G003 is closed. Keep existing research and acceptance IDs. Planning and technology choices advance as their prerequisites resolve.
 
 ## Agent configuration and environment
 Use the project team in [model routing](15-MODEL-ROUTING.md). Preserve inherited provider configuration and global policy. Follow docs 16 and 17 for credential handling, fixed ports, hot reload and one owner-visible preview. Inspect ownership before changing listeners.

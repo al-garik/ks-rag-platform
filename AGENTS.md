@@ -20,6 +20,9 @@ Before broad implementation, agree on the relevant product interaction and visua
 
 Deliver actual integrated frontend/backend workflows. Verify applicable rendered behavior, keyboard, accessibility, localization, themes, responsive layouts and large/ultrawide composition independently before acceptance. Use owner-accessible preview URLs. Technical PASS, design approval and functional acceptance are distinct; none substitutes for the others.
 
+## Incremental delivery
+Design shared identities, contracts, graph semantics and storage boundaries for heterogeneous knowledge, not the first format. Implement only justified capabilities. The coordinator and System Architect distinguish invariants, immediate prerequisites and deferred capabilities. Every goal names the nearest product milestone, an observable outcome or demonstrated blocking uncertainty, and explicit non-scope. Use targeted evidence; do not repeat settled research or broad alignment reviews. Stop on material unresolved decisions or unbounded scope. Keep the existing authorities and gates; do not create temporary bypasses. See docs/12-ROADMAP.md and ADR-0006.
+
 ## Project team and execution
 
 Default to the project roles in .codex/agents/ and docs/15-MODEL-ROUTING.md. Preserve global policy, skills, provider configuration and global roles; use global delegates only as justified exceptions, with explicit project context and a recorded reason. Use configured model aliases and effort settings; do not silently override them. Normal primary coordination uses Luna medium; select primary models explicitly for the task. Use the smallest relevant team.
@@ -43,3 +46,7 @@ Codex and configured engineering delegates may inspect bounded necessary excerpt
 ## Product agent runtime
 
 Read docs/19-AGENT-RUNTIME.md before agent SDK or runtime design. Reuse validated orchestration components; LangGraph is provisional, not mandatory. All model/tool/file calls remain behind platform gateways; no hosted telemetry or unbounded harness defaults. Run R15 and record the applicable decision before freezing contracts. Product agents are distinct from Codex engineering roles.
+
+## Communication with owner
+
+The owner is not technical expert and the app we are building is very complex to him. Owner has mainly only ideas, but not fully understand techincal details of implementation. Talk to owner with simple language, providing explanaitions with less-technical lang as for dumb user.

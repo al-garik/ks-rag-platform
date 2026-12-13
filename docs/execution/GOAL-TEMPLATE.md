@@ -3,6 +3,7 @@
 - State: planned
 - Dependencies and base commit:
 - Relevant docs / ADR / acceptance IDs:
+- Nearest product milestone / observable contribution (or blocked capability and uncertainty):
 - Scope / non-scope:
 - Expected outcome:
 - Superpowers plan link:

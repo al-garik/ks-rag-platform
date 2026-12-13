@@ -16,6 +16,9 @@ People create collections, add materials, see what is published and usable, and 
 
 These activities share one environment and interoperate through supported contracts. Package contents, entry points and implementation services follow the actual work.
 
+## General architecture, incremental capabilities
+The target architecture supports heterogeneous artifacts and interchangeable compatible producers and consumers; the first document format is only an initial capability. Implement a small published document library and authorized evidence-bearing agent early, then independent enrichment and broader artifact/operation support. Logical contracts describe the target; physical implementation and user-visible capabilities advance incrementally. Preserve accepted invariants and verify each new capability before exposing it. See [roadmap](12-ROADMAP.md).
+
 ## How knowledge fits together
 
 | Concept | Meaning |
