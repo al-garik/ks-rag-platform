@@ -728,6 +728,11 @@ def test_integration(args: argparse.Namespace) -> None:
     run_test_slot(command, browser=False)
 
 
+def test_s011(args: argparse.Namespace) -> None:
+    command = ["uv", "run", "--locked", "python", "scripts/s01_1_postgres_probe.py"]
+    run_test_slot(command, browser=False)
+
+
 def test_e2e(args: argparse.Namespace) -> None:
     command = ["npm", "run", "test:e2e"]
     run_test_slot(command, browser=True)
@@ -744,6 +749,7 @@ def main() -> int:
     logs.add_argument("--tail", type=int, default=100)
     commands.add_parser("down")
     commands.add_parser("test-integration")
+    commands.add_parser("test-s011")
     commands.add_parser("test-e2e")
     args = parser.parse_args()
     action = {
@@ -752,6 +758,7 @@ def main() -> int:
         "logs": dev_logs,
         "down": dev_down,
         "test-integration": test_integration,
+        "test-s011": test_s011,
         "test-e2e": test_e2e,
     }[args.action]
     try:

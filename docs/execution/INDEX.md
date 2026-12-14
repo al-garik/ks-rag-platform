@@ -8,8 +8,8 @@
 | Managed development environment | Accepted at `12b2b720522da0b5c568f1d99a560a1da19eb165`; actual owner-device LAN preview/HMR verified. Technical evidence below. |
 | Current application scaffold | Integrated at `6e7bc0c63562ccb944f017864decf69ede9e7fbd`, documented in `44d420414ce562b59663a66c642f66aaed0b9899`. Health scaffold only; no visual/product acceptance. |
 | S00.1 | Owner accepted local engineering readiness on 2026-12-14. Verified base `ebfb86e93688f80fe37318f9e4cf217cf2f7cac1`. Lead tool continuation, five native roles, Exa/Context7/Playwright, managed preview, Compose, integration (19), E2E (2), and private corpus availability and exclusions passed. Evidence directory verified at `0700`. Live product endpoint checks and other deferred checks remain open. [Readiness record](S00.1-READINESS.md). |
-| S01.1 | Active for the next fresh primary session. PostgreSQL access and migration tooling decision. Proof remains NOT RUN. [Activation](CURRENT.md). |
-| S01.2 onward | Planned. |
+| S01.1 | Accepted by owner on 2026-12-14. SQLAlchemy Core async 2.1.10 / asyncpg 0.32.0 / Alembic 1.20.1 selected. Focused proof passed, including with Python optimization enabled; full integration rerun passed (21 tests). Earlier process-group shutdown failure remains an unresolved, non-reproduced risk because the passing rerun did not establish its cause or fix. Integrated SHA will be recorded in the progress record below. [Evidence](../../research/S01.1-POSTGRESQL-TOOLING.md), [ADR-0050](../../decisions/ADR-0050-postgresql-access-and-migrations.md). |
+| S01.2 onward | Sequenced by the roadmap; the active task is recorded only in [CURRENT](CURRENT.md). |
 
 ## Carried-forward prerequisites
 

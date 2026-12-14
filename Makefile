@@ -1,4 +1,4 @@
-.PHONY: dev-up dev-status dev-logs dev-logs-follow dev-down test-integration test-e2e check-compose test-lifecycle
+.PHONY: dev-up dev-status dev-logs dev-logs-follow dev-down test-integration test-s011 test-e2e check-compose test-lifecycle
 
 ifeq ($(WITH_VALKEY),1)
 DEV_OPTIONS := --with-valkey
@@ -21,6 +21,9 @@ dev-down:
 
 test-integration:
 	python3 scripts/dev.py test-integration
+
+test-s011:
+	python3 scripts/dev.py test-s011
 
 test-e2e:
 	python3 scripts/dev.py test-e2e

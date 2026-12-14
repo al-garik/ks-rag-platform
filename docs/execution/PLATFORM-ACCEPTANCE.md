@@ -18,7 +18,7 @@ These are technical contracts and acceptance criteria for tasks in the [ordered 
 - Dependencies: managed environment, S01.1
 - Scope and deliverables: Implement the access/migration decisions from S01.1: connection lifecycle and bounds, configuration loading, explicit readiness, schema and migration ownership, application transaction/access conventions and isolated integration test resources. Provide a small migration-path verification artifact without persisting user or registry concepts.
 - Exclusions: Identity and registry schemas, storage adapters, custom migration subsystem, policy changes.
-- Acceptance: Clean and supported upgrade migrations, startup/readiness under dependency failure, transactional rollback, bounded connection lifecycle, restart, ignored/protected configuration and dev/test isolation. Record reproducible commands and migration owner roles.
+- Acceptance: Clean and supported upgrade migrations, startup/readiness under dependency failure, transactional rollback, bounded connection/pool lifecycle, restart, ignored/protected configuration and dev/test isolation. Define and verify behavior for concurrent migration attempts and lock contention. Before using non-transactional migration operations, provide an explicit reviewed recovery/compensation plan and fault-injection evidence; the S01.1 transactional DDL proof does not cover them. Record reproducible commands and migration owner roles.
 - Independent review: Quality Engineer independently reviews engineering and tests. See [model routing](../15-MODEL-ROUTING.md).
 - Resources and integration: Use real PostgreSQL. Consumers own domain schema changes and critical SQL within these transaction/migration conventions.
 

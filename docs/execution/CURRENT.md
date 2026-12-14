@@ -1,11 +1,24 @@
-# S01.1 — PostgreSQL access and migration tooling decision
+# S01.2 — PostgreSQL control-plane substrate
 
-State: activated after the owner accepted S00.1 on 2026-12-14. Begin in a fresh primary Codex session from the integrated `main` commit containing this activation. Verify the SHA and working tree at entry. S00.1 was verified at `ebfb86e93688f80fe37318f9e4cf217cf2f7cac1`. The S01.1 proof is NOT RUN. [S00.1 readiness record](S00.1-READINESS.md).
+State: activated after the owner accepted S01.1 and ADR-0050 on 2026-12-14. Begin from the integrated `main` commit closing S01.1; verify the SHA, working tree and managed environment at entry. S01.1 evidence and the accepted tooling decision are recorded in [ADR-0050](../../decisions/ADR-0050-postgresql-access-and-migrations.md), [proof](../../research/S01.1-POSTGRESQL-TOOLING.md) and [execution ledger](INDEX.md).
 
-Select an established PostgreSQL access and migration path for S01.2. Verify compatible pins and commercial-use licenses for SQLAlchemy Core async with the approved asyncpg driver and Alembic. Prove explicit SQL, atomic rollback, migration review, upgrade and recovery. Compare alternatives only on a material failed or unresolved requirement. Product schemas, identity/registry tables and migration-framework development are outside this task. [Roadmap](../12-ROADMAP.md#s01--persistent-and-identity-foundation), [technical acceptance](PLATFORM-ACCEPTANCE.md#s011--postgresql-data-access-and-migration-tooling-decision), [R12](../11-RESEARCH-ACCEPTANCE.md), [candidate evidence](../../research/COMPONENT-CANDIDATES.md).
+## Outcome and scope
 
-Reuse the accepted managed environment at `12b2b720522da0b5c568f1d99a560a1da19eb165` and the S00.1 service boot and cleanup evidence. Run `git status --short --branch`, `make dev-status` and `make check-compose`. Use the existing serial `make test-integration` slot with the pinned PostgreSQL service in `ks-rag-test`, a disposable database or namespace, synthetic rows and the isolated credential mechanism. Keep the 5173/8080 preview and dev databases outside the proof. S01.1 needs neither private corpus nor runtime model access. [Carried-forward prerequisites](INDEX.md#carried-forward-prerequisites).
+Implement the accepted SQLAlchemy Core async 2.1.10, asyncpg 0.32.0 and Alembic 1.20.1 path. Deliver bounded async engine/connection-pool lifecycle, trusted configuration loading, explicit readiness including PostgreSQL failure, application transaction/access conventions, the Alembic environment and reviewed migration ownership. Use synthetic fixtures with the existing isolated PostgreSQL test service. Do not introduce identity, registry, job or knowledge schemas.
 
-Before executing the minimal candidate probe, record the pinned install, driver connection, migration invocation and independent SQL assertions. Verify a clean migration, upgrade preserving seeded rows, and rollback leaving zero partial rows after a failed explicit transaction. Inject a migration failure, check agreement between the schema and migration revision after rollback, and verify recovery on rerun.
+## Required acceptance
 
-Obtain a fresh Quality Engineer review. Include a Principal Reviewer if a consequential architecture or data-integrity question remains. Deliver reproducible evidence, license and version findings, and an owner-reviewed decision/ADR. Record the actual commands and outcomes and integrate the reviewed decision before S01.2. Stop before activating S01.2.
+- Verify clean and supported upgrade migrations, restart, transaction rollback, PostgreSQL-unavailable readiness behavior, bounded pool acquisition/disposal, protected configuration and dev/test data isolation.
+- Exercise concurrent migration attempts and lock contention; document and verify the selected serialization/failure behavior.
+- Before using non-transactional migration operations, provide a reviewed recovery or compensation plan and fault-injection evidence. S01.1 proved rollback only for the tested PostgreSQL transactional DDL/data case.
+- Obtain independent Quality Engineer review and any further review required by the actual findings. Record exact commands, outcomes, limitations, acceptance and integrated SHA before the next task.
+
+## Carried-forward technical risk
+
+An earlier targeted `test_owned_process_group_shutdown_stops_all_descendants` run raised `LifecycleError: refusing to signal process group ... checkout ownership changed` after SIGTERM. A later full integration run passed, including that test, but no root-cause analysis or targeted fix established why the earlier failure occurred. Treat this as unresolved and non-reproduced, not fixed. Reassess it if S01.2 changes process lifecycle or if the failure recurs.
+
+## Resources and stop condition
+
+Reuse the managed preview at 5173/8080 and the existing `ks-rag-dev` services. Use only the serial `ks-rag-test` slot for integration, preserve its named volumes, and never start a parallel test environment. No private corpus or model endpoint is required for this substrate task. Stop after S01.2 acceptance; do not activate a later task here.
+
+[S01.2 technical acceptance](PLATFORM-ACCEPTANCE.md#s012--postgresql-control-plane-substrate), [delivery workflow](../14-DELIVERY-WORKFLOW.md), [model routing](../15-MODEL-ROUTING.md).
