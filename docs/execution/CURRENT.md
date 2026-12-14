@@ -1,26 +1,20 @@
-# S01.2 — PostgreSQL control-plane substrate
+# S01.3 — Identity and authorization decisions and early R14
 
-The owner accepted S01.2 on 2026-12-14. The accepted implementation is integrated at `fd708ca878b99abcf87190b602d5455506e6a8d9`. No task is active. S01.3 awaits activation in a fresh session. See the [execution ledger](INDEX.md) and [accepted ADR-0050](../../decisions/ADR-0050-postgresql-access-and-migrations.md).
+**Active for research only; not accepted.** Base `b80bd9c10b85a35282117c2697711f2e1ba0a42f`. The owner accepted S01.2 (`fd708ca878b99abcf87190b602d5455506e6a8d9`); its [implementation record](S01.2-POSTGRESQL-SUBSTRATE.md) retains the original evidence. The [clean-machine reconstruction](CLEAN-MACHINE-RECONSTRUCTION.md) verifies the baseline on this fork with separately scoped portability corrections. Freehand is authorized as lead for this task only.
 
-## Outcome and scope
+## Outcome and boundaries
 
-Implement the accepted SQLAlchemy Core async 2.1.10, asyncpg 0.32.0 and Alembic 1.20.1 path. Deliver bounded async engine/connection-pool lifecycle, trusted configuration loading, explicit readiness including PostgreSQL failure, application transaction/access conventions, the Alembic environment and reviewed migration ownership. Use synthetic fixtures with the existing isolated PostgreSQL test service. Do not introduce identity, registry, job or knowledge schemas.
+Propose an implementable policy for canonical login, bootstrap and owner recovery, passwords, invitations, server-authoritative opaque browser sessions, CSRF/origin, development HTTP versus production HTTPS, abuse controls and current service authorization. Prepare early R14 denial/acceptance obligations with their actual consumer owners. Follow [platform acceptance](PLATFORM-ACCEPTANCE.md#s013-and-s061--early-r14-authorization-and-egress-research), [foundation acceptance](FOUNDATION-ACCEPTANCE.md#decision-gates), [security](../08-SECURITY-AGENTS.md), [execution](../07-EXECUTION.md), D08/D21/D28/D35/D37/D38/D45 and R12/early R14. No identity schema, migration, route, UI, product provider traffic or new service. Use synthetic values and the existing disposable test slot. No actual R14 consumer or full R14 acceptance is claimed.
 
-## Required acceptance
+## Predeclared checks before execution
 
-- Verify clean and supported upgrade migrations, restart, transaction rollback, PostgreSQL-unavailable readiness behavior, bounded pool acquisition/disposal, protected configuration and dev/test data isolation.
-- Exercise concurrent migration attempts and lock contention; document and verify the selected serialization/failure behavior.
-- Before using non-transactional migration operations, provide a reviewed recovery or compensation plan and fault-injection evidence. S01.1 proved rollback only for the tested PostgreSQL transactional DDL/data case.
-- Obtain independent Quality Engineer review and any further review required by the actual findings. Record exact commands, outcomes, limitations, acceptance and integrated SHA before the next task.
+- **Password primitive:** a current compatible licensed Argon2id distribution installs on 3.12.16; correct password verifies, wrong password and malformed record fail, different salts yield different PHC strings, and a weaker PHC profile is flagged for upgrade. Benchmark RFC 9106's second recommendation (64 MiB, t=3, p=4, salt 16 B, tag 32 B): 12 steady-state verifies, then 12 verifies under four fixed simultaneous callers. Screening PASS if sequential p95 ≤ 500 ms, concurrent p95 ≤ 1 s, process peak RSS < 384 MiB. This is a candidate screening envelope, not a production SLA; if exceeded, report and do not adopt unmeasured fallback. Verify Unicode/space preservation under the proposed password rule in synthetic examples.
+- **Identifiers and bearer primitives:** pass a fixed allow/deny/collision table for the proposed login grammar; reject non-ASCII before folding and fail on ambiguous inputs. Generate 10,000 synthetic 32-byte tokens via the OS-backed standard library, check canonical format, round trip and no sample duplicates; verify distinct hashes for each purpose and match/non-match checks. This is correctness smoke evidence, not proof of entropy. Emit only counts/measurements, never token or password material.
+- **PostgreSQL primitive:** in a disposable managed fixture, prove deterministic unique canonical keys under `C` collation, then order two independent conditional claims with a documented blocked waiter: first commit means the second claims zero, first rollback means the second claims one, and expiry while waiting rejects using a current DB clock after locking. No feature tables/migrations. Failure to observe a real wait or expected commit state is FAIL.
+- **Browser/authorization:** standards and framework inspection only at this stage for cookies, CSRF, origin, redactable transport, rate limits and authorization. Bootstrap/invitation product atomicity, live browser policy, session authority, SSE, catalog/grants and egress must be demonstrated by the respective product consumers, not by a substitute app.
 
-## Carried-forward technical risk
+## Stop condition
 
-The earlier process-group shutdown failure recurred during S01.2. The group scan was corrected to handle exiting processes, and the managed integration suite passed. Forced shutdown limits and future PostgreSQL obligations are recorded in the [S01.2 substrate record](S01.2-POSTGRESQL-SUBSTRATE.md).
+Produce proposed ADRs, evidence, denial matrix and a bounded S02.1 handoff. Independent Codex Quality Engineer and Principal Reviewer still required, followed by original owner decisions. Do not mark accepted, integrate, or activate S02.1.
 
-## Resources and stop condition
-
-S01.2 used the managed preview at 5173/8080, the existing `ks-rag-dev` services and the serial `ks-rag-test` slot. The next task brief is available for a fresh session in the [S01.2 substrate record](S01.2-POSTGRESQL-SUBSTRATE.md#s013-activation-brief).
-
-[S01.2 technical acceptance](PLATFORM-ACCEPTANCE.md#s012--postgresql-control-plane-substrate), [delivery workflow](../14-DELIVERY-WORKFLOW.md), [model routing](../15-MODEL-ROUTING.md).
-
-Implementation, verification evidence and the proposed next-task brief are tracked in the [S01.2 substrate record](S01.2-POSTGRESQL-SUBSTRATE.md).
+See the [proposed credential ADR](../../decisions/ADR-0051-identity-credentials-and-account-entry.md), [session and authority ADR](../../decisions/ADR-0052-browser-session-and-current-authority.md), [actual primitive results](../../research/S01.3-IDENTITY-PRIMITIVES.md), [R14 matrix](S01.3-R14-DENIAL-MATRIX.md) and [review/next-task handoff](S01.3-IDENTITY-REVIEW-HANDOFF.md).

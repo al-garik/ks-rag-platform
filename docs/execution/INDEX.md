@@ -10,7 +10,7 @@
 | S00.1 | Owner accepted local engineering readiness on 2026-12-14. Verified base `ebfb86e93688f80fe37318f9e4cf217cf2f7cac1`. Lead tool continuation, five native roles, Exa/Context7/Playwright, managed preview, Compose, integration (19), E2E (2), and private corpus availability and exclusions passed. Evidence directory verified at `0700`. Live product endpoint checks and other deferred checks remain open. [Readiness record](S00.1-READINESS.md). |
 | S01.1 | Accepted by owner on 2026-12-14. SQLAlchemy Core async 2.1.10 / asyncpg 0.32.0 / Alembic 1.20.1 selected. Focused proof passed, including with Python optimization enabled; full integration rerun passed (21 tests). Earlier process-group shutdown failure remains an unresolved, non-reproduced risk because the passing rerun did not establish its cause or fix. Integrated at `d0c4d6a3156fe4362133e058c5fb606415bc1884`. [Evidence](../../research/S01.1-POSTGRESQL-TOOLING.md), [ADR-0050](../../decisions/ADR-0050-postgresql-access-and-migrations.md). |
 | S01.2 | Owner accepted on 2026-12-14. PostgreSQL transaction, pool, readiness and migration substrate, including the review fixes for unversioned databases and credential-safe connection failures. [Evidence](S01.2-POSTGRESQL-SUBSTRATE.md). |
-| S01.3 onward | Sequenced by the roadmap. S01.3 awaits activation in a fresh session through [CURRENT](CURRENT.md). |
+| S01.3 onward | Sequenced by the roadmap. See [CURRENT](CURRENT.md) for activation. No integrated S01.3 outcome. |
 
 ## Carried-forward prerequisites
 
