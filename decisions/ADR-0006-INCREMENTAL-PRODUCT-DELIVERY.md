@@ -2,6 +2,8 @@
 
 Status: accepted by owner on 2026-12-13 as a delivery decision, including the staged R15-A/R15-B and corresponding A15 scope in doc 19. No technical gate is passed. The ID is unused in the integrated baseline; preserve earlier decisions and acceptance.
 
+> Scheduling amendment proposed in [ADR-0008](ADR-0008-DELIVERY-CONSOLIDATION.md): after owner acceptance, the ordered roadmap replaces the old G-based execution sequence. All applicable technical, security and acceptance obligations below remain binding; historical sequencing is not a second plan.
+
 ## Decision
 Preserve the accepted domain-independent architecture and all applicable invariants. Separate target capabilities, architectural boundaries, and implemented capabilities. Design stable shared identities, versioned typed representations, graph relationships, evidence, publication and storage ownership for heterogeneous artifacts; realize only the structures and operations needed by the next useful increment. Demonstrate extension compatibility with contrasting source families and consumers as they arrive, without assuming the first format is the universal model.
 

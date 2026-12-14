@@ -8,6 +8,8 @@ A calm, compact professional workbench. Persistent shared chrome, clear labeled 
 
 ## Implementation map
 
+The owner column uses retained G/MS contract IDs. These identify technical responsibility, not activatable goals; follow [ordered stages](../12-ROADMAP.md). Apply the [frontend architecture](FRONTEND-ARCHITECTURE.md) to actual feature implementation.
+
 The filename stem identifies both a PNG and an SVG in `boards/`. All visible names, content, counts and values are illustrative design data. Only actual authorized supported actions and data may be exposed. A future board is not a requirement to implement that feature early.
 
 | Board (filename stem) | Design decision | Actual implementation owner |

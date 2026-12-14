@@ -2,6 +2,8 @@
 
 Use [09-UX](09-UX.md), the [new static design boards](ui/README.md) and [ADR-0007](../decisions/ADR-0007-LIVE-APPLICATION-DELIVERY.md). The boards specify the visual target; owner approval occurs against the **actual running application**. Do not derive design from retired UI, reproduce a synthetic app, or create a separate design/demo server. Existing licensed React/Mantine primitives may be used for implementation, not as visual design decisions. Use pinned compatible versions; verify dependencies and commercial-use licenses for actual components. No new library survey or blanket wrapper framework.
 
+The [frontend architecture](ui/FRONTEND-ARCHITECTURE.md) defines implementation boundaries for the persistent SPA; the [ordered roadmap](12-ROADMAP.md) governs feature sequence. Old G IDs denote retained technical scope only.
+
 ## Visual system
 
 Professional, compact, desktop-first, familiar to a non-programmer. One flat coherent surface with clear region separators and deliberate hierarchy. White/dark working area, slightly differentiated explorer/chrome, restrained active accents. Tables, toolbars, forms and inspectors are operational tools, not dashboard cards. Avoid gratuitous gradients, glass, huge headings, oversized gutters, decorative badges, redundant icons, nested cards, empty panels or ornamental charts. Do not show raw internal identifiers as ordinary navigation. Use actual affordances, labels and content rather than page descriptions explaining what a missing feature might do.

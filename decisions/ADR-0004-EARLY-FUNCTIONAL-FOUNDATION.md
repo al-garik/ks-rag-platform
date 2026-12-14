@@ -3,6 +3,8 @@
 - Status: Owner requirement accepted in the 2026-12-12 preparation brief. Goal partition is the reviewed delivery plan. Implementation mechanisms remain gated by research.
 - Context: [ADR-0003](ADR-0003-G003-UI-RESEARCH-CLOSURE.md) records bounded G003 research; its former UI direction and G004 delivery path are superseded by [ADR-0007](ADR-0007-LIVE-APPLICATION-DELIVERY.md). The owner decision requires actual identity, administration and authorized inference verification.
 
+> Scheduling amendment proposed in [ADR-0008](ADR-0008-DELIVERY-CONSOLIDATION.md): after owner acceptance, the ordered roadmap replaces the old G-based execution sequence. All applicable technical, security and acceptance obligations below remain binding; historical sequencing is not a second plan.
+
 ## Current applicability
 
 ADR-0007 retires the G004 presentation layer and all G003/G004/G026/G027 UI-only dependencies. This ADR remains authoritative for identity, registry, Gateway, provider, security and integrated verification gates, including the G021 requirement. G002 is the verified technical app/runtime scaffold; it is not visual acceptance. No G003/G004 visual artifact or mock implementation is a design input.

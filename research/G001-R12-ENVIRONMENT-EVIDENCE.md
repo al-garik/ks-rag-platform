@@ -1,5 +1,7 @@
 # G001 / R12 environment and stack evidence
 
+Historical environment evidence. ADR-0007 supersedes the former UI shortlist/delivery directives; current component decisions belong to actual consumer tasks. Do not treat this report as an activation plan.
+
 **Evidence date:** 2026-12-11
 
 **Decision state:** accepted by owner on 2026-12-11
