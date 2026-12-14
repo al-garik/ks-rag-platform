@@ -1,26 +1,27 @@
-# S01.2 — PostgreSQL control-plane substrate
+# S01.3 — Identity and authorization decisions and early R14
 
-The owner accepted S01.2 on 2026-12-14. The accepted implementation is integrated at `fd708ca878b99abcf87190b602d5455506e6a8d9`. No task is active. S01.3 awaits activation in a fresh session. See the [execution ledger](INDEX.md) and [accepted ADR-0050](../../decisions/ADR-0050-postgresql-access-and-migrations.md).
+**Research complete and owner-approved on 2026-12-14; pending mandatory independent verification and upstream integration. No implementation task is active. S02.1 is inactive.** The original owner accepted the reconstruction, portability corrections, external-review resolutions and S01.3 direction. Accepted predecessor: S01.2 (`fd708ca878b99abcf87190b602d5455506e6a8d9`); reviewed fork baseline: `b80bd9c10b85a35282117c2697711f2e1ba0a42f`.
 
-## Outcome and scope
+## Delivery state and next gate
 
-Implement the accepted SQLAlchemy Core async 2.1.10, asyncpg 0.32.0 and Alembic 1.20.1 path. Deliver bounded async engine/connection-pool lifecycle, trusted configuration loading, explicit readiness including PostgreSQL failure, application transaction/access conventions, the Alembic environment and reviewed migration ownership. Use synthetic fixtures with the existing isolated PostgreSQL test service. Do not introduce identity, registry, job or knowledge schemas.
+- Current policy: [ADR-0051](../../decisions/ADR-0051-identity-credentials-and-account-entry.md), [ADR-0052](../../decisions/ADR-0052-browser-session-and-current-authority.md) and the [owner policy summary](S01.3-OWNER-DECISIONS.md). No identity schema, migration, route, UI or product provider traffic was added by this research.
+- Evidence: [reconstruction](CLEAN-MACHINE-RECONSTRUCTION.md), [S01.3 execution record and external review](S01.3-EXTERNAL-REVIEW.md), [primitive results](../../research/S01.3-IDENTITY-PRIMITIVES.md) and [R14 denial matrix](S01.3-R14-DENIAL-MATRIX.md). No actual R14 consumer or full R14 acceptance is claimed.
+- The original project will conduct mandatory independent Codex Quality Engineer and Principal Reviewer assessments, close material findings, and integrate upstream. Owner approval is not a substitute. Only after those gates may a fresh lead activate S02.1 through this file; see the [inactive brief](S01.3-IDENTITY-REVIEW-HANDOFF.md#s021-activation-brief--inactive).
+- S02.1 must validate the full offline blocklist artifact and prove real hashing capacity/abuse controls; the subset and rate-limit candidates are not production acceptance. Administrator self-grant remains open at S07.11 before collection grant implementation; identity must encode neither outcome. Preserve all [consumer obligations](PLATFORM-ACCEPTANCE.md#s013-and-s061--early-r14-authorization-and-egress-research), including later R14/A13 restore reconciliation.
 
-## Required acceptance
+## Predeclared checks before execution
 
-- Verify clean and supported upgrade migrations, restart, transaction rollback, PostgreSQL-unavailable readiness behavior, bounded pool acquisition/disposal, protected configuration and dev/test data isolation.
-- Exercise concurrent migration attempts and lock contention; document and verify the selected serialization/failure behavior.
-- Before using non-transactional migration operations, provide a reviewed recovery or compensation plan and fault-injection evidence. S01.1 proved rollback only for the tested PostgreSQL transactional DDL/data case.
-- Obtain independent Quality Engineer review and any further review required by the actual findings. Record exact commands, outcomes, limitations, acceptance and integrated SHA before the next task.
+Historical research criteria retained for reproducibility; these do not activate any task.
 
-## Carried-forward technical risk
+- **Password primitive:** a current compatible licensed Argon2id distribution installs on 3.12.16; correct password verifies, wrong password and malformed record fail, different salts yield different PHC strings, and a weaker PHC profile is flagged for upgrade. Benchmark RFC 9106's second recommendation (64 MiB, t=3, p=4, salt 16 B, tag 32 B): 12 steady-state verifies, then 12 verifies under four fixed simultaneous callers. Screening PASS if sequential p95 ≤ 500 ms, concurrent p95 ≤ 1 s, process peak RSS < 384 MiB. This is a candidate screening envelope, not a production SLA; if exceeded, report and do not adopt unmeasured fallback. Verify Unicode/space preservation under the proposed password rule in synthetic examples.
+- **Identifiers and bearer primitives:** pass a fixed allow/deny/collision table for the proposed login grammar; reject non-ASCII before folding and fail on ambiguous inputs. Generate 10,000 synthetic 32-byte tokens via the OS-backed standard library, check canonical format, round trip and no sample duplicates; verify distinct hashes for each purpose and match/non-match checks. This is correctness smoke evidence, not proof of entropy. Emit only counts/measurements, never token or password material.
+- **PostgreSQL primitive:** in a disposable managed fixture, prove deterministic unique canonical keys under `C` collation, then order two independent conditional claims with a documented blocked waiter: first commit means the second claims zero, first rollback means the second claims one, and expiry while waiting rejects using a current DB clock after locking. No feature tables/migrations. Failure to observe a real wait or expected commit state is FAIL.
+- **Browser/authorization:** standards and framework inspection only at this stage for cookies, CSRF, origin, redactable transport, rate limits and authorization. Bootstrap/invitation product atomicity, live browser policy, session authority, SSE, catalog/grants and egress must be demonstrated by the respective product consumers, not by a substitute app.
 
-The earlier process-group shutdown failure recurred during S01.2. The group scan was corrected to handle exiting processes, and the managed integration suite passed. Forced shutdown limits and future PostgreSQL obligations are recorded in the [S01.2 substrate record](S01.2-POSTGRESQL-SUBSTRATE.md).
+### External review follow-up — additional primitive criteria
 
-## Resources and stop condition
-
-S01.2 used the managed preview at 5173/8080, the existing `ks-rag-dev` services and the serial `ks-rag-test` slot. The next task brief is available for a fresh session in the [S01.2 substrate record](S01.2-POSTGRESQL-SUBSTRATE.md#s013-activation-brief).
-
-[S01.2 technical acceptance](PLATFORM-ACCEPTANCE.md#s012--postgresql-control-plane-substrate), [delivery workflow](../14-DELIVERY-WORKFLOW.md), [model routing](../15-MODEL-ROUTING.md).
-
-Implementation, verification evidence and the proposed next-task brief are tracked in the [S01.2 substrate record](S01.2-POSTGRESQL-SUBSTRATE.md).
+- **Compose ownership:** a real filesystem symlink retargeted from A to B must not let B invoke a Compose operation on A's recorded labels. Accept only the exact physical directory, project and ordered files. Verify legitimate launcher recreation from a symlink without deleting paired volumes or credentials.
+- **Bearer negatives:** independently enumerated invalid lengths, alphabet, padding, noncanonical pad bits and whitespace must all be rejected before lookup. Compare every issuer/verifier purpose pair using the same raw synthetic value: same purpose only. Random samples continue to be smoke evidence, not proof of entropy.
+- **PHC admission:** one real approved record is admitted; malformed shape, unsupported algorithm/version/cost, oversized input and invalid salt/tag encoding must not reach the native verifier (test with a dispatch spy; never call native code on a deliberately excessive record).
+- **Canonical-key race:** two independent connections insert differently cased versions of the same key. Prove a blocked index wait; after commit the waiter gets SQLSTATE 23505 and only the first row remains; after rollback only the waiter row remains. This is separate from row-claim locking.
+- **Local blocklist:** exercise a representative publisher SHA-1 subset only with fixed dataset prefixes independent of passwords. Match the retained-count oracle from a separate text pass, retrieve one retained and reject one below-threshold entry, reject malformed/missing sources, check NFC-equivalent synthetic values and bounded local lookup. Three shards, 2,000 lookups, p95 ≤ 10 ms locally; no inference about full corpus coverage, production indexing time or latency. No password-derived value sent to a network service.

@@ -70,3 +70,5 @@ Initial and advanced runtime acceptance are separate; no technical test is impli
 - https://learn.microsoft.com/agent-framework/concepts/workflows/
 - https://openai.github.io/openai-agents-python/
 These are documented capabilities, not validation of the proposed integration.
+
+The persisted `AgentSession` and `AgentRun` are not browser authentication sessions. Close, expiry and ordinary logout do not cancel otherwise authorized runs. Resume/execute using current durable actor, account, grant and classification checks under the original maximum scope, then independently authorize browser SSE, result/evidence delivery and HITL commands. Never inherit a worker's service credentials as user authority. See [execution](07-EXECUTION.md#identity-and-durable-execution-boundary) and the [R14 matrix](execution/S01.3-R14-DENIAL-MATRIX.md).

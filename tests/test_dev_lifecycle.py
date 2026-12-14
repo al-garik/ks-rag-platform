@@ -94,6 +94,7 @@ def test_partial_development_ledger_is_not_a_healthy_preview():
 
 @pytest.mark.parametrize("interrupt", [False, True])
 def test_dev_up_refreshes_only_the_backend_after_postgres_target_changes(monkeypatch, interrupt):
+    monkeypatch.delenv("KS_RAG_PREVIEW_SCOPE", raising=False)
     old_backend = {"name": "backend", "postgres_target": ["old-container", "172.20.0.2"]}
     frontend = {"name": "frontend", "port": 5173, "pgid": 50}
     new_backend = {"name": "backend", "postgres_target": ["new-container", "172.20.0.3"]}
@@ -300,7 +301,8 @@ def test_shutdown_retains_ledger_and_services_if_owned_port_does_not_release():
 
 
 def test_test_slot_uses_test_vite_mode_and_drops_inherited_secrets():
-    with mock.patch.dict("os.environ", {"RAG_CHAT_API_KEY": "must-not-pass", "VITE_SECRET": "must-not-pass"}), mock.patch.object(
+    with mock.patch.dict("os.environ", {"RAG_CHAT_API_KEY": "must-not-pass", "VITE_SECRET": "must-not-pass",
+                                        "KS_RAG_PREVIEW_SCOPE": "trusted-lan"}), mock.patch.object(
         dev, "check_ports"
     ), mock.patch.object(dev, "start_process", side_effect=[{"pid": 1}, {"pid": 2}]) as start, mock.patch.object(
         dev, "wait_api_health"
@@ -494,3 +496,90 @@ def test_api_health_rejects_vite_html_fallback():
     with mock.patch.object(dev.urllib.request, "urlopen") as urlopen:
         urlopen.return_value.__enter__.return_value = response
         assert not dev.api_health_ok(5173)
+
+
+def test_local_preview_scope_never_reuses_previous_lan_preview(monkeypatch):
+    monkeypatch.setenv("KS_RAG_PREVIEW_SCOPE", "local")
+    monkeypatch.setattr(dev, "read_ledger", lambda: {"processes": {"frontend": {}}})
+    with pytest.raises(dev.LifecycleError, match="scope differs"):
+        dev.dev_up(Namespace(with_valkey=False))
+
+
+@pytest.mark.parametrize("address,expected", [("127.0.0.1", True), ("0.0.0.0", False)])
+def test_local_preview_requires_an_owned_loopback_listener(monkeypatch, address, expected):
+    monkeypatch.setattr(dev, "owned_group_members", lambda _: [51])
+    monkeypatch.setattr(dev, "run", lambda *a, **k: mock.Mock(
+        returncode=0, stdout=f'LISTEN 0 128 {address}:5173 0.0.0.0:* users:(("node",pid=51,fd=8))\n',
+    ))
+    assert dev.owns_frontend_listener({"pgid": 50, "port": 5173}, host="127.0.0.1") is expected
+
+
+def test_preview_scope_rejects_typo(monkeypatch):
+    monkeypatch.setenv("KS_RAG_PREVIEW_SCOPE", "locl")
+    with pytest.raises(dev.LifecycleError, match="must be local or trusted-lan"):
+        dev.frontend_host()
+
+
+def test_compose_uses_physical_pwd(monkeypatch):
+    monkeypatch.setenv("PWD", "/logical/alias")
+    with mock.patch.object(dev.subprocess, "run") as subprocess_run:
+        dev.run(["docker", "compose", "ps"])
+    assert subprocess_run.call_args.kwargs["env"]["PWD"] == str(dev.ROOT)
+
+
+def test_compose_ownership_accepts_only_exact_files_in_same_checkout(tmp_path, monkeypatch):
+    checkout = tmp_path / "real,checkout"
+    checkout.mkdir()
+    alias = tmp_path / "symlink"
+    alias.symlink_to(checkout, target_is_directory=True)
+    foreign = tmp_path / "foreign"
+    foreign.mkdir()
+    monkeypatch.setattr(dev, "ROOT", checkout)
+    project = dev.TEST_PROJECT
+
+    def validate(working_dir, files):
+        dev.validate_project_ownership(project, [{"Labels": {
+            "com.docker.compose.project": project,
+            "com.docker.compose.project.working_dir": str(working_dir),
+            "com.docker.compose.project.config_files": ",".join(map(str, files)),
+        }}])
+
+    validate(checkout, [checkout / "compose.yaml", checkout / "compose.test.yaml"])
+    for folder, paths in (
+        (foreign, [foreign / "compose.yaml", foreign / "compose.test.yaml"]),
+        (alias, [alias / "compose.yaml", alias / "compose.test.yaml"]),
+        (alias, [checkout / "compose.yaml", checkout / "compose.test.yaml"]),
+        (checkout, [alias / "compose.yaml", alias / "compose.test.yaml"]),
+        (checkout, [checkout / "compose.test.yaml", checkout / "compose.yaml"]),
+        (checkout, [checkout / "compose.yaml", foreign / "compose.test.yaml"]),
+    ):
+        with pytest.raises(dev.LifecycleError, match="labels do not prove ownership"):
+            validate(folder, paths)
+
+
+@pytest.mark.parametrize("action", [dev.dev_down, dev.dev_logs])
+def test_retargeted_compose_alias_cannot_authorize_operations_from_another_checkout(tmp_path, monkeypatch, action):
+    owner, foreign = tmp_path / "checkout-a", tmp_path / "checkout-b"
+    owner.mkdir()
+    foreign.mkdir()
+    (owner / "compose.yaml").touch()
+    (foreign / "compose.yaml").touch()
+    alias = tmp_path / "entry-point"
+    alias.symlink_to(owner, target_is_directory=True)
+    project = dev.DEV_PROJECT
+    rows = [{"Labels": {
+        "com.docker.compose.project": project,
+        "com.docker.compose.project.working_dir": str(alias),
+        "com.docker.compose.project.config_files": str(alias / "compose.yaml"),
+    }}]
+    alias.unlink()
+    alias.symlink_to(foreign, target_is_directory=True)
+    monkeypatch.setattr(dev, "ROOT", foreign)
+    monkeypatch.setattr(dev, "read_ledger", lambda: {"processes": {}, "projects": {}})
+    monkeypatch.setattr(dev, "compose_snapshot", lambda _: rows)
+    commands = mock.Mock()
+    monkeypatch.setattr(dev, "run", commands)
+    monkeypatch.setattr(dev, "write_ledger", mock.Mock())
+    with pytest.raises(dev.LifecycleError, match="labels do not prove ownership"):
+        action(Namespace(follow=True, tail=20))
+    commands.assert_not_called()
