@@ -1,0 +1,166 @@
+# Implementation acceptance — identity, administration and execution
+
+These are technical contracts and acceptance criteria for tasks in the [ordered roadmap](../12-ROADMAP.md). Read only the applicable section. The roadmap alone owns sequencing. [Engineering workflow](../14-DELIVERY-WORKFLOW.md) owns activation and integration; [research and acceptance](../11-RESEARCH-ACCEPTANCE.md) supplies additional required cases. Exact commands and expected results are recorded before the corresponding task. Actual independent review and fail-closed exposure remain mandatory. No untested consumer passes on a primitive proof.
+
+## S01.1 — PostgreSQL data access and migration tooling decision
+
+- Dependencies: managed environment managed environment
+- Scope: before persistent control-plane schemas in S01, use the existing existing technical evidence. The leading established candidate is SQLAlchemy Core async with approved asyncpg and Alembic; ORM is optional. Verify actual compatible versions, commercial-use licenses, explicit SQL, transaction/rollback semantics, migration review/upgrade/recovery and testability. Compare asyncpg plus established migration tooling or other proportionate alternatives only if a material requirement fails or remains unresolved. Do not repeat a general technology survey; record the focused evidence and decision before substrate implementation.
+- Excludes: implementing product schemas/migrations, changing the approved managed environment `asyncpg` selection without an engineering reason, and building a custom migration framework absent a demonstrated unmet requirement.
+- Deliverables: reproducible comparison, recommended access/migration approach, licensing/version evidence, minimal proof where documentation is insufficient, and decision/ADR updates.
+- Acceptance: downstream persistent control-plane schema work names and follows an owner-reviewed established migration path; unresolved compatibility or licensing questions are recorded. No product schema work is performed by this gate.
+- Independent review: Quality Engineer; Principal Reviewer only for consequential unresolved architecture or data-integrity risk. See [model routing](../15-MODEL-ROUTING.md).
+- Resources: managed environment isolated PostgreSQL and synthetic data; no private corpus or credentials.
+- Integration: reviewed documentation/ADR commit before S01.2 or any other persistent control-plane schema/migration implementation.
+
+## S01.2 — PostgreSQL control-plane substrate
+
+- Dependencies: managed environment, S01.1
+- Scope and deliverables: Implement the access/migration decisions from S01.1: connection lifecycle and bounds, configuration loading, explicit readiness, schema and migration ownership, application transaction/access conventions and isolated integration test resources. Provide a small migration-path verification artifact without persisting user or registry concepts.
+- Exclusions: Identity and registry schemas, storage adapters, custom migration subsystem, policy changes.
+- Acceptance: Clean and supported upgrade migrations, startup/readiness under dependency failure, transactional rollback, bounded connection lifecycle, restart, ignored/protected configuration and dev/test isolation. Record reproducible commands and migration owner roles.
+- Independent review: Quality Engineer independently reviews engineering and tests. See [model routing](../15-MODEL-ROUTING.md).
+- Resources and integration: Use managed environment real PostgreSQL. Consumers own domain schema changes and critical SQL within these transaction/migration conventions.
+
+## identity/authorization/egress policy — Early R14 authorization and egress research
+
+- Dependencies: stack baseline transport/auth candidates; managed environment running app and isolated services
+- Scope: denial matrix for safe catalog projection, direct API access, grant revocation, stale session/SSE, external egress and admin without content grant.
+- Research hypothesis: identity, safe-catalog and delivery boundaries can deny unauthorized direct API, stale session/SSE and prohibited egress without granting admins implicit content reads.
+- Reproducible experiments at the owning stages: synthetic identities, direct API calls, revocation during an actual stream, actor/team membership changes, prohibited egress to a controlled local sink, and approved event-field inspection. Before consumer implementation use primitive proofs and denial matrix only; no fake application. Record request/outcome evidence at each consumer.
+- Expected observations / decision criteria: all denial paths fail closed and expose no unauthorized field/content. Any bypass disproves the hypothesis and blocks S02/S07.5–6 acceptance; full restore R14 is not part of this early increment.
+- Excludes: full restore/recovery R14/A13 and implementing authorization.
+- Deliverables: cases, ordering assumptions, isolated verification method and unresolved risks.
+- Acceptance: each denial maps to observable evidence at the implementing consumer. Before S02, agree identity/authorization policy and validate selected primitives; S02/S03 verify actual identity/API/session paths, S05 actual event/replay and actor changes, S06.1 controlled egress, S07 actual safe catalog/grants/revocation. No bypass in any exposed capability. Record separate evidence/status; full early R14 scope cannot PASS before all applicable consumers exist.
+- Independent review: Quality Engineer; Principal Reviewer if a consequential authorization boundary remains unsettled. See [model routing](../15-MODEL-ROUTING.md).
+- Resources: synthetic identities/collections and local endpoints only.
+- Integration: gates auth/access acceptance; full restore remains a later goal.
+
+
+### Foundation prerequisites
+
+Resolve browser identity mechanism and bootstrap/recovery, invitation identity/binding, token handling, direct API enforcement, current sessions, CSRF/origin, rate limiting and stale authorization. Keep hypothetical event/revocation and safe-catalog cases for S05/S07.5–6. Recommend owner policies with trade-offs and proof before S02. Use established auth primitives and isolated synthetic users.
+
+At S06.1, before the Gateway consumes it, establish deny-by-default provider egress and explicit local/private-LAN versus external trust. Controlled isolated destinations exercise approved scope, redirect and address-resolution handling, credential audience, TLS verification, timeouts, response bounds and diagnostic redaction. Include current admin authorization at probe submission and send and operation-specific authorization. Do not send real requests in this research. S06.3/S06.5 depend on favorable required evidence. Preserve full restore requirements for the later R14/A13 gate.
+
+## S02 — Bootstrap, browser identity and invitation redemption
+
+- Dependencies: managed environment, identity/authorization/egress policy identity/session policy and primitive evidence (S01.3), S01.2. Actual consumer-specific denial evidence is required before its exposure.
+- Scope and deliverables: Own identity/account/session, initial team and membership persistence contracts, and invitation lifecycle domain storage and services. Deliver actual browser setup, login/logout, account access and invitation acceptance. Include admin-authorized issuance/revocation service used by S03 and create the first administrator only through an explicit local owner-controlled mechanism. Implement selected password hashing, revocable session, rotation/fixation, expiration, account state, CSRF/origin, rate limiting, enumeration controls and server enforcement.
+- Exclusions: Public self-registration, default passwords, open first-visitor setup, SMTP, routine admin screens, collection grants and arbitrary RBAC.
+- Acceptance: On isolated real PostgreSQL, concurrent bootstrap has one winner, restart and interrupted setup are safe, consumed bootstrap cannot be reused, no permanent bootstrap path. Invite redemption atomically assigns policy-controlled role/team and consumes hashed token once. Link opening never consumes. Verify expiry, revocation, reuse, concurrent redemption, client role tampering, direct API denial, stale sessions and explicit LAN vs secure production profile. Tokens stay out of unnecessary browser, referrer, logs and analytics surfaces. Define audited separate owner recovery and S03 integration.
+- Independent review: Quality Engineer, rendered UX Reviewer and focused Principal Reviewer for bootstrap/session/redemption. See [model routing](../15-MODEL-ROUTING.md).
+- Resources and integration: Use synthetic accounts/invites. identity/authorization/egress policy must resolve auth evidence and get owner agreement for material identity/binding policy before schema. S03 consumes this authority.
+
+### First real UI increment
+S02 owns the first real application frame. Implement actual setup/sign-in and authenticated account/preferences using docs 09/13 and boards 01–03. Reuse the managed environment technical app and new visual system; no retired presentation code or simulated auth, health-only design gate or future business destinations. Actual account role from server; account/security operations as supported by identity/authorization/egress policy. Local language/theme is sufficient initially. No generic workspace framework.
+
+Execute in S02.1 secure identity/service implementation, S02.2 actual setup/login/account Workbench and owner live checkpoint, S02.3 invitation redemption/recovery and remaining acceptance. Preserve all original security/negative tests. An interim preview approval is not full S02 acceptance. S03 uses the same service for admin UI.
+
+## S03 — User, invitation and team administration
+
+- Dependencies: S02
+- Scope and deliverables: Deliver real admin console and APIs for user listing/search, role management, invite creation with role/team/constraints and configurable expiry, copy-only URL, state and revoke, team/membership management, enable/disable, administrative password recovery, account/session revocation and audit inspection. Use S02 invitation/session/account authority. Own team management; coordinate invitation membership transaction through the supported identity contract.
+- Exclusions: Collection grants/catalog, SMTP, impersonation, password disclosure, irreversible deletion and generalized RBAC.
+- Acceptance: Browser plus direct API tests cover pending/accepted/expired/revoked invitations, copy/share and invited registration, every protected operation denied for ordinary users, persistence after restart, disable/re-enable and existing-session revocation, concurrent last-active-admin protection across demotion/disabling, secure password recovery and audit actor/action/target. Disabled teams convey no access. Preserve provenance references.
+- Independent review: Quality Engineer, rendered UX Reviewer, focused Principal Reviewer for critical auth/recovery rules. See [model routing](../15-MODEL-ROUTING.md).
+- Resources and integration: Synthetic users only. S07.5–6 uses real identities/teams, and S04.1–4 adds registry tasks to this console.
+
+### Live workbench integration
+Extend the real S02 shell; add Admin only for actual authorized admin roles. Implement Users/Teams/Invitations with the list/detail and invitation composition from boards 14, contextual actions, actual server data and current authority. No empty future admin sections. Verify actual ordinary/admin sessions, preserve account/preferences and owner review on the fixed preview. Do not conflate admin with content grant.
+
+## S04.1–4 — Persistent model registry and credentials
+
+- Dependencies: S03, S01.2, identity/authorization/egress policy applicable identity/authorization policy; egress is tested before outbound use in S06
+- Scope and deliverables: Own PostgreSQL endpoints, provider/protocol/operation settings, model identities/revisions, capability settings, profiles, shared physical capacity and endpoint/model limits. Deliver real admin UI grouped by user tasks. Support version-aware edits, dependency checks, validation, explicit activation/disablement, audit, pinned immutable effective snapshots and write-only credential replacement. Select and verify encrypted-at-rest or approved secret references with independent key/trust provisioning, backup, rotation and recovery. Configuration supports unknown/configured/discovered/observed/verified distinctions.
+- Exclusions: Import orchestration (S04.5), live probes (S06.5), outbound invocation/admission (S06.3), tool registry (S10.1), and normal runtime availability before downstream gates.
+- Acceptance: On empty files-free install and restart, create/edit endpoints with multiple model IDs, manage profiles/pools and capability-specific settings, handle conflict/invalid/dependent configuration, version/replace credentials, preserve immutable effective references and explicit disablement. Validate types and compatibility where known. Wrong/missing decryption key fails closed. Inspect API/log/export/client/Git checks for secret exclusion. UI accurately reports verification as unavailable until S06.5.
+- Independent review: Quality Engineer, rendered UX Reviewer, focused Principal Reviewer for custody and version/capacity identity. See [model routing](../15-MODEL-ROUTING.md).
+- Resources and integration: Capabilities include chat, reasoning, vision, dense/sparse embeddings and rerank as supported. Cover applicable token/batch, protocol/stream/tool/structured output, embedding metric/dimension/prefix, sparse tokenizer and reranking contracts. Use explicit synthetic state; import uses only the supported registry interface.
+
+### Live workbench integration
+Extend actual S03 administration with separately managed Endpoints, Models, Profiles and Capacity pools. Follow boards 15–16 and docs 09/13; make relationships and capability-specific settings navigable, secrets write-only, state/version/activation explicit. Do not reduce the registry to an alias list. Verification remains unavailable until S06.5; no synthetic provider probe, success or runtime availability. Owner and independent UX review of the actual registry.
+
+## S04.5 — Explicit model registry seed transition
+
+- Dependencies: S04.1–4, stack baseline
+- Scope and deliverables: Provide an explicit local operator import through the persistent registry write contract. Validate schema, IDs and references, resolve authorized secret references server-side, report redacted results and detect conflicts.
+- Exclusions: Automatic startup ingest, dual runtime registry, credential rotation or activation on import, destructive updates to local files.
+- Acceptance: With safe fixtures, repeated import does not overwrite edited definitions, re-enable disabled configs or rotate existing secrets. Exercise bad refs, conflict, unavailable secret, interrupted import and restart. Fresh install without files remains usable. Verify approved actual local import with no values in evidence where authorized.
+- Independent review: Quality Engineer; focused independent Principal Reviewer for credential review if trust boundary changes. See [model routing](../15-MODEL-ROUTING.md).
+- Resources and integration: Keep actual seeds local. S06.5 uses persisted candidates and can also create fresh configs using S04.1–4.
+
+## S05.1 — R08 durable jobs and realtime research
+
+- Dependencies: stack baseline service candidates; managed environment isolated PostgreSQL/optional queue environment
+- Scope: compare PostgreSQL-first dispatch with optional wakeup accelerator; committed snapshot/watermark, lost acknowledgements, restart, duplicate/loss and reconnect.
+- Research hypothesis: PostgreSQL-authoritative dispatch meets the accepted job/event behavior without an accelerator, or Valkey adds a measurable benefit without changing authority or recovery guarantees.
+- Reproducible experiment: run deterministic jobs/workers with commit-order inversion, lost ack, duplicate/lost wakeup, broker restart, expired reconnect cursor, pause/cancel and terminal commit; capture event sequence, final record, commands and resource use for both candidates where needed.
+- Expected observations / decision criteria: verify R08 scenarios and compare cost/responsiveness. Either candidate may be rejected; commit the reproducible evidence and select only a supported option with no unapproved durability tradeoff.
+- Excludes: production job service and agent runtime.
+- Deliverables: deterministic experiment and queue/notification decision evidence.
+- Acceptance: fake provider/job survives restart and lost ack; reconnect cannot skip committed visible events; Valkey justified only by material benefit.
+- Independent review: Quality Engineer; Principal Reviewer if durable authority/fencing conflict arises. See [model routing](../15-MODEL-ROUTING.md).
+- Resources: synthetic jobs, fixed isolated test slot.
+- Integration: gates S05 dispatch/realtime and queue/wakeup choice, which S07.3–4/S07.5–6/execution conformance consume through S05; it does not gate independent namespace research or R09 capacity research.
+
+## S05 — Shared durable Job Manager and event delivery core
+
+- Dependencies: managed environment isolated services, S05.1 accepted R08 evidence, identity/authorization/egress policy identity/event policy and scoped early R14 evidence, S02 identity/session foundation, S01.2 PostgreSQL substrate
+- Scope: implement the sole PostgreSQL-authoritative job/attempt records, idempotent enqueue and command receipt, leases/fence issuance and verification, worker restart reconciliation, progress/terminal state, bounded history, transactional event outbox, committed snapshot/watermark, authorized event replay/SSE and resnapshot on expired cursor. Expose transaction-bound enqueue/event append for domain writes and a current execution-fence verification contract for S06.4. S06.4 extends S06.3 to order durable job send authorization atomically with lease rollover using this authority. Support narrow collection-provision jobs and user access notifications through the same mechanisms.
+- Excludes: collection saga semantics (S07.3–4), access request/grant semantics (S07.5–6), model calls/admission/effects (S06.3), workflow-specific handlers, generic workflow DSL, full pause/resume/cancel/checkpoint UX (extended in execution conformance).
+- Deliverables: one shared Job Manager API/schema, one event/SSE implementation and recovery tests used by S07.3–4, S07.5–6 and execution conformance.
+- Acceptance: process restart recovers authoritative job status; lease rollover durably invalidates the previous fence, demonstrated with a deterministic test consumer; concurrent/stale command IDs cannot create false outcomes; domain enqueue/event writes can share the caller's PostgreSQL transaction; commit-ordered replay does not skip visible events; expired cursor yields a current authorized snapshot; authorization is checked at emission and detail fetch; access notifications cannot leak private request details; no consumer implements a competing queue, lifecycle, replay or SSE path. Provider-send rejection using this contract is accepted in S06.4, not required to accept S05.
+- Independent review: Quality Engineer; mandatory Principal Reviewer for durable ordering and authorization invariants. See [model routing](../15-MODEL-ROUTING.md).
+- Resources: managed environment actual PostgreSQL and selected queue/wakeup, isolated test namespace and fixed test slot; synthetic jobs/events only.
+- Integration: S07.3–4 binds lifecycle intent to shared enqueue transaction; S07.5–6 binds grants to shared event append; execution conformance verifies the same central job transitions for pause/resume/cancel/checkpoint in isolated conformance tests, using S06.3 effect receipts and S06.4 fence checks; actual Activity reads real job state. Preserve R08 negative outcome and select mechanism only on evidence.
+
+## S06.2 — R09 uncertain-send capacity research
+
+- Dependencies: managed environment isolated PostgreSQL and fake provider; independent of S05.1 queue/event research
+- Scope: shared physical capacity across aliases/revisions; timeout, worker/gateway restart, cancellation and reset around provider send/receipt.
+- Research hypothesis: shared physical-capacity identity and durable pre-send reservations enforce provider-observed limits through ambiguous calls; the strict D36 default is implementable.
+- Reproducible experiment: fake provider records overlap across cap=1/cap=2 models and shared pools while injecting failure before send, after send/before receipt, timeout, cancellation, worker/gateway restart, alias/revision change and audited reset.
+- Expected observations / decision criteria: provider-observed concurrency never exceeds the active cap at admission; after a cap reduction, existing in-flight work may drain but no new call is admitted until all counted occupancy, including uncertain reservations, is below the new cap. Uncertain sends retain reservations until confirmed termination or verified audited reset. Any breach disproves the hypothesis, is accepted research evidence, and blocks S06.3 until the contract is corrected with required owner approval.
+- Excludes: real product endpoint traffic and production gateway implementation.
+- Deliverables: fake-provider fault experiment, capacity identity proposal and evidence.
+- Acceptance: provider-observed concurrency stays within caps across aliases/revisions; after live cap reduction, admit no new call until all counted occupancy, including uncertain reservations, is below the new cap; uncertain calls keep reservations until confirmed termination or verified audited reset; no blind retry; relevant A06 cases pass.
+- Independent review: Quality Engineer; mandatory Principal Reviewer for critical admission. See [model routing](../15-MODEL-ROUTING.md).
+- Resources: deterministic fake provider and bounded workers; no credentials.
+- Integration: gates admitted effects in S06.3/S06.5/S06.4 and conformance in execution conformance. S04.1–4 configuration does not perform provider calls.
+
+
+Before S06.3, also show durable non-job effect identity and receipts, process restart, duplicate submission, uncertain outcome reconciliation, and admission across new config versions. Identify which guarantees need a shared S05.1/S05 primitive before first outbound calls, if any. Separately preserve the job attempt/lease rollover cases for S06.4.
+
+## S06.3 — Shared Model Gateway for admitted provider effects
+
+- Dependencies: stack baseline, S06.2 favorable R09 evidence, identity/authorization/egress policy applicable identity and egress evidence (S01/S02/S06.1), S04.1–4, S01.2. S05 completes S05.1/S05 first; use their shared durable primitives where required by research, not a second authority.
+- Scope: sole provider adapter and invocation owner. Resolve and pin versioned candidate configuration, credentials, capability, explicit operation path and approved egress. Recheck current actor authorization and current eligibility at durable send authorization. Use a durable app-owned operation identity and distinct send-attempt identity for bounded candidate verification. Atomically enforce all applicable global, pool, endpoint and model limits in PostgreSQL across versions and processes. Record effect and reservation before send, reconcile durable receipts and redact diagnostics. Bounded deadlines/response limits and provider-specific confirmed termination rules. Implement the supported adapters justified by authorized operation coverage.
+- Exclusions: job-bound calls until S06.4, registry or UI ownership, general remote HTTP access, normal workloads, real live acceptance in this goal.
+- Acceptance: denial after actor revoke or candidate disable/change before admission, duplicate action/replay and durable receipt, no send on policy/capacity refusal, provider-observed caps including shared aliases across processes and revisions, correct cap reduction/drain, crash before send and after send before receipt, retry/cancel/timeout uncertainty, restart reconciliation, capacity held until confirmed termination or verified audited operator reset. Exercise bounded egress and response behavior with controlled isolated fixtures. A supported provider control-plane operation also uses this path and applicable caps. Current authorization gates result exposure. Snapshot credentials and immutable request configuration without leaking secrets. Neither a client disconnect nor local lease/timeout confirms provider termination.
+- Independent review: Quality Engineer and mandatory Principal Reviewer for capacity/effect/security before real use. See [model routing](../15-MODEL-ROUTING.md).
+- Integration: S06.5 consumes only this path. S06.4 extends it with S05 job fencing. S06.3 owns the one durable provider ledger and reservation mechanism.
+- Activation: record exact integrated base/status, selected contract and reproducible fault suite. Use managed environment isolated test services and deterministic provider; stop on unproven shared durability, egress, provider contract or physical capacity identity. Review and integrate only after passing evidence.
+
+## S06.4 — Job-bound provider effects
+
+- Dependencies: S06.3, S05, S06.2
+- Scope and deliverables: Extend the same Model Gateway to job callers using the S05 lease/fence authority. Share adapters, effects, reservations, snapshots, egress and diagnostics. Order durable send permission atomically against lease rollover and preserve stable logical effect identity through retries/recovery.
+- Exclusions: Separate gateway or reservations, job lifecycle, broad agent execution and feature-specific workflows.
+- Acceptance: Prove zero sends when rollover wins and retained occupancy if authorized send wins with unknown outcome. Reuse durable receipts without repeated effects, preserve all caps across admin/jobs, reject stale current policy and fences, verify crash/replay and audited uncertain handling.
+- Independent review: Quality Engineer and mandatory Principal Reviewer for capacity/fencing. See [model routing](../15-MODEL-ROUTING.md).
+- Resources and integration: Synthetic fault tests with managed environment PostgreSQL. execution conformance and eventual job-based provider consumers require this extension.
+
+## S06.5 — Integrated administrator model verification
+
+- Dependencies: S06.3, S04.5, S03
+- Scope and deliverables: Deliver candidate verification action/status and redacted operation results within the real registry UI. Route every authorized request through S06.3. Run explicit bounded synthetic live tests and the integrated [foundation acceptance](FOUNDATION-ACCEPTANCE.md).
+- Exclusions: Direct admin HTTP, ordinary inference enablement by testing, networking outside authorized registry IDs, confidential inputs and fake live acceptance.
+- Acceptance: Demonstrate authorized actual reachability, authentication, discoverable model identity, chat, dense embedding, configured sparse embedding, rerank and any other required supported operation. Distinguish each verified response contract from generic HTTP success. Test denied requests, unavailable capabilities, failed auth, stale actor/config, timeout and uncertain state via isolation. Confirm no secrets in diagnostics, activation separate and imported configuration persists. Required missing live evidence blocks milestone acceptance.
+- Independent review: Quality Engineer, rendered UX Reviewer and Principal Reviewer validating S06.3 guarantees on the actual route. See [model routing](../15-MODEL-ROUTING.md).
+- Resources and integration: Authorized product endpoints only with trusted loader per doc 16, never engineering model credentials. Record sanitized operation-level live results separately from fake-provider contract evidence.
+
+### Live workbench integration
+Integrate verification into the real registry UI and shared feedback; retain all required operation-specific live tests.
+
+Use docs 09/13, extend the actual existing authorized administration, and obtain owner review on the managed preview for consequential UI. No fixture routes or simulated success.
