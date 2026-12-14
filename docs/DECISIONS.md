@@ -18,8 +18,8 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | D12 | Accepted | Real UI/admin foundation, standard readers and HITL through actual owning verticals. Owner visual acceptance on the managed app; no standalone mock or UI-only foundation. |
 | D13 | Accepted | Russian-first, self-hosted OSS commercial use, local-only confidential policy, configurable endpoints |
 | D14 | Provisional | Valkey Streams for dispatch/wakeup; PostgreSQL authoritative job ledger and reservation state; SSE transport |
-| D15 | Provisional | Per-asset-generation ClickHouse tables, shared report projections; choose sorting/indexing experimentally |
-| D16 | Provisional | Canonical report layout JSON in object storage, graph index/semantic metadata and typed ClickHouse projection; no extra document DB |
+| D15 | Provisional | Per-asset-generation ClickHouse tables, compatible shared typed projections; choose sorting/indexing experimentally |
+| D16 | Provisional | Versioned canonical structured representations in suitable storage; graph identity/relations, typed analytical projections where applicable; no extra document DB by default |
 | D17 | Accepted logical separation; physical mechanism provisional | SourceRevision / Representation / SearchGeneration separation and PostgreSQL publication manifest protocol; verify sealing and search topology before production schema |
 | D18 | Provisional | Regular graph edges with properties; namespaced type registry and orthogonal capabilities |
 | D19 | Provisional | Modular backend, workers, Compose, React/TS/Vite, declarative forms + reviewed compiled contributions |
@@ -34,7 +34,7 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | D28 | Accepted | Dedicated development machine, managed owned processes, hot reload and owner preview. Development frontend/backend 5173/8080, isolated test frontend/backend 5174/8081. direct HTTP approved over the trusted LAN; product authentication remains an application requirement implemented from S02. |
 | D29 | Accepted | Local test endpoint bootstrap transitioning to persistent UI-managed registry; separate from Codex provider |
 | D30 | Accepted | Primary Codex session is accountable lead; five focused delegates under model routing; verify actual local setup before implementation. |
-| D31 | Accepted | Owner-provided private real-study corpus under test-corpus/ for applicable testing; never commit corpus or sensitive derivatives |
+| D31 | Accepted | Owner-provided private heterogeneous corpus under test-corpus/ for applicable testing; never commit corpus or sensitive derivatives |
 | D32 | Accepted | Limited necessary real-corpus inspection by configured Codex engineering models/subagents is permitted, including cloud models; minimize disclosure, prohibit bulk transfer and external search disclosure; Confidential product runtime policy unchanged (doc 18) |
 | D33 | Provisional | Reuse self-hostable agent orchestration; LangGraph leading candidate, selective LangChain/Deep Agents SDK; platform retains authority, validate R15 before freezing runtime (doc 19) |
 | D34 | Accepted | PostgreSQL owns publication-head selection. Published generations are sealed after verified write completion, with explicit compatibility and dependency membership. Search isolation gates each affected retrieval capability. Material reductions require owner approval. Physical topology remains open under D23. |
@@ -44,7 +44,7 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | D38 | Accepted | Accepted development stack and service image pins, owner-approved direct HTTP LAN access to Vite ports 5173/5174 for ordinary authenticated/confidential development workflows, backend/stateful ports internal by default, explicit development-only transport settings, production HTTPS/hardening at release, and explicit local endpoint seed/secret loading. See [operating baseline](../decisions/BASELINE.md). |
 | D39 | Accepted direction | React/TypeScript/Vite, Mantine primitives; specialized components selected by real consumer evidence. |
 | D40 | Accepted | Early real identity, administration, registry and admitted provider verification; no real inference outside shared Gateway. |
-| D41 | Accepted | Universal rich typed knowledge contracts; independent organization/ingestion, enrichment and utilization; clinical corpus is validation only. |
+| D41 | Accepted | Universal rich typed knowledge contracts; independent organization/ingestion, enrichment and utilization; media, semantic, corpus, representation and storage axes remain independent. |
 | D42 | Accepted | Incremental real capabilities; staged R15-A/R15-B and A15, with all applicable safety and later gates. |
 | D43 | Accepted | One real SPA, fixed managed preview; owner visual approval on working feature; no separate prototype. |
 | D44 | Accepted | One ordered roadmap and bounded current task; primary session leads implementation; use actual consumer evidence. |

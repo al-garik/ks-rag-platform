@@ -1,0 +1,33 @@
+# Structured representations and exact projections
+
+A representation is a versioned typed contract of knowledge, independent of source media, producer, domain and physical storage. A source may encode many structures; different sources may encode compatible structures. An object need not be text, rectangular data or a graph vertex. Core must retain meaningful semantics, identity and provenance without requiring every representation to support every operation. This document defines capability contracts, not new universal entity classes or a mandatory processing pipeline. Concrete schemas and readers are introduced and validated at real consumers.
+
+## Separate preservation, interpretation and derivation
+
+| Concern | Contract |
+|---|---|
+| Source-faithful representation | Retain addressable structure, original values and locators, applicable ordering/geometry/relationships, source identity, extraction provenance and coverage. Canonical encoding is chosen for the contract and workload. |
+| Semantic representation | Optional separately versioned interpretation, with typed meanings, contextual constraints, dependencies, evidence and validation. Unknown or ambiguous meanings remain explicit. |
+| Derived projection | Optional independently versioned typed values, computed outputs or discovery records linked to exact input generations and coordinates. Expose only operations verified against the projection's semantics. |
+
+These are roles a registered representation can fulfill, not an obligatory three-layer schema. A source may directly provide typed semantic values; a derived representation may depend on several sources or compatible representations. A representation can be useful without any analytical projection. Corrections change the appropriate generation, not original bytes. Different interpretations or producers may coexist without silently overwriting one another.
+
+## Addressable structure and fidelity
+
+A contract defines its element identity, membership, order (if meaningful), relations, locator schemes and constraints. Preserve nested, sequential, keyed, networked, spatial or composite structure as appropriate. For source layouts, retain logical elements separately from physical fragments, spans, coordinate spaces, visual order and source locators. One logical element may occupy several fragments or overlap another; never multiply its identity or values because of repeated presentation. Preserve titles, contextual labels, notes, applicability, explicit empty/absent/unknown states and presentation metadata when they carry meaning. Do not silently flatten or normalize away information. Large structures support bounded window/region/member access with verified mapping, not unbounded loads.
+
+A grid is one example of a compatible structural contract. Its logical cells and physical occurrences can differ: merged spans, repeated headers, continuation across regions, multiple independent grids, hierarchical labels, footnote scope and blank/spacer/unknown states require explicit mappings. Occupied positions refer to the same spanning element, not duplicated values. Source and extracted coordinates are distinct; DOCX element paths and PDF page regions require format-specific validated locators. Preserve raw display values including qualifiers and line breaks. Other structures use their own addressable member and locator contracts.
+
+## Typed meaning and exact computation
+
+A compatible typed analytical representation declares grain, field identities and logical types, null/unknown/not-applicable semantics, units, precision, key/cardinality constraints, qualifiers and applicability. Where present, dimensions, hierarchies, statistic meanings, additivity and denominator definitions must be explicit and evidence-backed; not universal fields or inferred defaults. A source-displayed value is distinct from a derived or recomputed value. Never infer a precise unrounded value from rounded display, fabricate absent values, or assume aggregates are additive. Multiple derived values can map to one source element without pretending they are independent originals. Preserve typed values in the appropriate authoritative store. Core uses a compatible DataAsset generation and restricted exact operation contract for analytical queries; a representation with no valid analytical projection remains readable through other supported capabilities.
+
+## Processing, review and standard access
+
+Producers choose suitable source decoding and extraction methods, declare versioned output contracts, validate structure, mapping, provenance and coverage before publication. Source-declared metadata, sidecar assertions, inferred semantics and independently observed values are distinguished; a sidecar mismatch is reported rather than silently overwriting source. Do not execute uploaded scripts or macros. Review uses compatible source/derived views with shared selection identity, explicit ambiguous mappings and source evidence. A review decision is durable; correction produces a validated new generation and invalidates dependent projections, search records and relationships at publication. Preserve old exact references within retention. Structural failure may block the affected representation; optional interpretation failure does not invalidate independently verified capabilities.
+
+Choose standard readers and operations by compatible representation and capability, not a fixed artifact category. Source-faithful, typed record/grid, structure, relation and other supported views may coexist. For large objects use bounded server-side windows, stable cursors and exact locator resolution. Specialized plugins can supply further interpretation, review or interaction. Core standard access to retained compatible representations does not require the producer.
+
+## Acceptance
+
+Use independent golden fixtures for contrasting structures and source formats. Verify exact source mapping, structure and membership, coverage and ambiguous/absent states, multiple independent structures within one input, composite inputs, versioned interpretation and typed projection, source vs interpreted values, repeated/overlapping spans and precision. Where relevant test split and merged regions, multi-level labels, dynamic contextual scope, incomplete or incorrect metadata, multiple values per element and independent reference computations. Test replacement, provenance, authorization and producer removal. The chosen fixture's ontology, schema, numeric results or file layout must never become core defaults. See [knowledge model](02-KNOWLEDGE-MODEL.md), [storage](03-STORAGE.md), [access](06-KNOWLEDGE-ACCESS.md) and [acceptance](11-RESEARCH-ACCEPTANCE.md).

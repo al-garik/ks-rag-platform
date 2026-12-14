@@ -17,7 +17,7 @@ The managed technical environment and health scaffold are available. Product imp
 
 ## Technical contracts — read as needed
 
-[Product behavior](docs/01-PRODUCT.md), [knowledge model](docs/02-KNOWLEDGE-MODEL.md), [storage/publication](docs/03-STORAGE.md), [report tables](docs/04-REPORT-TABLES.md), [plugins](docs/05-PLUGINS.md), [knowledge access](docs/06-KNOWLEDGE-ACCESS.md), [jobs/gateway](docs/07-EXECUTION.md), [security](docs/08-SECURITY-AGENTS.md), [graph and retrieval research](docs/10-ARCADEDB.md), [agent runtime](docs/19-AGENT-RUNTIME.md), [research and acceptance](docs/11-RESEARCH-ACCEPTANCE.md), [platform acceptance](docs/execution/PLATFORM-ACCEPTANCE.md), [knowledge acceptance](docs/execution/KNOWLEDGE-ACCEPTANCE.md).
+[Product behavior](docs/01-PRODUCT.md), [knowledge model](docs/02-KNOWLEDGE-MODEL.md), [storage/publication](docs/03-STORAGE.md), [structured representations](docs/04-STRUCTURED-REPRESENTATIONS.md), [plugins](docs/05-PLUGINS.md), [knowledge access](docs/06-KNOWLEDGE-ACCESS.md), [jobs/gateway](docs/07-EXECUTION.md), [security](docs/08-SECURITY-AGENTS.md), [graph and retrieval research](docs/10-ARCADEDB.md), [agent runtime](docs/19-AGENT-RUNTIME.md), [research and acceptance](docs/11-RESEARCH-ACCEPTANCE.md), [platform acceptance](docs/execution/PLATFORM-ACCEPTANCE.md), [knowledge acceptance](docs/execution/KNOWLEDGE-ACCEPTANCE.md).
 
 ## Local environment
 
