@@ -6,10 +6,10 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 |---|---|---|
 | D01 | Accepted | PostgreSQL control plane; ArcadeDB per collection; ClickHouse analytical plane |
 | D02 | Accepted | User-selected collection scopes, independent agent queries, no persistent cross-collection relation layer; typed cross-store links within a collection |
-| D03 | Accepted | Typed KU with optional folders, compatible formats, composite plugins, empty KU if simple |
+| D03 | Accepted | Typed KU with optional folders and compatible contracts; collection-level import needs no manual KU setup. User-selected simple/composite ingestion may organize compatible groupings through authorized core services. No mandatory collection structure. |
 | D04 | Accepted | Immutable source and published representations; simple replacement + optional metadata, no full DMS |
 | D05 | Accepted | Knowledge Access Engine with full initial retrieval per D47; original unchanged |
-| D06 | Accepted | Ingestion/enrichment independently runnable; optional intra-document enrichment; hypotheses visible |
+| D06 | Accepted | Ingestion/enrichment independently runnable; optional intra-/cross-object enrichment, including composition within ingestion; hypotheses visible |
 | D07 | Accepted | Plugin packages including agent plugins and UI contributions; data remains readable without plugin |
 | D08 | Accepted | Roles admin/owner/contributor/viewer; admin-only grants, internal request catalog, no reviewer role |
 | D09 | Accepted | Read-only authoritative knowledge for agents, quotas/cleanup for working artifacts; no uploaded code execution |
@@ -23,7 +23,7 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | D17 | Accepted logical separation; physical mechanism provisional | SourceRevision / Representation / SearchGeneration separation and PostgreSQL publication manifest protocol; verify sealing and search topology before production schema |
 | D18 | Provisional | Regular graph edges with properties; namespaced type registry and orthogonal capabilities |
 | D19 | Provisional | Modular backend, workers, Compose, React/TS/Vite, declarative forms + reviewed compiled contributions |
-| D20 | Provisional | One active dense and sparse profile per collection; independent retrieval strategy |
+| D20 | Provisional | First-release profile-count limit subject to S07 evidence; versioned compatible index profiles and independent retrieval strategies, no permanent one-space schema constraint |
 | D21 | Accepted policy; field-level implementation open | Strictest sensitivity for session/history/output, external web tools blocked in confidential sessions; safe catalog projection and approved fields |
 | D22 | Open | Auth implementation, exact queue library, exact UI versions and specialized viewer choices, and object-storage backend; accepted stack and service pins are in decisions/BASELINE.md |
 | D23 | Open | Atomic visibility/index isolation and read snapshot protocol, proven with actual ArcadeDB version |
@@ -51,6 +51,7 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | D45 | Accepted 2026-12-14 | Username/password, optional contact email, admin-issued expiring single-use invitation with assigned role/team and optional login binding, manual delivery; no mandatory SMTP or email verification. |
 | D46 | Accepted 2026-12-14 | DOCX and PDF first; precise format-specific source locators, shared typed knowledge contracts. |
 | D47 | Accepted 2026-12-14 | Full initial exact/BM25/dense/sparse/hybrid/fusion/reranking and graph-assisted retrieval; early pinned ArcadeDB graph/schema/metadata/heterogeneous cross-store and full search-isolation research. No silent reduction. |
+| D48 | Accepted direction | Independently composable user-selected ingestion, enrichment and utilization; no producer or storage dependency for compatible consumers. Prove simple/composite ingestion, independent enrichment and consumer/cross-store interoperability before production knowledge schema; verify actual modular capabilities before first agent acceptance. |
 
 D14 remains provisional. Investigate PostgreSQL-first dispatch as the comparison baseline and prefer Valkey where verified benefits justify it. Direct LangGraph leads R15. Neither investigation changes required behavior.
 
