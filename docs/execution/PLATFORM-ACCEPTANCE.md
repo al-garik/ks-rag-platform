@@ -5,12 +5,12 @@ These are technical contracts and acceptance criteria for tasks in the [ordered 
 ## S01.1 — PostgreSQL data access and migration tooling decision
 
 - Dependencies: managed environment
-- Scope: before persistent control-plane schemas in S01, use the existing existing technical evidence. The leading established candidate is SQLAlchemy Core async with approved asyncpg and Alembic; ORM is optional. Verify actual compatible versions, commercial-use licenses, explicit SQL, transaction/rollback semantics, migration review/upgrade/recovery and testability. Compare asyncpg plus established migration tooling or other proportionate alternatives only if a material requirement fails or remains unresolved. Do not repeat a general technology survey; record the focused evidence and decision before substrate implementation.
+- Scope: before persistent control-plane schemas in S01, use [component candidate evidence](../../research/COMPONENT-CANDIDATES.md). The leading established candidate is SQLAlchemy Core async with approved asyncpg and Alembic; ORM is optional. Verify actual compatible versions, commercial-use licenses, explicit SQL, transaction/rollback semantics, migration review/upgrade/recovery and testability. Compare asyncpg plus established migration tooling or other proportionate alternatives only if a material requirement fails or remains unresolved. Do not repeat a general technology survey; record the focused evidence and decision before substrate implementation.
 - Excludes: implementing product schemas/migrations, changing the approved managed environment `asyncpg` selection without an engineering reason, and building a custom migration framework absent a demonstrated unmet requirement.
 - Deliverables: reproducible comparison, recommended access/migration approach, licensing/version evidence, minimal proof where documentation is insufficient, and decision/ADR updates.
 - Acceptance: downstream persistent control-plane schema work names and follows an owner-reviewed established migration path; unresolved compatibility or licensing questions are recorded. No product schema work is performed by this gate.
 - Independent review: Quality Engineer; Principal Reviewer only for consequential unresolved architecture or data-integrity risk. See [model routing](../15-MODEL-ROUTING.md).
-- Resources: managed environment isolated PostgreSQL and synthetic data; no private corpus or credentials.
+- Resources: isolated PostgreSQL and synthetic data; no private corpus or credentials.
 - Integration: reviewed documentation/ADR commit before S01.2 or any other persistent control-plane schema/migration implementation.
 
 ## S01.2 — PostgreSQL control-plane substrate
@@ -20,7 +20,7 @@ These are technical contracts and acceptance criteria for tasks in the [ordered 
 - Exclusions: Identity and registry schemas, storage adapters, custom migration subsystem, policy changes.
 - Acceptance: Clean and supported upgrade migrations, startup/readiness under dependency failure, transactional rollback, bounded connection lifecycle, restart, ignored/protected configuration and dev/test isolation. Record reproducible commands and migration owner roles.
 - Independent review: Quality Engineer independently reviews engineering and tests. See [model routing](../15-MODEL-ROUTING.md).
-- Resources and integration: Use managed environment real PostgreSQL. Consumers own domain schema changes and critical SQL within these transaction/migration conventions.
+- Resources and integration: Use real PostgreSQL. Consumers own domain schema changes and critical SQL within these transaction/migration conventions.
 
 ## S01.3 and S06.1 — Early R14 authorization and egress research
 

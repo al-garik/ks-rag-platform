@@ -20,11 +20,11 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | D14 | Provisional | Valkey Streams for dispatch/wakeup; PostgreSQL authoritative job ledger and reservation state; SSE transport |
 | D15 | Provisional | Per-asset-generation ClickHouse tables, shared report projections; choose sorting/indexing experimentally |
 | D16 | Provisional | Canonical report layout JSON in object storage, graph index/semantic metadata and typed ClickHouse projection; no extra document DB |
-| D17 | Provisional | SourceRevision / Representation / SearchGeneration separation and PostgreSQL publication manifest protocol |
+| D17 | Accepted logical separation; physical mechanism provisional | SourceRevision / Representation / SearchGeneration separation and PostgreSQL publication manifest protocol; verify sealing and search topology before production schema |
 | D18 | Provisional | Regular graph edges with properties; namespaced type registry and orthogonal capabilities |
 | D19 | Provisional | Modular backend, workers, Compose, React/TS/Vite, declarative forms + reviewed compiled contributions |
 | D20 | Provisional | One active dense and sparse profile per collection; independent retrieval strategy |
-| D21 | Provisional | Strictest sensitivity for session/history/output, external web tools blocked in confidential sessions; safe catalog fields |
+| D21 | Accepted policy; field-level implementation open | Strictest sensitivity for session/history/output, external web tools blocked in confidential sessions; safe catalog projection and approved fields |
 | D22 | Open | Auth implementation, exact queue library, exact UI versions and specialized viewer choices, and object-storage backend; accepted stack and service pins are in decisions/BASELINE.md |
 | D23 | Open | Atomic visibility/index isolation and read snapshot protocol, proven with actual ArcadeDB version |
 | D24 | Open | Model/encoder/rerank/parser selection, RU analyzers, retrieval strategy defaults, performance targets |
@@ -54,7 +54,7 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 
 D14 remains provisional. Investigate PostgreSQL-first dispatch as the comparison baseline and prefer Valkey where verified benefits justify it. Direct LangGraph leads R15. Neither investigation changes required behavior.
 
-D14-D21 remain provisional implementation choices subject to D34-D37. D23 blocks release of affected retrieval capabilities. D29 seed field names remain proposed defaults. Verify the adopted engineering setup against the installed CLI and provider in S00.
+Physical mechanisms and library choices remain evidence-gated under D34–D37; accepted logical and policy requirements remain mandatory. D23 blocks release of affected retrieval capabilities. D29 seed field names remain proposed defaults. Verify the adopted engineering setup against the installed CLI and provider in S00.
 
 Before persistent schemas, S01.1 evaluates established PostgreSQL access and migration tooling, including SQLAlchemy Core/ORM and Alembic. Before ingestion, S08.1 selects a proportionate backend behind a stable interface, including managed filesystem and service options. Selection precedes implementation.
 
