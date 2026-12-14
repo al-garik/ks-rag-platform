@@ -13,8 +13,18 @@ Propose an implementable policy for canonical login, bootstrap and owner recover
 - **PostgreSQL primitive:** in a disposable managed fixture, prove deterministic unique canonical keys under `C` collation, then order two independent conditional claims with a documented blocked waiter: first commit means the second claims zero, first rollback means the second claims one, and expiry while waiting rejects using a current DB clock after locking. No feature tables/migrations. Failure to observe a real wait or expected commit state is FAIL.
 - **Browser/authorization:** standards and framework inspection only at this stage for cookies, CSRF, origin, redactable transport, rate limits and authorization. Bootstrap/invitation product atomicity, live browser policy, session authority, SSE, catalog/grants and egress must be demonstrated by the respective product consumers, not by a substitute app.
 
+### External review follow-up — additional primitive criteria
+
+- **Compose ownership:** a real filesystem symlink retargeted from A to B must not let B invoke a Compose operation on A's recorded labels. Accept only the exact physical directory, project and ordered files. Verify legitimate launcher recreation from a symlink without deleting paired volumes or credentials.
+- **Bearer negatives:** independently enumerated invalid lengths, alphabet, padding, noncanonical pad bits and whitespace must all be rejected before lookup. Compare every issuer/verifier purpose pair using the same raw synthetic value: same purpose only. Random samples continue to be smoke evidence, not proof of entropy.
+- **PHC admission:** one real approved record is admitted; malformed shape, unsupported algorithm/version/cost, oversized input and invalid salt/tag encoding must not reach the native verifier (test with a dispatch spy; never call native code on a deliberately excessive record).
+- **Canonical-key race:** two independent connections insert differently cased versions of the same key. Prove a blocked index wait; after commit the waiter gets SQLSTATE 23505 and only the first row remains; after rollback only the waiter row remains. This is separate from row-claim locking.
+- **Local blocklist:** exercise a representative publisher SHA-1 subset only with fixed dataset prefixes independent of passwords. Match the retained-count oracle from a separate text pass, retrieve one retained and reject one below-threshold entry, reject malformed/missing sources, check NFC-equivalent synthetic values and bounded local lookup. Three shards, 2,000 lookups, p95 ≤ 10 ms locally; no inference about full corpus coverage, production indexing time or latency. No password-derived value sent to a network service.
+
 ## Stop condition
 
 Produce proposed ADRs, evidence, denial matrix and a bounded S02.1 handoff. Independent Codex Quality Engineer and Principal Reviewer still required, followed by original owner decisions. Do not mark accepted, integrate, or activate S02.1.
 
 See the [proposed credential ADR](../../decisions/ADR-0051-identity-credentials-and-account-entry.md), [session and authority ADR](../../decisions/ADR-0052-browser-session-and-current-authority.md), [actual primitive results](../../research/S01.3-IDENTITY-PRIMITIVES.md), [R14 matrix](S01.3-R14-DENIAL-MATRIX.md) and [review/next-task handoff](S01.3-IDENTITY-REVIEW-HANDOFF.md).
+
+The [external review resolution](S01.3-EXTERNAL-REVIEW.md) and [owner policy sheet](S01.3-OWNER-DECISIONS.md) are ready for review, not accepted decisions.

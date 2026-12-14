@@ -99,3 +99,53 @@ def test_conditional_claim_order(settings, first, expected):
             await dispose(engine)
 
     asyncio.run(probe())
+
+
+@pytest.mark.parametrize("first,expected_owner", [("commit", "first"), ("rollback", "waiter")])
+def test_concurrent_canonical_key_inserts(settings, first, expected_owner):
+    async def probe():
+        engine = settings.engine()
+        entered = asyncio.get_running_loop().create_future()
+        insert = text("INSERT INTO scratch_keys VALUES (:key, :marker)")
+
+        async def waiter():
+            try:
+                async with transaction(engine) as conn:
+                    entered.set_result(await conn.scalar(text("SELECT pg_backend_pid()")))
+                    await conn.execute(insert, {"key": "Race-01".lower(), "marker": "waiter"})
+            except IntegrityError as error:
+                return error.orig.sqlstate
+            return "committed"
+
+        try:
+            async with transaction(engine) as conn:
+                await conn.execute(text('CREATE TABLE scratch_keys (k text COLLATE "C" PRIMARY KEY, marker text)'))
+            async with engine.connect() as conn:
+                async with conn.begin() as writer:
+                    await conn.execute(insert, {"key": "RACE-01".lower(), "marker": "first"})
+                    pid = await conn.scalar(text("SELECT pg_backend_pid()"))
+                    task = asyncio.create_task(waiter())
+                    try:
+                        waiter_pid = await asyncio.wait_for(entered, timeout=3)
+                        until = time.monotonic() + 2
+                        while not await conn.scalar(text("SELECT :writer = ANY(pg_blocking_pids(:waiter))"),
+                                                    {"writer": pid, "waiter": waiter_pid}):
+                            assert time.monotonic() < until, "no concurrent unique index wait"
+                            await asyncio.sleep(.01)
+                        if first == "rollback":
+                            await writer.rollback()
+                        else:
+                            await writer.commit()
+                        assert await asyncio.wait_for(task, timeout=4) == ("23505" if first == "commit" else "committed")
+                    finally:
+                        if not task.done():
+                            task.cancel()
+                            await asyncio.gather(task, return_exceptions=True)
+            async with transaction(engine) as conn:
+                assert (await conn.execute(text("SELECT k, marker FROM scratch_keys"))).all() == [
+                    ("race-01", expected_owner),
+                ]
+        finally:
+            await dispose(engine)
+
+    asyncio.run(probe())

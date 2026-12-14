@@ -55,3 +55,7 @@ The early working administration milestone (MS0; seed import) imports the explic
 
 ## Agent workflow checkpoints
 Agent engine checkpoints complement rather than replace the authoritative job ledger. Use stable run/step IDs, fenced attempts, idempotent effect receipts and reconciliation. Map interrupts to durable HITL tasks; release worker resources during waits. See [19-AGENT-RUNTIME.md](19-AGENT-RUNTIME.md) for replay, cancellation and global capacity semantics.
+
+### Identity and durable execution boundary
+
+Browser close/disconnect, authentication expiry and ordinary logout stop that browser's authorized delivery, not otherwise authorized durable execution. Persist the initiating actor and maximum approved execution scope, never a browser session credential or a snapshot permission. A newly authenticated client resumes authorized observation of existing work through snapshot/replay. Actual workers and the Gateway act on behalf of the durable actor under current account/grant/classification and attempt fences; deny any subsequent unauthorized retrieval, publication, provider/tool handoff or result delivery. Explicit cancellation still uses Job Manager semantics. Already handed-off effects and uncertain occupancy follow D36. [S01.3 R14 consumer checks](execution/S01.3-R14-DENIAL-MATRIX.md) distinguish both denial boundaries.

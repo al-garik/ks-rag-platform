@@ -52,6 +52,8 @@ At S06.1, before the Gateway consumes it, establish deny-by-default provider egr
 - Independent review: Quality Engineer, rendered UX Reviewer and focused Principal Reviewer for bootstrap/session/redemption. See [model routing](../15-MODEL-ROUTING.md).
 - Resources and integration: Use synthetic accounts/invites. identity/authorization/egress policy must resolve auth evidence and get owner agreement for material identity/binding policy before schema. S03 consumes this authority.
 
+- External-review acceptance details: use the [inactive S02.1 brief](S01.3-IDENTITY-REVIEW-HANDOFF.md#s021-activation-brief--proposed-do-not-activate) for corporate shared-source, targeted abuse, full offline resource installation, bounded cross-worker hashing, malformed profile and fail-closed checks. S02.3 owns verified local zero-eligible-admin repair; S03 covers ordinary last-admin and recovery administration. S05/S06 and later knowledge/agent services must separately prove browser expiration/delivery and current durable actor authorization using the [R14 matrix](S01.3-R14-DENIAL-MATRIX.md); those are not identity implementation evidence.
+
 ### First real UI increment
 S02 owns the first real application frame. Implement actual setup/sign-in and authenticated account/preferences using docs 09/13 and boards 01–03. Reuse the managed application and new visual system; no simulated auth or fictional business destinations. Actual account role from server; account/security operations as supported by identity/authorization/egress policy. Local language/theme is sufficient initially. No generic workspace framework.
 

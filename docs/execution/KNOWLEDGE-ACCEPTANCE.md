@@ -69,7 +69,7 @@ Deliver actual create/provision/retry/readiness in the existing application; add
 
 ## S07.11–12 — Safe catalog and collection access workflow
 
-- Dependencies: identity/authorization/egress policy agreed catalog/grant policy and applicable consumer denial evidence, identity services, collection lifecycle, Job Manager, people administration
+- Dependencies: agreed catalog/grant policy (including the binding [owner self-grant decision](S01.3-OWNER-DECISIONS.md#later-binding-gates) **before implementing collection grants**), applicable identity/authorization/egress denial evidence, identity services, collection lifecycle, Job Manager and people administration. Preserve distinct grant-management and content authority for admin and local repair accounts.
 - Scope: safe discoverable catalog fields, in-app request/approval/denial/withdrawal, explicit user/team collection grants, owner/contributor/viewer distinction and revocation; publish access events through Job Manager's single authorized event/outbox/SSE service.
 - Excludes: global public sharing, admin break-glass reads, automatic email and content reads through catalog.
 - Deliverables: complete first real authentication/collection-access vertical consuming Job Manager events and people administration's actual identities/teams.
