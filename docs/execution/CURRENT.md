@@ -1,6 +1,6 @@
 # S01.2 — PostgreSQL control-plane substrate
 
-State: activated after the owner accepted S01.1 and ADR-0050 on 2026-12-14. S01.1 implementation and decision integrated at `d0c4d6a3156fe4362133e058c5fb606415bc1884`. Begin from current `main`; verify the final SHA, working tree and managed environment at entry. S01.1 evidence and the accepted tooling decision are recorded in [ADR-0050](../../decisions/ADR-0050-postgresql-access-and-migrations.md), [proof](../../research/S01.1-POSTGRESQL-TOOLING.md) and [execution ledger](INDEX.md).
+The owner accepted S01.2 on 2026-12-14. The accepted implementation is integrated at `fd708ca878b99abcf87190b602d5455506e6a8d9`. No task is active. S01.3 awaits activation in a fresh session. See the [execution ledger](INDEX.md) and [accepted ADR-0050](../../decisions/ADR-0050-postgresql-access-and-migrations.md).
 
 ## Outcome and scope
 
@@ -15,11 +15,11 @@ Implement the accepted SQLAlchemy Core async 2.1.10, asyncpg 0.32.0 and Alembic 
 
 ## Carried-forward technical risk
 
-An earlier targeted `test_owned_process_group_shutdown_stops_all_descendants` run raised `LifecycleError: refusing to signal process group ... checkout ownership changed` after SIGTERM. A later full integration run passed, including that test, but no root-cause analysis or targeted fix established why the earlier failure occurred. Treat this as unresolved and non-reproduced, not fixed. Reassess it if S01.2 changes process lifecycle or if the failure recurs.
+The earlier process-group shutdown failure recurred during S01.2. The group scan was corrected to handle exiting processes, and the managed integration suite passed. Forced shutdown limits and future PostgreSQL obligations are recorded in the [S01.2 substrate record](S01.2-POSTGRESQL-SUBSTRATE.md).
 
 ## Resources and stop condition
 
-Reuse the managed preview at 5173/8080 and the existing `ks-rag-dev` services. Use only the serial `ks-rag-test` slot for integration, preserve its named volumes, and never start a parallel test environment. No private corpus or model endpoint is required for this substrate task. Stop after S01.2 acceptance; do not activate a later task here.
+S01.2 used the managed preview at 5173/8080, the existing `ks-rag-dev` services and the serial `ks-rag-test` slot. The next task brief is available for a fresh session in the [S01.2 substrate record](S01.2-POSTGRESQL-SUBSTRATE.md#s013-activation-brief).
 
 [S01.2 technical acceptance](PLATFORM-ACCEPTANCE.md#s012--postgresql-control-plane-substrate), [delivery workflow](../14-DELIVERY-WORKFLOW.md), [model routing](../15-MODEL-ROUTING.md).
 
