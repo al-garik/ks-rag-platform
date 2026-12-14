@@ -35,3 +35,8 @@ test('same-origin /api proxy reaches the isolated test backend health route', as
   assert.match(response.headers.get('content-type') ?? '', /application\/json/)
   assert.deepEqual(await response.json(), { status: 'ok' })
 })
+
+test('isolated test backend is ready on its explicitly migrated PostgreSQL fixture', async () => {
+  const response = await fetchWithRetry(`${FRONTEND_ORIGIN}/api/readyz`)
+  assert.deepEqual(await response.json(), { status: 'ready' })
+})

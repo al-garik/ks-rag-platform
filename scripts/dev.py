@@ -6,12 +6,15 @@ from __future__ import annotations
 import argparse
 import contextlib
 import fcntl
+import ipaddress
 import json
 import os
+import re
 import secrets
 import shlex
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -35,6 +38,12 @@ class LifecycleError(RuntimeError):
 
 
 def run(args: list[str], *, check: bool = True, capture: bool = False, **kwargs: Any) -> subprocess.CompletedProcess[str]:
+    if args[:2] == ["docker", "compose"] and "env" not in kwargs:
+        # Compose otherwise gives inherited credentials precedence over the per-project file.
+        kwargs["env"] = {
+            key: value for key, value in os.environ.items()
+            if not key.startswith(("POSTGRES_", "CLICKHOUSE_")) and key != "ARCADEDB_ROOT_PASSWORD"
+        }
     return subprocess.run(
         args,
         cwd=ROOT,
@@ -55,7 +64,7 @@ def lifecycle_lock():
             fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise LifecycleError("another lifecycle command is active; retry after it finishes") from exc
-        yield
+        yield lock_file.fileno()
 
 
 def read_ledger() -> dict[str, Any]:
@@ -127,7 +136,7 @@ def reconcile_process_identity(record: dict[str, Any]) -> bool:
     return True
 
 
-def owned_group_members(pgid: int) -> list[int] | None:
+def owned_group_members(pgid: int, *, verify_checkout: bool = True) -> list[int] | None:
     """Return members only when the session and every member remain in this checkout."""
     members = []
     for entry in Path("/proc").iterdir():
@@ -137,9 +146,21 @@ def owned_group_members(pgid: int) -> list[int] | None:
             raw_stat = (entry / "stat").read_text(encoding="utf-8")
             fields = raw_stat[raw_stat.rfind(")") + 2 :].split()
             process_group, session_id = int(fields[2]), int(fields[3])
-            if process_group != pgid or session_id != pgid:
+            if process_group != pgid or session_id != pgid or fields[0] in {"Z", "X"}:
                 continue
-            cwd = (entry / "cwd").resolve()
+            if not verify_checkout:
+                members.append(int(entry.name))
+                continue
+            try:
+                cwd = (entry / "cwd").resolve(strict=True)
+            except (FileNotFoundError, ProcessLookupError):
+                # The process can exit after the first stat read, before cwd is read.
+                latest = (entry / "stat").read_text(encoding="utf-8")
+                if latest[latest.rfind(")") + 2] in {"Z", "X"}:
+                    continue
+                return None
+            except PermissionError:
+                return None
             if not cwd.is_relative_to(ROOT):
                 return None
             members.append(int(entry.name))
@@ -220,16 +241,19 @@ def compose_snapshot(project: str) -> list[dict[str, Any]]:
                 raise LifecycleError(f"Docker returned malformed container status for {project}") from exc
     if rows:
         inspected = run(
-            ["docker", "inspect", *(str(row["ID"]) for row in rows)],
+            ["docker", "inspect", "--format", "{{json .Id}} {{json .Config.Labels}}",
+             *(str(row["ID"]) for row in rows)],
             check=False,
             capture=True,
         )
         if inspected.returncode:
             raise LifecycleError(f"cannot inspect Compose labels for project {project}")
         try:
-            details = json.loads(inspected.stdout)
-            labels_by_id = {item["Id"]: item.get("Config", {}).get("Labels", {}) for item in details}
-        except (json.JSONDecodeError, KeyError, TypeError) as exc:
+            labels_by_id = {
+                json.loads(container_id): json.loads(labels)
+                for container_id, labels in (line.split(" ", 1) for line in inspected.stdout.splitlines())
+            }
+        except (ValueError, TypeError) as exc:
             raise LifecycleError(f"Docker returned malformed Compose labels for {project}") from exc
         for row in rows:
             if row["ID"] not in labels_by_id:
@@ -254,6 +278,114 @@ def validate_project_ownership(project: str, rows: list[dict[str, Any]]) -> None
                 f"refusing to manage container {row.get('Names', row.get('ID', 'unknown'))}: "
                 "Compose project labels do not prove ownership by this checkout"
             )
+
+
+def verify_postgres_volume(project: str) -> None:
+    result = run([
+        "docker", "volume", "inspect", "--format", "{{.Driver}} {{.Scope}} {{json .Options}} {{json .Labels}}",
+        f"{project}-pgdata",
+    ], capture=True, check=False)
+    try:
+        driver, scope, options, labels = result.stdout.strip().split(" ", 3)
+        labels = json.loads(labels)
+        if (
+            result.returncode or (driver, scope) != ("local", "local") or json.loads(options)
+            or labels.get("com.docker.compose.project") != project
+            or labels.get("com.docker.compose.volume") != "pgdata"
+        ):
+            raise ValueError
+    except (ValueError, AttributeError):
+        raise LifecycleError(f"could not verify PostgreSQL volume ownership and storage for {project}") from None
+
+
+def managed_postgres(project: str) -> tuple[str, str]:
+    if project not in {DEV_PROJECT, TEST_PROJECT}:
+        raise LifecycleError("unknown managed PostgreSQL project")
+    rows = compose_snapshot(project)
+    validate_project_ownership(project, rows)
+    postgres = [row for row in rows if container_labels(row).get("com.docker.compose.service") == "postgres"]
+    if len(postgres) != 1 or postgres[0].get("State") != "running":
+        raise LifecycleError(f"expected one running PostgreSQL container in {project}")
+    container_id = postgres[0]["ID"]
+    result = run(
+        ["docker", "inspect", "--format", "{{json .NetworkSettings.Networks}} {{json .Mounts}}", container_id],
+        capture=True, check=False,
+    )
+    try:
+        if result.returncode:
+            raise ValueError
+        decoder = json.JSONDecoder()
+        networks, offset = decoder.raw_decode(result.stdout)
+        mounts = json.loads(result.stdout[offset:])
+        network_name = f"{project}_default"
+        if set(networks) != {network_name}:
+            raise ValueError
+        data_mounts = [mount for mount in mounts if mount.get("Destination", "").startswith("/var/lib/postgresql")]
+        if len(data_mounts) != 1 or any(data_mounts[0].get(key) != value for key, value in {
+            "Type": "volume", "Name": f"{project}-pgdata", "Destination": "/var/lib/postgresql", "RW": True,
+        }.items()):
+            raise ValueError
+        verify_postgres_volume(project)
+        network_id = networks[network_name]["NetworkID"]
+        details = run(
+            ["docker", "network", "inspect", "--format", "{{.Id}} {{.Name}} {{.Internal}} {{json .Labels}}", network_id],
+            capture=True, check=False,
+        )
+        identity, name, internal, labels = details.stdout.strip().split(" ", 3)
+        labels = json.loads(labels)
+        if (
+            details.returncode or (identity, name, internal) != (network_id, network_name, "true")
+            or labels.get("com.docker.compose.project") != project
+            or labels.get("com.docker.compose.network") != "default"
+        ):
+            raise ValueError
+        return container_id, str(ipaddress.IPv4Address(networks[network_name]["IPAddress"]))
+    except (ValueError, KeyError, TypeError):
+        raise LifecycleError(f"could not verify the PostgreSQL network and data mount for {project}") from None
+
+
+@contextlib.contextmanager
+def isolated_postgres():
+    """Provision one disposable database in the verified, serial test slot."""
+    target = managed_postgres(TEST_PROJECT)
+    token = secrets.token_hex(16)
+    name = f"s012_{token}"
+    password = secrets.token_hex(32)
+    profile = f"ks-rag-test-app-{token}.env"
+    path = RUNTIME / profile
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            file.write(f"POSTGRES_USER={name}\nPOSTGRES_DB={name}\nPOSTGRES_PASSWORD={password}\n")
+        # Only fixed prefixes and generated hex characters enter these utility statements.
+        test_postgres_sql(target[0], (
+            f'CREATE ROLE "{name}" LOGIN PASSWORD \'{password}\';\n'
+            f'CREATE DATABASE "{name}" OWNER "{name}" TEMPLATE template0;\n'
+        ))
+        yield target, profile
+    finally:
+        drop_test_postgres_profile(target[0], path)
+
+
+def test_postgres_sql(container: str, sql: str) -> None:
+    result = run([
+        "docker", "exec", "-i", container, "sh", "-c",
+        'exec psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1',
+    ], capture=True, check=False, timeout=30, input=sql)
+    if result.returncode:
+        raise LifecycleError("isolated PostgreSQL fixture SQL failed")
+
+
+def drop_test_postgres_profile(container: str, path: Path) -> None:
+    match = re.fullmatch(r"ks-rag-test-app-([0-9a-f]{32})\.env", path.name)
+    if match is None:
+        raise LifecycleError("unrecognized isolated PostgreSQL fixture profile")
+    name = f"s012_{match[1]}"
+    test_postgres_sql(container, (
+        f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE);\n'
+        f'DROP ROLE IF EXISTS "{name}";\n'
+    ))
+    path.unlink(missing_ok=True)
 
 
 def project_health(project: str, rows: list[dict[str, Any]]) -> tuple[bool, list[str]]:
@@ -315,7 +447,17 @@ def ensure_service_env(project: str) -> Path:
     RUNTIME.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(RUNTIME, 0o700)
     env_file = RUNTIME / f"{project}-db.env"
-    if not env_file.exists():
+    try:
+        info = env_file.lstat()
+    except FileNotFoundError:
+        volumes = run(["docker", "volume", "ls", "--format", "{{.Name}}"], check=False, capture=True)
+        if volumes.returncode:
+            raise LifecycleError(f"could not check retained volumes before provisioning credentials for {project}")
+        retained = {f"{project}-{volume}" for volume in ("pgdata", "arcadedb-config", "clickhouse-data")}
+        if retained.intersection(volumes.stdout.splitlines()):
+            raise LifecycleError(
+                f"credential file is missing for {project} with retained data; recover the paired credentials"
+            )
         user = "rag_test" if project == TEST_PROJECT else "rag"
         database = "rag_test" if project == TEST_PROJECT else "rag"
         values = {
@@ -331,12 +473,19 @@ def ensure_service_env(project: str) -> Path:
         fd = os.open(env_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as output:
             output.write(content)
-    os.chmod(env_file, 0o600)
+    else:
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600:
+            raise LifecycleError(f"credential file for {project} must be an owner-only regular file")
     return env_file
 
 
 def compose_up(project: str, *, valkey: bool = False) -> list[dict[str, Any]]:
     ensure_service_env(project)
+    volumes = run(["docker", "volume", "ls", "--format", "{{.Name}}"], check=False, capture=True)
+    if volumes.returncode:
+        raise LifecycleError(f"could not check PostgreSQL storage before starting {project}")
+    if f"{project}-pgdata" in volumes.stdout.splitlines():
+        verify_postgres_volume(project)
     before = compose_snapshot(project)
     validate_project_ownership(project, before)
     profile = ["--profile", "queue-candidate"] if valkey else []
@@ -363,32 +512,38 @@ def write_process_log(name: str) -> Path:
 
 def start_process(name: str, command: list[str], env: dict[str, str], cwd: Path) -> dict[str, Any]:
     log_path = write_process_log(name)
-    log_file = log_path.open("ab", buffering=0)
-    os.chmod(log_path, 0o600)
-    process = subprocess.Popen(
-        command,
-        cwd=cwd,
-        env=env,
-        stdin=subprocess.DEVNULL,
-        stdout=log_file,
-        stderr=subprocess.STDOUT,
-        start_new_session=True,
-        close_fds=True,
-    )
-    log_file.close()
-    deadline = time.monotonic() + 5
-    record = None
-    while time.monotonic() < deadline:
-        record = proc_identity(process.pid)
-        if record:
-            break
-        if process.poll() is not None:
-            break
-        time.sleep(0.05)
-    if not record:
+    process = None
+    try:
+        with log_path.open("ab", buffering=0) as log_file:
+            os.fchmod(log_file.fileno(), 0o600)
+            process = subprocess.Popen(
+                command, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=log_file,
+                stderr=subprocess.STDOUT, start_new_session=True, close_fds=True,
+            )
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            record = proc_identity(process.pid)
+            if record:
+                record.update({
+                    "name": name, "checkout": str(ROOT), "log": str(log_path), "launch": command, "port": PORTS[name],
+                })
+                return record
+            if process.poll() is not None:
+                break
+            time.sleep(0.05)
         raise LifecycleError(f"{name} exited before its managed process identity could be recorded; see {log_path}")
-    record.update({"name": name, "checkout": str(ROOT), "log": str(log_path), "launch": command, "port": PORTS[name]})
-    return record
+    except BaseException:
+        if process is not None and process.returncode is None:
+            # The child has its own new session and has not been reaped.
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGTERM)
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(process.pid, signal.SIGKILL)
+                process.wait(timeout=2)
+        raise
 
 
 def wait_http(url: str, *, timeout: float = 90) -> None:
@@ -442,12 +597,7 @@ def git_commit() -> str:
     return run(["git", "rev-parse", "HEAD"], capture=True).stdout.strip()
 
 
-def start_app_processes(*, test: bool = False, on_start: Any = None) -> dict[str, dict[str, Any]]:
-    backend_name = "test_backend" if test else "backend"
-    frontend_name = "test_frontend" if test else "frontend"
-    backend_port = PORTS[backend_name]
-    frontend_port = PORTS[frontend_name]
-    check_ports([backend_name, frontend_name])
+def app_environment(test: bool) -> dict[str, str]:
     # App servers need no inherited provider credentials or arbitrary VITE_* values.
     runtime_environment = {
         "PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TZ", "TMPDIR", "TMP", "TEMP", "TERM",
@@ -460,22 +610,45 @@ def start_app_processes(*, test: bool = False, on_start: Any = None) -> dict[str
     }
     env["RAG_DEV_MODE"] = "1"
     env["RAG_TEST_MODE"] = "1" if test else "0"
-    env["RAG_BACKEND_PORT"] = str(backend_port)
-    env["RAG_FRONTEND_PORT"] = str(frontend_port)
+    env["RAG_BACKEND_PORT"] = str(PORTS["test_backend" if test else "backend"])
+    env["RAG_FRONTEND_PORT"] = str(PORTS["test_frontend" if test else "frontend"])
+    return env
+
+
+def postgres_environment(test: bool, target: tuple[str, str], profile: str | None = None) -> dict[str, str]:
+    env = {**app_environment(test), "RAG_POSTGRES_HOST": target[1]}
+    if profile is not None:
+        env["RAG_TEST_POSTGRES_PROFILE"] = profile
+    return env
+
+
+def start_backend(name: str, target: tuple[str, str], profile: str | None = None) -> dict[str, Any]:
     api_command = [
         "uv", "run", "--locked", "--directory", "backend", "uvicorn", "app.main:app",
-        "--host", "127.0.0.1", "--port", str(backend_port), "--reload",
+        "--host", "127.0.0.1", "--port", str(PORTS[name]), "--reload",
     ]
+    record = start_process(name, api_command, postgres_environment(name == "test_backend", target, profile), ROOT)
+    record["postgres_target"] = list(target)
+    return record
+
+
+def start_app_processes(*, test: bool = False, on_start: Any = None, profile: str | None = None) -> dict[str, dict[str, Any]]:
+    backend_name = "test_backend" if test else "backend"
+    frontend_name = "test_frontend" if test else "frontend"
+    backend_port = PORTS[backend_name]
+    frontend_port = PORTS[frontend_name]
+    check_ports([backend_name, frontend_name])
     frontend_script = "dev:test" if test else "dev"
     frontend_command = [
         "npm", "run", frontend_script, "--", "--host", "0.0.0.0", "--strictPort", "--port", str(frontend_port),
     ]
+    target = managed_postgres(TEST_PROJECT if test else DEV_PROJECT)
     records: dict[str, dict[str, Any]] = {}
     try:
-        records[backend_name] = start_process(backend_name, api_command, env, ROOT)
+        records[backend_name] = start_backend(backend_name, target, profile)
         if on_start:
             on_start(backend_name, records[backend_name])
-        records[frontend_name] = start_process(frontend_name, frontend_command, env, ROOT)
+        records[frontend_name] = start_process(frontend_name, frontend_command, app_environment(test), ROOT)
         if on_start:
             on_start(frontend_name, records[frontend_name])
         wait_api_health(backend_port)
@@ -493,7 +666,9 @@ def start_app_processes(*, test: bool = False, on_start: Any = None) -> dict[str
     return records
 
 
-def stop_process(record: dict[str, Any], timeout: float = 8) -> None:
+def stop_process(record: dict[str, Any], timeout: float | None = None) -> None:
+    if timeout is None:
+        timeout = 15 if record.get("name") in {"backend", "test_backend"} else 8
     current = proc_identity(int(record["pid"]))
     if current is None:
         members = owned_group_members(int(record["pgid"]))
@@ -536,6 +711,32 @@ def process_health(record: dict[str, Any]) -> str:
     return "healthy" if api_health_ok(int(record["port"])) else "process up, endpoint unhealthy"
 
 
+def owns_frontend_listener(record: dict[str, Any]) -> bool:
+    owners = owned_group_members(int(record["pgid"]))
+    listeners = run(["ss", "-H", "-ltnp", f"sport = :{record['port']}"], check=False, capture=True)
+    if not owners or listeners.returncode or not listeners.stdout.strip():
+        return False
+    for listener in listeners.stdout.splitlines():
+        pids = {int(pid) for pid in re.findall(r"\bpid=(\d+)", listener)}
+        if not pids or not pids.issubset(owners):
+            return False
+    return True
+
+
+def frontend_is_live(record: dict[str, Any]) -> bool:
+    if not identity_matches(record) and not reconcile_process_identity(record):
+        return False
+    if not owns_frontend_listener(record):
+        return False
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{record['port']}/", timeout=2) as response:
+            if response.status != 200 or response.headers.get_content_type() != "text/html":
+                return False
+    except OSError:
+        return False
+    return identity_matches(record) and owns_frontend_listener(record)
+
+
 def dev_processes_healthy(processes: dict[str, dict[str, Any]]) -> bool:
     expected = {"backend", "frontend"}
     return set(processes) == expected and all(process_health(record) == "healthy" for record in processes.values())
@@ -547,7 +748,8 @@ def dev_up(args: argparse.Namespace) -> None:
     previous_project = data.get("projects", {}).get(DEV_PROJECT, {})
     use_valkey = args.with_valkey or previous_project.get("queue_candidate_opt_in", False)
     active = {key: value for key, value in processes.items() if not key.startswith("test_")}
-    if dev_processes_healthy(active):
+    frontend_only = set(active) == {"frontend"} and frontend_is_live(active["frontend"])
+    if dev_processes_healthy(active) or frontend_only:
         rows = compose_snapshot(DEV_PROJECT)
         healthy, problems = project_health(DEV_PROJECT, rows)
         if not healthy:
@@ -558,11 +760,33 @@ def dev_up(args: argparse.Namespace) -> None:
             data.setdefault("projects", {})[DEV_PROJECT] = project_record(
                 DEV_PROJECT, rows, valkey_opt_in=use_valkey
             )
+        target = managed_postgres(DEV_PROJECT)
+        backend = data["processes"].get("backend")
+        if backend is None or backend.get("postgres_target") != list(target):
+            print("Refreshing the owned development backend for its verified PostgreSQL target.")
+            if backend is not None:
+                stop_process(backend)
+            check_port(PORTS["backend"], "127.0.0.1")
+            data["processes"].pop("backend", None)
+            write_ledger(data)
+            backend = start_backend("backend", target)
+            data["processes"]["backend"] = backend
+            try:
+                write_ledger(data)
+                wait_api_health(PORTS["backend"])
+                if not reconcile_process_identity(backend):
+                    raise LifecycleError("cannot verify the live backend process identity after readiness")
+            except BaseException:
+                stop_process(backend)
+                check_port(PORTS["backend"], "127.0.0.1")
+                data["processes"].pop("backend")
+                write_ledger(data)
+                raise
         data["origin"] = data.get("origin") or f"http://{local_origin_ip()}:{PORTS['frontend']}"
         data["commit"] = git_commit()
         data["updated_at"] = int(time.time())
         write_ledger(data)
-        print("Development preview and services are healthy; reusing the owned processes.")
+        print("Development preview and services are live.")
         dev_status(args)
         return
     if active:
@@ -661,17 +885,58 @@ def dev_down(_: argparse.Namespace) -> None:
     print("Development processes stopped; named development volumes are preserved.")
 
 
-def run_test_slot(command: list[str], *, browser: bool) -> None:
+def run_test_command(command: list[str], env: dict[str, str], lock_fd: int) -> int:
+    # Keep the slot locked while the suite runs, even if the launcher dies.
+    supervisor = [
+        sys.executable, "-c",
+        "import signal, subprocess, sys; "
+        "signal.signal(signal.SIGTERM, lambda *_: None); "
+        "sys.exit(subprocess.call(sys.argv[1:]))",
+    ]
+    with subprocess.Popen(
+        [*supervisor, *command], cwd=ROOT, env=env, pass_fds=(lock_fd,), start_new_session=True,
+    ) as process:
+        try:
+            return process.wait()
+        except BaseException:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGTERM)
+            deadline = time.monotonic() + 5
+            while owned_group_members(process.pid, verify_checkout=False):
+                if time.monotonic() >= deadline:
+                    break
+                time.sleep(0.05)
+            if owned_group_members(process.pid, verify_checkout=False):
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(process.pid, signal.SIGKILL)
+            process.wait(timeout=2)
+            raise
+
+
+def run_test_slot(command: list[str], *, browser: bool, lock_fd: int, postgres_acceptance: bool = False) -> None:
     data = read_ledger()
     processes = data.setdefault("processes", {})
     test_names = ["test_frontend", "test_backend"]
-    if any(name in processes for name in test_names):
-        raise LifecycleError("the fixed test slot is already recorded as active")
+    # The outer lifecycle lock excludes another managed owner of this slot.
+    for name in reversed(test_names):
+        if name in processes:
+            stop_process(processes[name])
+            processes.pop(name)
+            write_ledger(data)
     check_ports(test_names)
     ensure_service_env(TEST_PROJECT)
     started: dict[str, dict[str, Any]] = {}
+    fixtures = contextlib.ExitStack()
     try:
         compose_up(TEST_PROJECT)
+        profiles = sorted(
+            path for path in RUNTIME.glob("ks-rag-test-app-*.env")
+            if re.fullmatch(r"ks-rag-test-app-[0-9a-f]{32}\.env", path.name)
+        )
+        if profiles:
+            container, _ = managed_postgres(TEST_PROJECT)
+            for path in profiles:
+                drop_test_postgres_profile(container, path)
         data = read_ledger()
         processes = data.setdefault("processes", {})
         def persist_test_process(name: str, record: dict[str, Any]) -> None:
@@ -680,16 +945,25 @@ def run_test_slot(command: list[str], *, browser: bool) -> None:
             write_ledger(data)
 
         if browser:
-            started = start_app_processes(test=True, on_start=persist_test_process)
+            target, profile = fixtures.enter_context(isolated_postgres())
+            status = run_test_command(
+                ["uv", "run", "--locked", "python", "-m", "backend.app.migrate"],
+                postgres_environment(True, target, profile),
+                lock_fd,
+            )
+            if status:
+                raise LifecycleError(f"test PostgreSQL migration failed with exit status {status}")
+            started = start_app_processes(test=True, on_start=persist_test_process, profile=profile)
         data.setdefault("projects", {})[TEST_PROJECT] = project_record(
             TEST_PROJECT, compose_snapshot(TEST_PROJECT)
         )
         write_ledger(data)
         if browser:
             wait_api_health(5174)
-        result = run(command, check=False)
-        if result.returncode:
-            raise LifecycleError(f"test command failed with exit status {result.returncode}: {shlex.join(command)}")
+        env = {**os.environ, "KS_RAG_RUN_S012": "1" if postgres_acceptance else "0"}
+        status = run_test_command(command, env, lock_fd)
+        if status:
+            raise LifecycleError(f"test command failed with exit status {status}: {shlex.join(command)}")
     finally:
         stop_errors = []
         for name in reversed(test_names):
@@ -701,6 +975,11 @@ def run_test_slot(command: list[str], *, browser: bool) -> None:
                     processes.pop(name, None)
                 except LifecycleError as exc:
                     stop_errors.append(str(exc))
+        cleanup_error = None
+        try:
+            fixtures.close()
+        except (LifecycleError, OSError, subprocess.SubprocessError) as exc:
+            cleanup_error = exc
         try:
             if not stop_errors:
                 validate_project_ownership(TEST_PROJECT, compose_snapshot(TEST_PROJECT))
@@ -721,21 +1000,29 @@ def run_test_slot(command: list[str], *, browser: bool) -> None:
             raise LifecycleError("test cleanup refused unsafe process termination: " + "; ".join(stop_errors))
         if compose_result.returncode:
             raise LifecycleError("test Compose cleanup failed; test volumes were not removed")
+        if cleanup_error:
+            raise LifecycleError("test PostgreSQL fixture cleanup failed") from cleanup_error
 
 
 def test_integration(args: argparse.Namespace) -> None:
     command = ["uv", "run", "--locked", "pytest"]
-    run_test_slot(command, browser=False)
+    run_test_slot(command, browser=False, lock_fd=args.lifecycle_fd, postgres_acceptance=True)
+
+
+def db_upgrade(_: argparse.Namespace) -> None:
+    target = managed_postgres(DEV_PROJECT)
+    env = postgres_environment(False, target)
+    run(["uv", "run", "--locked", "python", "-m", "backend.app.migrate"], env=env)
 
 
 def test_s011(args: argparse.Namespace) -> None:
     command = ["uv", "run", "--locked", "python", "scripts/s01_1_postgres_probe.py"]
-    run_test_slot(command, browser=False)
+    run_test_slot(command, browser=False, lock_fd=args.lifecycle_fd)
 
 
 def test_e2e(args: argparse.Namespace) -> None:
     command = ["npm", "run", "test:e2e"]
-    run_test_slot(command, browser=True)
+    run_test_slot(command, browser=True, lock_fd=args.lifecycle_fd)
 
 
 def main() -> int:
@@ -751,6 +1038,7 @@ def main() -> int:
     commands.add_parser("test-integration")
     commands.add_parser("test-s011")
     commands.add_parser("test-e2e")
+    commands.add_parser("db-upgrade")
     args = parser.parse_args()
     action = {
         "up": dev_up,
@@ -760,10 +1048,19 @@ def main() -> int:
         "test-integration": test_integration,
         "test-s011": test_s011,
         "test-e2e": test_e2e,
+        "db-upgrade": db_upgrade,
     }[args.action]
+    def interrupt_on_term(_signum, _frame):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, interrupt_on_term)
     try:
-        with lifecycle_lock():
+        with lifecycle_lock() as args.lifecycle_fd:
             action(args)
+    except KeyboardInterrupt:
+        print("Interrupted managed lifecycle command.", file=sys.stderr)
+        return 130
     except (LifecycleError, subprocess.CalledProcessError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

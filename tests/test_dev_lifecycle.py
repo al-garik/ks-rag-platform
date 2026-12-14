@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from argparse import Namespace
 from pathlib import Path
 from unittest import mock
 
@@ -73,6 +74,148 @@ def test_partial_development_ledger_is_not_a_healthy_preview():
         assert not dev.dev_processes_healthy(processes)
 
 
+@pytest.mark.parametrize("interrupt", [False, True])
+def test_dev_up_refreshes_only_the_backend_after_postgres_target_changes(monkeypatch, interrupt):
+    old_backend = {"name": "backend", "postgres_target": ["old-container", "172.20.0.2"]}
+    frontend = {"name": "frontend", "port": 5173, "pgid": 50}
+    new_backend = {"name": "backend", "postgres_target": ["new-container", "172.20.0.3"]}
+    data = {"processes": {"backend": old_backend, "frontend": frontend}, "origin": "http://preview:5173"}
+    target = ("new-container", "172.20.0.3")
+    stop = mock.Mock()
+    start = mock.Mock(return_value=new_backend)
+    monkeypatch.setattr(dev, "read_ledger", lambda: data)
+    monkeypatch.setattr(dev, "dev_processes_healthy", lambda _: True)
+    monkeypatch.setattr(dev, "compose_snapshot", lambda _: [])
+    monkeypatch.setattr(dev, "project_health", lambda *_: (True, []))
+    monkeypatch.setattr(dev, "managed_postgres", lambda _: target)
+    for name in ("write_ledger", "check_port", "wait_api_health", "dev_status"):
+        monkeypatch.setattr(dev, name, mock.Mock())
+    monkeypatch.setattr(dev, "reconcile_process_identity", lambda _: True)
+    monkeypatch.setattr(dev, "git_commit", lambda: "baseline")
+    monkeypatch.setattr(dev, "stop_process", stop)
+    monkeypatch.setattr(dev, "start_backend", start)
+
+    if interrupt:
+        dev.wait_api_health.side_effect = KeyboardInterrupt
+        with pytest.raises(KeyboardInterrupt):
+            dev.dev_up(Namespace(with_valkey=False))
+        assert stop.call_args_list == [mock.call(old_backend), mock.call(new_backend)]
+        assert data["processes"] == {"frontend": frontend}
+        stop.reset_mock()
+        start.reset_mock()
+        dev.wait_api_health.side_effect = None
+        monkeypatch.setattr(dev, "dev_processes_healthy", lambda _: False)
+        monkeypatch.setattr(dev, "process_health", lambda _: "process up, endpoint unhealthy")
+        monkeypatch.setattr(dev, "identity_matches", lambda _: True)
+        monkeypatch.setattr(dev, "owned_group_members", lambda _: [50, 51])
+        monkeypatch.setattr(dev, "run", lambda *args, **kwargs: mock.Mock(
+            returncode=0, stdout='LISTEN 0 128 0.0.0.0:5173 0.0.0.0:* users:(("node",pid=51,fd=8))\n',
+        ))
+        frontend_response = mock.MagicMock()
+        frontend_response.__enter__.return_value.status = 200
+        frontend_response.__enter__.return_value.headers.get_content_type.return_value = "text/html"
+        request = mock.Mock(return_value=frontend_response)
+        monkeypatch.setattr(dev.urllib.request, "urlopen", request)
+        dev.dev_up(Namespace(with_valkey=False))
+        request.assert_called_once_with("http://127.0.0.1:5173/", timeout=2)
+        stop.assert_not_called()
+        assert data["processes"] == {"backend": new_backend, "frontend": frontend}
+    else:
+        dev.dev_up(Namespace(with_valkey=False))
+        stop.assert_called_once_with(old_backend)
+        assert data["processes"] == {"backend": new_backend, "frontend": frontend}
+
+    start.assert_called_once_with("backend", target)
+
+
+@pytest.mark.parametrize("swapped_after_probe", [False, True])
+def test_frontend_recovery_rejects_a_foreign_listener(monkeypatch, swapped_after_probe):
+    monkeypatch.setattr(dev, "identity_matches", lambda _: True)
+    monkeypatch.setattr(dev, "owned_group_members", lambda _: [50, 51])
+    pids = iter([51, 77] if swapped_after_probe else [77])
+    monkeypatch.setattr(dev, "run", lambda *args, **kwargs: mock.Mock(
+        returncode=0, stdout=f'LISTEN 0 128 0.0.0.0:5173 0.0.0.0:* users:(("node",pid={next(pids)},fd=8))\n',
+    ))
+    response = mock.MagicMock()
+    response.__enter__.return_value.status = 200
+    response.__enter__.return_value.headers.get_content_type.return_value = "text/html"
+    request = mock.Mock(return_value=response)
+    monkeypatch.setattr(dev.urllib.request, "urlopen", request)
+    assert not dev.frontend_is_live({"port": 5173, "pgid": 50})
+    assert request.call_count == int(swapped_after_probe)
+
+
+@pytest.mark.parametrize("controlled_exit", [False, True])
+def test_test_runner_retains_the_slot_while_its_runner_is_live(tmp_path, monkeypatch, controlled_exit):
+    runtime = tmp_path / "runtime"
+    lock = runtime / "lifecycle.lock"
+    started = tmp_path / "started"
+    release = tmp_path / "release"
+    terminating = tmp_path / "terminating"
+    monkeypatch.setattr(dev, "RUNTIME", runtime)
+    monkeypatch.setattr(dev, "LOCK_PATH", lock)
+    runner = """
+import signal, sys, time
+from pathlib import Path
+started, release, terminating = map(Path, sys.argv[1:])
+signal.signal(signal.SIGTERM, lambda *_: terminating.touch())
+started.touch()
+deadline = time.monotonic() + 8
+while not release.exists() and time.monotonic() < deadline:
+    time.sleep(0.01)
+"""
+    launcher = """
+import os, signal, sys
+from pathlib import Path
+from scripts import dev
+dev.RUNTIME = Path(sys.argv[1])
+dev.LOCK_PATH = dev.RUNTIME / "lifecycle.lock"
+def stop(*_):
+    raise KeyboardInterrupt
+signal.signal(signal.SIGTERM, stop)
+try:
+    with dev.lifecycle_lock() as fd:
+        dev.run_test_command([sys.executable, "-c", *sys.argv[2:]], dict(os.environ), fd)
+except KeyboardInterrupt:
+    pass
+"""
+    process = subprocess.Popen(
+        [sys.executable, "-c", launcher, str(runtime), runner, str(started), str(release), str(terminating)],
+        cwd=dev.ROOT,
+    )
+    try:
+        deadline = time.monotonic() + 3
+        while not started.exists():
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        if controlled_exit:
+            process.terminate()
+            deadline = time.monotonic() + 3
+            while not terminating.exists():
+                assert time.monotonic() < deadline
+                time.sleep(0.01)
+            time.sleep(0.15)
+            assert process.poll() is None
+        else:
+            process.kill()
+            process.wait(timeout=2)
+        with pytest.raises(dev.LifecycleError, match="another lifecycle command"):
+            with dev.lifecycle_lock():
+                pytest.fail("the live runner lost ownership of the slot")
+    finally:
+        release.touch()
+        if process.poll() is None:
+            process.wait(timeout=2)
+    deadline = time.monotonic() + 3
+    while True:
+        try:
+            with dev.lifecycle_lock():
+                break
+        except dev.LifecycleError:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+
+
 def test_ledger_from_another_checkout_is_rejected():
     with tempfile.TemporaryDirectory() as temp_dir:
         ledger_path = Path(temp_dir) / "ownership.json"
@@ -94,7 +237,7 @@ def test_compose_snapshot_preserves_commas_inside_compose_file_label():
         "com.docker.compose.project.config_files": "/repo/compose.yaml,/repo/compose.test.yaml",
     }
     ps_rows = '{"ID":"container-id","Names":"ks-rag-test-postgres-1","Labels":"short-labels"}\n'
-    inspected = json.dumps([{"Id": "container-id", "Config": {"Labels": labels}}])
+    inspected = f'{json.dumps("container-id")} {json.dumps(labels)}\n'
     with mock.patch.object(
         dev,
         "run",
@@ -143,14 +286,33 @@ def test_test_slot_uses_test_vite_mode_and_drops_inherited_secrets():
         dev, "check_ports"
     ), mock.patch.object(dev, "start_process", side_effect=[{"pid": 1}, {"pid": 2}]) as start, mock.patch.object(
         dev, "wait_api_health"
-    ), mock.patch.object(dev, "reconcile_process_identity", return_value=True):
+    ), mock.patch.object(dev, "reconcile_process_identity", return_value=True), mock.patch.object(
+        dev, "managed_postgres", return_value=("test-postgres", "172.20.0.2")
+    ) as postgres:
         dev.start_app_processes(test=True)
+    postgres.assert_called_once_with(dev.TEST_PROJECT)
     _, api_command, api_env, _ = start.call_args_list[0].args
     _, web_command, web_env, _ = start.call_args_list[1].args
     assert "8081" in api_command and "5174" in web_command
     assert "dev:test" in web_command and "5174" in web_command
     assert api_env["RAG_TEST_MODE"] == "1"
+    assert api_env["RAG_POSTGRES_HOST"] == "172.20.0.2" and "RAG_POSTGRES_HOST" not in web_env
     assert "RAG_CHAT_API_KEY" not in api_env and "VITE_SECRET" not in web_env
+
+
+def test_postgres_upgrade_targets_only_the_verified_development_service(monkeypatch):
+    monkeypatch.setenv("RAG_TEST_MODE", "1")
+    monkeypatch.setenv("RAG_POSTGRES_HOST", "192.0.2.1")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "synthetic-foreign-password")
+    with mock.patch.object(dev, "managed_postgres", return_value=("dev-postgres", "172.20.0.2")) as target:
+        with mock.patch.object(dev, "run") as run:
+            dev.db_upgrade(None)
+    target.assert_called_once_with(dev.DEV_PROJECT)
+    command, = run.call_args.args
+    environment = run.call_args.kwargs["env"]
+    assert command == ["uv", "run", "--locked", "python", "-m", "backend.app.migrate"]
+    assert environment["RAG_TEST_MODE"] == "0" and environment["RAG_POSTGRES_HOST"] == "172.20.0.2"
+    assert "POSTGRES_PASSWORD" not in environment
 
 
 def test_owned_process_group_stops_gracefully():
@@ -175,9 +337,20 @@ def test_owned_process_group_stops_gracefully():
             process.wait(timeout=2)
 
 
+def test_group_scan_ignores_exited_members_but_rejects_an_unverified_live_member(tmp_path, monkeypatch):
+    child = tmp_path / "42"
+    child.mkdir()
+    monkeypatch.setattr(dev, "Path", lambda path: tmp_path if path == "/proc" else Path(path))
+    (child / "stat").write_text("42 (child) Z 1 40 40", encoding="utf-8")
+    assert dev.owned_group_members(40) == []
+    (child / "stat").write_text("42 (child) S 1 40 40", encoding="utf-8")
+    assert dev.owned_group_members(40) is None
+
+
 def test_service_credentials_are_project_isolated_stable_and_private(tmp_path, monkeypatch):
     runtime = tmp_path / ".runtime"
     monkeypatch.setattr(dev, "RUNTIME", runtime)
+    monkeypatch.setattr(dev, "run", lambda *args, **kwargs: mock.Mock(returncode=0, stdout=""))
     dev_file = dev.ensure_service_env(dev.DEV_PROJECT)
     test_file = dev.ensure_service_env(dev.TEST_PROJECT)
     dev_values = dict(line.split("=", 1) for line in dev_file.read_text(encoding="utf-8").splitlines())
@@ -191,6 +364,59 @@ def test_service_credentials_are_project_isolated_stable_and_private(tmp_path, m
     assert dev_file.stat().st_mode & 0o077 == 0
     assert test_file.stat().st_mode & 0o077 == 0
     assert runtime.stat().st_mode & 0o077 == 0
+
+
+def test_missing_credentials_never_regenerate_for_retained_data(tmp_path, monkeypatch):
+    monkeypatch.setattr(dev, "RUNTIME", tmp_path)
+    monkeypatch.setattr(dev, "run", lambda *args, **kwargs: mock.Mock(returncode=0, stdout="ks-rag-test-pgdata\n"))
+    with pytest.raises(dev.LifecycleError, match="recover the paired credentials"):
+        dev.ensure_service_env(dev.TEST_PROJECT)
+    assert not (tmp_path / "ks-rag-test-db.env").exists()
+
+
+def test_interrupt_before_process_is_recorded_terminates_the_spawned_child(tmp_path, monkeypatch):
+    monkeypatch.setattr(dev, "RUNTIME", tmp_path)
+    spawn = subprocess.Popen
+    children = []
+
+    def track_child(*args, **kwargs):
+        child = spawn(*args, **kwargs)
+        children.append(child)
+        return child
+
+    monkeypatch.setattr(dev.subprocess, "Popen", track_child)
+    with mock.patch.object(dev, "proc_identity", side_effect=KeyboardInterrupt):
+        with pytest.raises(KeyboardInterrupt):
+            dev.start_process("backend", [sys.executable, "-c", "import time; time.sleep(20)"], {}, dev.ROOT)
+    assert len(children) == 1
+    assert children[0].returncode is not None
+
+
+@pytest.mark.parametrize("wrong", ["mount", "network", "volume"])
+def test_postgres_target_rejects_mismatched_runtime_attachments(wrong):
+    row = {"ID": "test-postgres", "State": "running", "Labels": {"com.docker.compose.service": "postgres"}}
+    project = dev.TEST_PROJECT
+    network_name = f"{project}_default"
+    network = {network_name: {"NetworkID": "expected-id", "IPAddress": "172.20.0.2"}}
+    mount = {
+        "Type": "volume", "Name": f"{dev.DEV_PROJECT if wrong == 'mount' else project}-pgdata",
+        "Destination": "/var/lib/postgresql", "RW": True,
+    }
+    labels = {"com.docker.compose.project": project, "com.docker.compose.network": "default"}
+    volume_labels = {
+        "com.docker.compose.project": dev.DEV_PROJECT if wrong == "volume" else project,
+        "com.docker.compose.volume": "pgdata",
+    }
+    network_id = "wrong-id" if wrong == "network" else "expected-id"
+    with mock.patch.object(dev, "compose_snapshot", return_value=[row]), mock.patch.object(
+        dev, "validate_project_ownership"
+    ), mock.patch.object(dev, "run", side_effect=[
+        mock.Mock(returncode=0, stdout=f"{json.dumps(network)} {json.dumps([mount])}"),
+        mock.Mock(returncode=0, stdout=f"local local null {json.dumps(volume_labels)}"),
+        mock.Mock(returncode=0, stdout=f"{network_id} {network_name} true {json.dumps(labels)}"),
+    ]):
+        with pytest.raises(dev.LifecycleError, match="could not verify PostgreSQL volume|network and data mount"):
+            dev.managed_postgres(project)
 
 
 def test_process_identity_reconciliation_requires_same_pid_group_and_start():

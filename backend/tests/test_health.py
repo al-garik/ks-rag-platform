@@ -27,3 +27,12 @@ def test_healthz_returns_ok_json():
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("application/json")
     assert response.json() == {"status": "ok"}
+
+
+def test_missing_postgres_configuration_does_not_prevent_liveness(monkeypatch):
+    monkeypatch.delenv("RAG_POSTGRES_HOST", raising=False)
+    with TestClient(app) as client:
+        assert client.get("/api/healthz").json() == {"status": "ok"}
+        response = client.get("/api/readyz")
+        assert response.status_code == 503
+        assert response.json() == {"status": "unavailable"}

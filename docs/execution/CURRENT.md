@@ -22,3 +22,5 @@ An earlier targeted `test_owned_process_group_shutdown_stops_all_descendants` ru
 Reuse the managed preview at 5173/8080 and the existing `ks-rag-dev` services. Use only the serial `ks-rag-test` slot for integration, preserve its named volumes, and never start a parallel test environment. No private corpus or model endpoint is required for this substrate task. Stop after S01.2 acceptance; do not activate a later task here.
 
 [S01.2 technical acceptance](PLATFORM-ACCEPTANCE.md#s012--postgresql-control-plane-substrate), [delivery workflow](../14-DELIVERY-WORKFLOW.md), [model routing](../15-MODEL-ROUTING.md).
+
+Implementation, verification evidence and the proposed next-task brief are tracked in the [S01.2 substrate record](S01.2-POSTGRESQL-SUBSTRATE.md).
