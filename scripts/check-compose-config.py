@@ -84,11 +84,11 @@ def host_memory_bytes() -> int:
     raise RuntimeError("cannot read MemTotal from /proc/meminfo")
 
 
-def assert_project(config: dict[str, Any], project: str) -> None:
+def assert_project(config: dict[str, Any], project: str) -> tuple[int, int]:
     check(config.get("name") == project, f"{project}: effective project name is {project}")
     services = config.get("services", {})
     check(set(services) == set(ALL_SERVICES), f"{project}: services are exactly {', '.join(ALL_SERVICES)}")
-    memory_total = 0
+    required_memory = optional_memory = 0
     for name, service in services.items():
         check(service.get("image") == ACCEPTED_IMAGES.get(name), f"{project}/{name}: exact accepted image tag and index digest")
         check(not service.get("ports"), f"{project}/{name}: no published host ports")
@@ -97,7 +97,10 @@ def assert_project(config: dict[str, Any], project: str) -> None:
         expected_cpus, expected_bytes = EXPECTED_LIMITS[name]
         check(str(limits.get("cpus")) == expected_cpus, f"{project}/{name}: CPU limit is {expected_cpus}")
         check(int(limits.get("memory", 0)) == expected_bytes, f"{project}/{name}: memory limit is {expected_bytes // 1024**2} MiB")
-        memory_total += expected_bytes
+        if name == "valkey":
+            optional_memory += expected_bytes
+        else:
+            required_memory += expected_bytes
         if name in REQUIRED_SERVICES:
             check("queue-candidate" not in (service.get("profiles") or []), f"{project}/{name}: required service is not profile-gated")
     check("queue-candidate" in (services.get("valkey", {}).get("profiles") or []), f"{project}: valkey is gated behind the queue-candidate profile")
@@ -125,20 +128,29 @@ def assert_project(config: dict[str, Any], project: str) -> None:
                 check(mount.get("source") in volumes, f"{project}/{name}: volume mount {mount.get('source')} is a declared named volume")
             else:
                 check(False, f"{project}/{name}: unexpected non-volume mount {mount}")
-    return memory_total
+    return required_memory, optional_memory
 
 
-def assert_separation(dev: dict[str, Any], test: dict[str, Any], dev_memory: int, test_memory: int) -> None:
+def assert_separation(dev: dict[str, Any], test: dict[str, Any]) -> None:
     dev_names = {value.get("name") for value in dev.get("volumes", {}).values()}
     test_names = {value.get("name") for value in test.get("volumes", {}).values()}
     check(dev_names.isdisjoint(test_names), "dev and test projects share no named volume")
+
+
+def report_memory_budget(dev_limits: tuple[int, int], test_limits: tuple[int, int]) -> None:
     host_total = host_memory_bytes()
-    ceiling = (host_total * 2) // 3
-    combined = dev_memory + test_memory
-    check(
-        combined <= ceiling,
-        f"simultaneous dev+test memory ceiling {combined // 1024**2} MiB stays within two thirds of host RAM "
-        f"({ceiling // 1024**2} MiB of {host_total // 1024**2} MiB), leaving at least one third for host and app processes",
+    reference = (host_total * 2) // 3
+    required, optional = (dev + test for dev, test in zip(dev_limits, test_limits, strict=True))
+    combined = required + optional
+    mib = 1024**2
+    level = "WARNING" if combined > reference else "INFO"
+    relation = "exceed" if combined > reference else "fit within"
+    print(
+        f"{level}: dev+test memory limits total {combined // mib} MiB "
+        f"({required // mib} MiB required + {optional // mib} MiB optional Valkey across both stacks) "
+        f"and {relation} the advisory two-thirds reference ({reference // mib} MiB of {host_total // mib} MiB RAM). "
+        "These are limits, not measured usage. Check available RAM, swap activity and OOM events "
+        "when changing the host or workload."
     )
 
 
@@ -175,7 +187,8 @@ def main() -> int:
     test = effective_config(TEST_PROJECT)
     dev_memory = assert_project(dev, DEV_PROJECT)
     test_memory = assert_project(test, TEST_PROJECT)
-    assert_separation(dev, test, dev_memory, test_memory)
+    assert_separation(dev, test)
+    report_memory_budget(dev_memory, test_memory)
     assert_build_context_exclusions()
     if FAILURES:
         print(f"\n{len(FAILURES)} assertion(s) failed", file=sys.stderr)

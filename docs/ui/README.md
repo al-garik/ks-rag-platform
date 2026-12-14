@@ -16,7 +16,7 @@ The filename stem identifies the SVG in `boards/`, and a PNG preview where prese
 |---|---|---|
 | 01-setup-1440 | Owner-controlled bootstrap | S02, identity/authorization policy |
 | 02-sign-in-1440 | Simple authentication surface | S02 |
-| 03-first-live-account-1440 | First authenticated account and real preferences, without fictional business destinations | S02 |
+| 03-first-live-account-1440 | First authenticated account and real preferences, without fictional business destinations | S02.2 read-only account/preferences; S02.3 password change; S03.1 profile editing |
 | 04-empty-library-1440 | Direct first collection action | S07.9–10/S07.11–12 |
 | 04-catalog-1440 | Safe discovery and request access, without content leak | S07.11–12 |
 | 05-library-1440 | Typed KU hierarchy, contextual list and optional inspector | S08/S09 |

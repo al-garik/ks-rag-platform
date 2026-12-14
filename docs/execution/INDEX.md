@@ -16,7 +16,7 @@
 
 ## Carried-forward prerequisites
 
-- **VM memory budget:** unchanged full dev/test Compose limits exceed this VM’s two-thirds RAM gate. Separate follow-up: provision only the services required by each test suite, retaining fixed ports and isolated data, and verify supported concurrent profiles. See [S02.2](S02.2-WORKBENCH.md#integration).
+- **VM memory budget:** the [pre-S02.3 measurements](PRE-S02.3-FOLLOW-UPS.md#compose-memory-observation) supported the current concurrent workflow; the summed ceiling now produces an advisory warning. Preserve individual limits and reassess measured capacity for larger workloads or a different host.
 - **S04.5** must use trusted credential loading and verify presence of required bearer credentials when testing the real local seed. S00.1 confirmed the env file exists and left its values unread.
 - **S06.1** must establish the endpoint classification and egress policy. Every local seed endpoint currently declares `unverified`.
 - **S06.5** must verify authorized live reachability, authentication where required, identity, chat and tool calling, dense embeddings, learned-sparse embeddings and reranking through the admitted Gateway. Live acceptance is blocked pending that evidence.
@@ -40,3 +40,5 @@ After each accepted task append a compact row with task ID, integrated SHA, actu
 | S01.2 | `fd708ca878b99abcf87190b602d5455506e6a8d9` | Owner accepted on 2026-12-14. Post-integration, `env -u PYTEST_ADDOPTS make test-integration` passed 63 tests and `make test-e2e` passed 3 tests. The managed development preview is ready at revision `s012_base`. [Verification, limits and future obligations](S01.2-POSTGRESQL-SUBSTRATE.md#external-review-follow-up). |
 | S02.1 | `77df5fa185c7222c88db402dae0c02b35b739973` (reviewed implementation; integration also includes the acceptance record) | Owner accepted on 2026-12-14. Final managed integration 132 passed, E2E smoke 3 passed, focused policy/lifecycle 69 passed. Development `s021_clock` verified; identity disabled. Production release and restore reconciliation not accepted here. [Record](S02.1-IDENTITY-REVIEW-HANDOFF.md#owner-acceptance-and-integration). |
 | S02.2 | `391fa7a37ca00b1cd0db815af378c93d275a086c` (reviewed implementation; integration also includes the closeout record) | Owner accepted on 2026-12-14. Workbench setup, sign-in/sign-out, current account and local preferences; 133 integration tests and Chromium E2E passed post-commit; rendered checks passed for the accepted preview. Existing Compose RAM gate tracked separately. [Record](S02.2-WORKBENCH.md#integration). |
+
+The [pre-S02.3 follow-ups](PRE-S02.3-FOLLOW-UPS.md) updated the advisory capacity check and future identity requirements without reopening S02.2 or activating S02.3.

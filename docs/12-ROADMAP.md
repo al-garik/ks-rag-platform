@@ -28,7 +28,7 @@ References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); R12, early 
 |---|---|---|
 | S02.1 | C | Implement identity/account/team-membership schema and secure bootstrap/login/logout/session authority. Test real PostgreSQL concurrent bootstrap, restart/interruption, revocation, rotation/fixation, expiry, CSRF, enumeration, rate limits and dev/production fail-closed settings. No fake auth. |
 | S02.2 | H | Integrate real setup, sign-in/out, actual signed-in account/preferences and authenticated SPA shell. Use boards 01–03, actual APIs, full-viewport workbench, theme/locale, keyboard/focus and useful errors. Only available tools shown. **Owner checks the real URL** before extending patterns. No separate shell/demo app. |
-| S02.3 | C | Implement actual invite issuance/revocation service, redemption UI/API, atomic single use and server-assigned membership/role, audited recovery authority and remaining identity acceptance. Opening links is non-consuming; test expiry, replay, concurrency, tampering, direct denial, token redaction and stale sessions. Protected service tests are sufficient for admin actions until S03 UI; no simulated controls. |
+| S02.3 | C | Implement actual invite issuance/revocation service, redemption UI/API, atomic single use and server-assigned membership/role, audited recovery authority and authenticated self-service password change with current-password verification, and remaining identity acceptance. Verify atomic credential replacement and invalidation of prior sessions. Opening links is non-consuming; test expiry, replay, concurrency, tampering, direct denial, token redaction and stale sessions. Protected service tests are sufficient for admin actions until S03 UI; no simulated controls. |
 
 References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); [frontend architecture](ui/FRONTEND-ARCHITECTURE.md), docs 01/08/09/13. Applicable R11/R14/A01. First meaningful owner-visible checkpoint is S02.2, not health status.
 
@@ -36,7 +36,7 @@ References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); [frontend a
 
 | Task | Complexity | Outcome and acceptance |
 |---|---|---|
-| S03.1 | C | User list/detail, role and account state, session revocation and audit using actual identity authority. Ordinary-user direct API denial and concurrent last-active-admin protection. |
+| S03.1 | C | User list/detail, role and account state, session revocation and audit using actual identity authority. Every account can edit its own PostgreSQL-backed profile: Unicode display name, optional contact email, and an initials/built-in icon and color avatar. Preserve the immutable username and browser-local language/theme. Verify persistence, cross-account edit denial, denial of administrative operations for ordinary users, and concurrent last-active-admin protection. |
 | S03.2 | H | Team and membership management, disabled-team semantics and actual admin UX; test restart and membership changes. Collection grants are not invented here. |
 | S03.3 | C | Invitation creation/copy/revoke with role/team/expiry, recovery controls and audit. Complete actual admin-to-invitee browser journey and people administration negative/concurrency cases. Owner inspects real admin UI. |
 

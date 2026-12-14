@@ -2,8 +2,8 @@
 
 **No task is active.** The owner accepted S02.2 on the live preview on 2026-12-14. The reviewed implementation is integrated locally at `391fa7a37ca00b1cd0db815af378c93d275a086c`. See the [S02.2 execution record](S02.2-WORKBENCH.md) and [INDEX](INDEX.md).
 
-- **Carried forward:** the unchanged simultaneous full dev/test Compose configuration exceeds this VM's RAM headroom check. Scope-based provisioning (PostgreSQL only for current identity/browser suites) is a separate infrastructure follow-up, not implemented or activated here.
-- **Next ordered roadmap task (inactive):** S02.3, invitation redemption and recovery. Activate separately.
+- **Pre-S02.3 follow-ups completed:** [measured concurrent dev/test memory and updated future account requirements](PRE-S02.3-FOLLOW-UPS.md). The summed Compose ceiling is now advisory; individual limits and the existing lifecycle remain unchanged. No password/profile features were implemented.
+- **Next ordered roadmap task (inactive):** S02.3, invitation redemption, recovery and authenticated password change. Activate separately.
 
 ## S02.1 — Secure identity service (accepted predecessor)
 
