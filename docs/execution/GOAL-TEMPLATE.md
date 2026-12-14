@@ -1,28 +1,15 @@
-# Gxxx — outcome
+# Sxx.y — current bounded outcome
 
-- State: planned
-- Dependencies and base commit:
-- Relevant docs / ADR / acceptance IDs:
-- Nearest product milestone / observable contribution (or blocked capability and uncertainty):
-- Scope / non-scope:
-- Expected outcome:
-- Superpowers plan link:
-- Verification commands and expected results:
-- Negative/failure tests:
-- UI gate (or rationale N/A):
-- Primary model / delegated roles / escalation trigger (doc 15):
-- Reviewer(s):
-- Runtime slot / fixed ports / preview URL (if applicable):
-- Test endpoint IDs / synthetic vs real / no secrets:
-- Budget and stop conditions:
-- Integration policy:
+- State / exact integrated base SHA:
+- Roadmap task and actual intended outcome:
+- Relevant contracts, accepted decisions and reference G/R/A acceptance:
+- Scope / non-scope; unresolved owner decision or blocker:
+- Small implementation/proof plan (reuse existing evidence):
+- Runnable verification commands and expected positive/negative outcomes:
+- Actual UI checkpoint, fixed preview and independent reviewers where applicable:
+- Authorized isolated resources / endpoint IDs / corpus policy; no secrets:
+- Stop condition:
 
 ## Result
-Commands and actual results; review verdicts; artifact links; remaining risks; changed decisions; commit; integration test results; next ready goals.
 
-## Private corpus (when applicable)
-- Representative fixture selection / safe fixture IDs:
-- Synthetic suite vs private suite, independent expected results:
-- Approved runtime endpoints / private evidence location / necessary bounded engineering inspection:
-- Git exclusion, no unauthorized external disclosure, original preservation checks:
-- Private test status (PASS / FAIL / BLOCKED / NOT RUN):
+Actual commands/results and PASS/FAIL/BLOCKED/NOT RUN per applicable criterion; independent findings and corrections; owner decision if required; limitations; integrated SHA and post-integration verification. Record the next numbered task only after acceptance. For private evidence record safe fixture identifiers, independent expected results and disclosure-safe summaries under doc 18. Do not mark an unrun case or full gate passed.

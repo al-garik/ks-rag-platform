@@ -8,8 +8,8 @@
 | G001 environment decision | Accepted; [spec](goals/G001.md), [plan](../superpowers/plans/2026-12-11-g001-environment-decision.md) |
 | G002 managed environment | Accepted at `12b2b72`; owner-device preview/HMR verified; [spec](goals/G002.md), [plan](../superpowers/plans/2026-12-11-g002-managed-development-environment.md) |
 | Live UI reset | Integrated `6e7bc0c63562ccb944f017864decf69ede9e7fbd`; documented at `44d420414ce562b59663a66c642f66aaed0b9899`. Not visual/product acceptance. |
-| S00 consolidation and local setup | Proposed; awaiting owner approval and local setup checks |
-| S01–S14 | Planned; no new gates passed |
+| S00.1 consolidation and local setup | Proposed; awaiting owner approval and local setup checks |
+| S01–S14 | Planned with numbered tasks through MS2; no new gates passed |
 
 **Reset verification (2026-12-14):** reset implementation commit `6e7bc0c63562ccb944f017864decf69ede9e7fbd` restores the G002 application scaffold from `12b2b72` and retains a bounded, generic health check. `make dev-status` confirms the managed owner preview and all four services healthy at `http://192.168.1.12:5173`; browser inspection showed the health page and backend `OK`. Build, fixed-port configuration, Compose, lifecycle, isolated E2E and integration checks passed; the integration run reported one existing Starlette/httpx deprecation warning. The independent engineering check required correcting stale pending-reset wording; that is now corrected. It found no other reset blocker and noted that a direct UI test of the retained 10-second health timeout is not present. Rejected material was preserved outside the checkout at `/home/igor/projects/ks-rag-platform-reset-archive-20261214/rejected-ui-material.tar` (SHA-256 `e8e3a886f34f64557183557abf2b5c5bfdd4c04efc7125abebda7ed45812d3f1`).
 
