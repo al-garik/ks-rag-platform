@@ -1,6 +1,6 @@
 # Product delivery roadmap
 
-**One ordered implementation sequence.** The current task and accepted checkpoints are in [CURRENT](execution/CURRENT.md) and [INDEX](execution/INDEX.md). This is the proposed sequence under [ADR-0008](../decisions/ADR-0008-DELIVERY-CONSOLIDATION.md); owner approval and S00 precede implementation. G000–G002 remain accepted within their actual evidence. Former G005–G025 are technical reference specifications, not independently activatable goals. Never reopen G003/G004/G026/G027.
+**One ordered implementation sequence.** [CURRENT](execution/CURRENT.md) records the only task to activate; [INDEX](execution/INDEX.md) records integrated outcomes. [Product and architecture decisions](DECISIONS.md) and [technical acceptance](execution/PLATFORM-ACCEPTANCE.md) / [knowledge acceptance](execution/KNOWLEDGE-ACCEPTANCE.md) define requirements. The owner has selected DOCX and PDF as the first formats, and full initial retrieval (exact, BM25, dense, sparse, hybrid/fusion and reranking). The existing managed development environment is the technical starting point. Owner confirmation of integration and S00 precede implementation.
 
 Each numbered task is one intended bounded outcome, not a time estimate or an instruction to run all tasks in one session. M = moderate; H = substantial integration; C = correctness-critical, with evidence and the applicable principal gate. H/C tasks may need smaller sequential commits/checkpoints once the actual implementation is known; do not split an atomic security/publication invariant into exposed partial behavior. Complexity is provisional, not token estimates. One current task, one lead, one integrated application, one owner preview. Read the indicated references for their full acceptance and non-scope. Missing evidence is BLOCKED, never an implied PASS. Record exact commands and expected results at activation, not speculative future implementation plans.
 
@@ -8,7 +8,7 @@ Each numbered task is one intended bounded outcome, not a time estimate or an in
 
 | Task | Complexity | Outcome and acceptance |
 |---|---|---|
-| S00.1 | M | After owner approval, check the installed CLI, effective provider/model settings, focused delegate/tool calls, Playwright rendering and G002 preview. Correct demonstrated setup issues only; record observed facts and limitations; no product code. Stop for owner confirmation before S01. |
+| S00.1 | M | After owner approval, check the installed CLI, effective provider/model settings, focused delegate/tool calls, Playwright rendering and managed environment preview. Correct demonstrated setup issues only; record observed facts and limitations; no product code. Stop for owner confirmation before S01. |
 
 Reference: [model routing/setup checks](15-MODEL-ROUTING.md).
 
@@ -20,7 +20,7 @@ Reference: [model routing/setup checks](15-MODEL-ROUTING.md).
 | S01.2 | H | Implement real PostgreSQL connection/transaction/migration ownership and readiness conventions. Clean/upgrade migrations, rollback, bounded pool, unavailable DB, restart and dev/test isolation; no domain schemas yet. |
 | S01.3 | C | Resolve identity/login identifier, owner-controlled bootstrap/recovery, invitations/binding, opaque revocable session, hashing, token/CSRF/origin/rate-limit policy. Agree owner-facing choices before schema. Prepare the R14 denial matrix and bounded primitive evidence. Actual API/session tests belong to S02/S03; actual event tests S05, catalog/grant tests S07 and egress tests S06. Do not mark unimplemented consumers tested. |
 
-References: [G019](execution/goals/G019.md), [G023](execution/goals/G023.md), [G009](execution/goals/G009.md); R12, early R14, [foundation acceptance](execution/FOUNDATION-ACCEPTANCE.md).
+References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); R12, early R14, [foundation acceptance](execution/FOUNDATION-ACCEPTANCE.md).
 
 ## S02 — First actual signed-in workbench
 
@@ -30,7 +30,7 @@ References: [G019](execution/goals/G019.md), [G023](execution/goals/G023.md), [G
 | S02.2 | H | Integrate real setup, sign-in/out, actual signed-in account/preferences and authenticated SPA shell. Use boards 01–03, actual APIs, full-viewport workbench, theme/locale, keyboard/focus and useful errors. Only available tools shown. **Owner checks the real URL** before extending patterns. No separate shell/demo app. |
 | S02.3 | C | Implement actual invite issuance/revocation service, redemption UI/API, atomic single use and server-assigned membership/role, audited recovery authority and remaining identity acceptance. Opening links is non-consuming; test expiry, replay, concurrency, tampering, direct denial, token redaction and stale sessions. Protected service tests are sufficient for admin actions until S03 UI; no simulated controls. |
 
-References: [G011](execution/goals/G011.md), [frontend architecture](ui/FRONTEND-ARCHITECTURE.md), docs 01/08/09/13. Applicable R11/R14/A01. First meaningful owner-visible checkpoint is S02.2, not health status.
+References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); [frontend architecture](ui/FRONTEND-ARCHITECTURE.md), docs 01/08/09/13. Applicable R11/R14/A01. First meaningful owner-visible checkpoint is S02.2, not health status.
 
 ## S03 — Real people administration
 
@@ -38,9 +38,9 @@ References: [G011](execution/goals/G011.md), [frontend architecture](ui/FRONTEND
 |---|---|---|
 | S03.1 | C | User list/detail, role and account state, session revocation and audit using actual identity authority. Ordinary-user direct API denial and concurrent last-active-admin protection. |
 | S03.2 | H | Team and membership management, disabled-team semantics and actual admin UX; test restart and membership changes. Collection grants are not invented here. |
-| S03.3 | C | Invitation creation/copy/revoke with role/team/expiry, recovery controls and audit. Complete actual admin-to-invitee browser journey and G018 negative/concurrency cases. Owner inspects real admin UI. |
+| S03.3 | C | Invitation creation/copy/revoke with role/team/expiry, recovery controls and audit. Complete actual admin-to-invitee browser journey and people administration negative/concurrency cases. Owner inspects real admin UI. |
 
-Reference: [G018](execution/goals/G018.md), A01 and foundation identity/admin evidence.
+Reference: [people administration](execution/goals/people administration.md), A01 and foundation identity/admin evidence.
 
 ## S04 — Persistent model configuration
 
@@ -52,7 +52,7 @@ Reference: [G018](execution/goals/G018.md), A01 and foundation identity/admin ev
 | S04.4 | C | Real profiles, physical shared capacity pools and endpoint/model limits with stable identities across revisions; pinned immutable effective configuration, edits, conflicts, disablement. Distinguish model selection profiles from collection retrieval/index profiles. |
 | S04.5 | M | Explicit local operator seed import through registry authority, no startup overwrite or second registry. Repeat/conflict/secret/restart cases; actual admin UI inspection. |
 
-References: [G014](execution/goals/G014.md), [G024](execution/goals/G024.md), docs 07/08/16; A02 subset. Registry configuration is not live operation verification.
+References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); docs 07/08/16; A02 subset. Registry configuration is not live operation verification.
 
 ## S05 — Shared durable work
 
@@ -62,57 +62,66 @@ References: [G014](execution/goals/G014.md), [G024](execution/goals/G024.md), do
 | S05.2 | C | Real job/attempt records, transaction-bound enqueue, legal state/command receipts, lease/fence and restart reconciliation. Test stale worker, duplicate command and lost acknowledgements using isolated technical consumers. |
 | S05.3 | C | One authorized event/outbox/SSE path with consistent snapshot, cursor/replay, expiry/resnapshot and state-version dedupe. Real authenticated actor changes/revocation, ordered commits and reconnect tests. No fake product jobs; Activity UI arrives with real producers. |
 
-References: [G007](execution/goals/G007.md), [G017](execution/goals/G017.md); R08, A05/R14 subsets. No full workflow DSL or speculative SDK.
+References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); R08, A05/R14 subsets. No full workflow DSL or speculative SDK.
 
 ## S06 — Admitted model calls; finish MS0
 
 | Task | Complexity | Outcome and acceptance |
 |---|---|---|
-| S06.1 | C | Resolve remaining G009/R14 egress policy with controlled isolated destinations: explicit trusted LAN/external classification, DNS/redirect/audience/TLS, deadlines, response limits and redaction. No real outbound probe before this and admission evidence. |
+| S06.1 | C | Resolve remaining identity/authorization/egress policy/R14 egress policy with controlled isolated destinations: explicit trusted LAN/external classification, DNS/redirect/audience/TLS, deadlines, response limits and redaction. No real outbound probe before this and admission evidence. |
 | S06.2 | C | R09 uncertain-send proof: provider-observed concurrency, aliases/revisions, cap reductions, crashes before/after send, cancellation/timeout and audited reset. Strict retained occupancy pending verified termination/reset. |
 | S06.3 | C | Implement sole Gateway for durable authorized admin operations, pinned credentials/config, global/pool/endpoint/model admission, effects/receipts and redacted diagnostics. Independent principal gate before real traffic. No direct admin HTTP or parallel provider owner. |
-| S06.4 | C | Extend the same Gateway with job-fenced sends and stable logical effect identity. Test atomic order with lease rollover, receipt reuse, uncertainty and shared capacity. Complete provider-bound isolated G015 conformance cases feasible here; retain actual producer/UI and cross-workload cases for S08/S11. |
+| S06.4 | C | Extend the same Gateway with job-fenced sends and stable logical effect identity. Test atomic order with lease rollover, receipt reuse, uncertainty and shared capacity. Complete provider-bound isolated execution conformance conformance cases feasible here; retain actual producer/UI and cross-workload cases for S08/S11. |
 | S06.5 | H | Actual admin verification/discovery action and operation results through the admitted Gateway. Run authorized real reachability/auth/model identity/chat/dense/configured sparse/rerank and other required operation-specific checks. Separate configured/verified/active, prove persistence and denied/stale/capacity paths. Owner sees actual registry workflow. |
 
-References: [G008](execution/goals/G008.md), [G009](execution/goals/G009.md), [G016](execution/goals/G016.md), [G021](execution/goals/G021.md), [G022](execution/goals/G022.md), provider subset of [G015](execution/goals/G015.md). R09/R14, A02/A06, [foundation acceptance](execution/FOUNDATION-ACCEPTANCE.md). Full MS0 only after required live evidence; no blanket inference enablement. If an unavailable endpoint prevents acceptance, record exact blocked operation and obtain explicit owner sequencing decision; do not silently waive or jump. Deterministic library work is technically independent, not a reason to postpone verification by default.
+References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), [knowledge acceptance](execution/KNOWLEDGE-ACCEPTANCE.md); . R09/R14, A02/A06, [foundation acceptance](execution/FOUNDATION-ACCEPTANCE.md). Full MS0 only after required live evidence; no blanket inference enablement. If an unavailable endpoint prevents acceptance, record exact blocked operation and obtain explicit owner sequencing decision; do not silently waive or jump. Deterministic library work is technically independent, not a reason to postpone verification by default.
 
-## S07 — Collections, access and real activity
+## S07 — Research heterogeneous graph, storage and retrieval; then implement collections
 
-| Task | Complexity | Outcome and acceptance |
-|---|---|---|
-| S07.1 | C | R01 pinned ArcadeDB per-collection namespace lifecycle, constraints, acknowledgement/retry, isolation and restore evidence; no graph SDK freeze. |
-| S07.2 | C | Narrow R03/R10 ClickHouse namespace lifecycle and safe readiness probe, cleanup/recovery/isolation. Not full analytics. Both namespaces remain required for ready. |
-| S07.3 | C | Real collection creation, owner metadata/sensitivity and durable provisioning saga across both stores. Creation intent/enqueue atomic; no false ready; partial failure, retry/quarantine. Show actual collection state and real Activity detail. Confirm property/authority policy before exposed edits. |
-| S07.4 | C | Collection deletion/withdrawal, durable cleanup, immediate revocation and publication fence. Test partial cleanup, restart, duplicate request and quarantine; no resurrection or leaked metadata. |
-| S07.5 | C | Safe discovery metadata/catalog, owner/admin preview, explicit user/team grants and revocation. No implicit admin content access. Grant and outbox atomic; authorized replay, stale session/SSE and restart. |
-| S07.6 | H | Real request/approve/deny/withdraw workflow through existing grant and notification authority. Actual ordinary/admin browser journeys; no second grant system. Complete applicable G013/A01 evidence. |
-
-References: [G005](execution/goals/G005.md), [G010](execution/goals/G010.md), [G012](execution/goals/G012.md), [G013](execution/goals/G013.md); collection UI subset [G015](execution/goals/G015.md), R01/R03/R10/R14, A01. Actual job controls only when legal and implemented.
-
-## S08 — First real typed published knowledge
+The research here precedes production graph/schema/index choices. Use isolated actual pinned services and small, independently expected fixtures, not a second application. Complete the graph/storage design with contrasting document, dataset and report contracts before production knowledge schemas. The first collection UI uses the verified namespace and security contracts. See [graph engineering contract](10-ARCADEDB.md).
 
 | Task | Complexity | Outcome and acceptance |
 |---|---|---|
-| S08.1 | C | R02 exact/lexical publication isolation and physical sealing proof on pinned ArcadeDB: late/ambiguous writes, staged distractors, long reader, replacement/cancel/GC, dependency invalidation, crash. Independent active-only oracle; no post-filter-only top-k. Choose proven topology before production publication. |
-| S08.2 | C | Resolve initial supported source format and applicable locator/storage requirements; select and verify persistent blob backend behind interface; streaming/checksum, interrupted upload, isolation, immutability, retention and restore. Retain G020 namespace/seal and applicable first-format/storage prerequisites. |
-| S08.3 | H | Implement narrow versioned KU/type/representation/evidence and capability contribution contracts with first real built-in importer declaration, compatible input/output contract, pinned version and actual admin-governed availability. Disabling prevents new use; no dynamic package installer or broad SDK. Confirm proposed per-action metadata/defaults/roles. Actual DocumentCorpus create/organize, optional folders and compatible capability discovery; empty KU no job. Check document/dataset/report substitution without physical unused schemas. |
-| S08.4 | C | Real compatible importer UI and backend: authorized destination, actual file upload, effective versioned parser/processing configuration, immutable original, stable artifact/source/revision and staged typed structure/search representation, precise source locator. Initial simple Markdown candidate, settled before S08.2. Do not expose an import action as a usable end-to-end feature until S08.5 can publish and read it. Failed/staged material not readable as published; validate input/limits/checksum/parse, duplicate policy and durable processing. |
-| S08.5 | C | Seal, validate membership and atomically select published generation with fence/current grant/base head/outbox. First original and standard structure reader on the real library; authoritatively resolve evidence without producer. Test late writer, lost ack and denied access. Owner uses actual imported source. |
-| S08.6 | C | Replacement/withdrawal, duplicate confirmation, old active view until sealed switch, historical locator or honest tombstone, cleanup/pins and failure recovery. Concurrent replacement, cancel vs commit and stale dependency cases. |
-| S08.7 | C | Independent batch publication and actual Activity with legal pause/resume/cancel/retry, truthful counters/unknown ETA, restart/reconnect; combine S06 effect conformance and S08 real producers for applicable G015 evidence. Complete-package and advanced review cases remain at their consumers. |
+| S07.1 | C | Prove ArcadeDB per-collection namespace lifecycle, constraints, acknowledgement/retry, isolation and restore on the actual pinned release. |
+| S07.2 | C | Prove ClickHouse namespace lifecycle and safe readiness probe, cleanup/recovery/isolation. Both namespaces required for ready. |
+| S07.3 | H | Study actual small DOCX and PDF fixtures (native text, scanned/mixed pages, headings, tables, merged cells, repeated headers, references) plus a typed dataset and structured report. Specify canonical structure, original source locators, semantic granularity, coverage/uncertainty and parser/OCR selection criteria. Do not equate physical page with logical document or displayed table with dataset. |
+| S07.4 | C | Design the versioned logical and candidate physical graph: vertex/document/regular-edge types, field schemas and metadata, IDs, provenance, dependencies, direction/cardinality, index and traversal contracts. Map both DOCX/PDF plus contrasting dataset/report to graph, analytical storage and blob references. Derive representative queries and negative cases before building a schema. |
+| S07.5 | C | Execute real ArcadeDB schema/graph and cross-store probes. Validate type inheritance, index constraints, bidirectional adjacency, stable IDs, relation properties, graph granularity/degree, typed ClickHouse asset refs and exact row/cell resolution via core; no arbitrary cross-store or cross-collection joins. Measure alternatives, write schema and query evidence, independent expected results. Include replacement/invalid dependency scenarios. |
+| S07.6 | C | Execute full retrieval experiment on those fixtures: exact/filters, native BM25, dense, learned sparse, configurable hybrid/fusion, model rerank and bounded graph expansion. Verify actual query/API semantics and RU/EN profiles; use real approved encoders/reranker and independent scoring oracles where relevant. Select candidate indexing/retrieval topology, not a generic vector-store replacement. |
+| S07.7 | C | Prove verified immutable sealing and publication/search isolation for every mode, not merely post-filtering IDs. Active-only reference populations, staged/historical high-score distractors, lexical statistics, graph hidden endpoints, long readers, replacement/cancel/GC, late/ambiguous writes, coordinator crash and restart. Choose proven topology; any failed required mode blocks acceptance. Mandatory principal review of S07.4–7 before production knowledge schemas. |
+| S07.8 | C | Implement real collection creation and durable provisioning of both verified namespaces, owner metadata/sensitivity, atomic intent/enqueue, partial failure/retry/quarantine. Real Activity and collection state. |
+| S07.9 | C | Collection withdrawal/deletion, immediate revocation, publication fence and durable cleanup, restart/duplicate/partial cleanup. No resurrection or content leak. |
+| S07.10 | C | Safe catalog metadata, owner/admin preview, explicit user/team grants and revocation. No implicit admin content access. Grant/outbox atomic, authorized replay, stale session/SSE, restart. |
+| S07.11 | H | Real request/approve/deny/withdraw workflow through the same grant and notification authority; ordinary/admin browser journeys. Complete collection and access acceptance. |
 
-References: [G006](execution/goals/G006.md), [G020](execution/goals/G020.md), [G015](execution/goals/G015.md), docs 02–07/10/11, R01/R02/R05/R07, A03/A04/A05/A11 applicable subsets. No requirement to implement every format, SDK or analytics here. First ingestor is a versioned extension consumer of core services, not parsing hardwired into upload API; no broad plugin installer. Standard reader does not import the producer module. The first publication must be inspectable, not just a successful job.
+References: [knowledge model](02-KNOWLEDGE-MODEL.md), [graph engineering](10-ARCADEDB.md), [storage](03-STORAGE.md), [access](06-KNOWLEDGE-ACCESS.md), [knowledge acceptance](execution/KNOWLEDGE-ACCEPTANCE.md); R01/R02/R03/R05/R06/R10/R14 and applicable A01. Full advanced analytical operations remain at their consumers; the initial heterogeneous storage/graph proof is mandatory now.
 
-## S09 — Inspect, relate and retrieve (MS1)
+## S08 — Real DOCX and PDF knowledge
 
 | Task | Complexity | Outcome and acceptance |
 |---|---|---|
-| S09.1 | H | Core standard library/reader, exact revision and representation inspection, structural enumerate/coverage and authorized exact/lexical search, with baseline R02/R06 evidence for any exposed capability. Preserve task context, open another actual source and return; exact evidence navigation. One shared Knowledge Access API for user and future agent; no second search path. |
-| S09.2 | C | Resolve source-declared cross-document references against authorized published compatible targets only; missing/ambiguous stays unresolved. Typed relationships with method/origin/validation/lifecycle/dependencies and evidence; replacement immediately hides stale current edges. Bounded graphical neighborhood and accessible list with typed relation/evidence inspector, starting from actual selected object. Never render whole graph or introduce a graph editor. Choose component with real consumer evidence. |
-| S09.3 | H | Predeclare small RU/EN related-document corpus, expected evidence and quality/coverage criteria; evaluate exact/BM25, structural completeness, missing facts, contradictory sources, retrieval latency and denial/replacement. Record supported languages/profiles and limitations, not full R06 PASS. |
-| S09.4 | C | If owner requires semantic/cross-language discovery for initial MS2 (recommended), implement one verified compatible dense or other justified retrieval profile through the existing Gateway, versioned search generations and per-mode R02 isolation. Evaluate actual RU↔EN and degraded model path; do not require vectors for every object. If a necessary profile fails, record blocker/owner decision; no silent quality downgrade. Sparse/fusion/rerank expansion is capability-specific later. |
+| S08.1 | C | Select and verify blob backend behind interface using namespace/seal and DOCX/PDF format evidence: streaming/checksum, interrupted upload, isolation, immutability, retention, recovery/restore. Compare managed filesystem and proportionate self-hosted options. |
+| S08.2 | H | Implement the proven versioned common knowledge/type/representation/evidence schema and capability contracts. Real DocumentCorpus KU create/organize and optional folders; compatible DOCX and PDF ingestor declarations, version pins, admin-governed availability. Preserve heterogeneous contract mappings; no unused bulk analytical schemas or generic opaque knowledge. |
+| S08.3 | C | DOCX ingestor: authorized destination, real upload and staged typed structure, OOXML part/element and paragraph/table/cell locators, hierarchy, ordering, spans/merged cells, headers/footers as applicable, explicit references and parse coverage. Validate original checksum and immutable source/representation. |
+| S08.4 | C | Independent PDF ingestor into same compatible KU: native text and geometry, pages, reading order, table/layout extraction, scanned and mixed page OCR with precise page/bbox and coverage. Preserve original bytes; ambiguous extraction labeled, no fabricated structure. |
+| S08.5 | C | Actual search-generation builder for both producers: structured search passages, exact metadata/identifiers, lexical analyzer, dense/sparse profiles and index entries, versioned configs, durable batched model calls through Gateway. Keep source/representation/index separate; no mandatory embeddings for every object. Use verified index and seal topology. |
+| S08.6 | C | Validate membership/seal and atomically select published generations with current grant/fence/base head/outbox. First standard DOCX and PDF reader, exact source and parsed structure/evidence navigation independent of producer. Real import workflows become available only with valid end-to-end publication. Owner uses actual imported files. |
+| S08.7 | C | Replacement/withdrawal, duplicate confirmation, old active view until sealed switch, historical locator or honest tombstone, cleanup/pins, dependency invalidation, concurrent replace/cancel and failure recovery. |
+| S08.8 | C | Independent batch publication and actual Activity with legal pause/resume/cancel/retry, truthful counters/unknown ETA, restart/reconnect. Combine S06 effect conformance and real ingestion. Advanced complete-package and semantic review cases remain at their consumers. |
 
-References: docs 02/03/06/09/10/11; R01/R02/R05/R06/R07; A03/A07/A10/A11 applicable subsets. MS1 means real authorized publication, inspection, evidence and usable supported discovery, not generic document upload.
+References: [knowledge acceptance](execution/KNOWLEDGE-ACCEPTANCE.md), docs 02–07/10/11, R01/R02/R05/R07, A03/A04/A05/A07/A11 applicable subsets. Two independent built-in ingestors use core contracts; no parser hardwired into upload API and no producer module required by standard reader. Full specialized report semantics/analytic projection are separate from source-faithful ordinary table extraction. Unsupported extraction or degraded OCR remains explicit, not a silent success.
+
+## S09 — Full Knowledge Access Engine (MS1)
+
+| Task | Complexity | Outcome and acceptance |
+|---|---|---|
+| S09.1 | H | Authorized standard library/reader, exact revision and representation inspection, ordered enumerate, evidence navigation and exact/metadata/BM25 search with verified scope and coverage. Shared API for user and agents. |
+| S09.2 | C | Dense and learned-sparse retrieval over published compatible profile generations; actual query encoding through Gateway, RU/EN and mixed identifiers, per-mode search isolation. Validate dimensions, vocabulary, metrics and query/document prefixes. |
+| S09.3 | C | Configurable hybrid/fusion across lexical, dense and sparse legs; bounded reranking with verified model contract, score provenance, per-leg candidate/latency budgets and truthful degraded modes. Native ArcadeDB fusion where proven; specific fallback only on measured gap. |
+| S09.4 | C | Typed explicit intra-/cross-document links, source-declared reference resolution, missing/ambiguous unresolved, representation dependencies and replacement invalidation. Bounded native graph traversal/expansion integrated with discovery, accessible list and graphical neighborhood, edge metadata/evidence inspector. Demonstrate navigation from hit to source and related knowledge. |
+| S09.5 | H | Full initial retrieval acceptance: independently labeled DOCX/PDF RU/EN corpus with exact IDs, morphology, cross-language, structure, contradictions, absent facts and related-document queries. Compare individual legs, hybrid strategies, reranker and graph-assisted retrieval; report recall@k/MRR/nDCG, scope/leakage, latency/cost, profile/model versions, coverage, evidence and degraded-mode behavior. Verify current authorization/replacement/rebuild/restart. Owner-approved quality criteria before comparison. |
+
+References: [access contract](06-KNOWLEDGE-ACCESS.md), [graph research](10-ARCADEDB.md), [knowledge acceptance](execution/KNOWLEDGE-ACCEPTANCE.md); R01/R02/R05/R06/R07 and A03/A07/A10/A11 applicable subsets. All initial retrieval families are required; not every object needs a vector and not every query uses all legs. No unconditional downgrade to lexical-only milestone. Failed required capability blocks MS1/MS2 until resolved or explicitly changed by owner.
 
 ## S10 — Initial product agent services
 
@@ -124,7 +133,7 @@ References: docs 02/03/06/09/10/11; R01/R02/R05/R06/R07; A03/A07/A10/A11 applica
 | S10.4 | C | Integrate actual initial agent plugin runtime with one durable job authority, Gateway and governed tools, stable invocation/effect IDs, version pins, checkpoint/receipt/job reconciliation. Engine does not own security, admission or job status. |
 | S10.5 | C | R15-A conformance: actual authorized local/permitted cloud compatibility, malformed tools, budgets, cancellation, stale worker/concurrent resume, crashes, broker loss, replay, revocation, uncertainty and durable evidence/results. Record runtime-specific evidence here; final UI/replay/actual workload acceptance at S11. No premature full R15-A, full R15-B or advanced SDK acceptance. |
 
-References: [G025](execution/goals/G025.md), [agent runtime](19-AGENT-RUNTIME.md), docs 05/06/07/08; R15-A, applicable A02/A06/A12/A15. The first actual plugin is the consumer, not a generic runtime framework built in isolation.
+References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), [knowledge acceptance](execution/KNOWLEDGE-ACCEPTANCE.md); [agent runtime](19-AGENT-RUNTIME.md), docs 05/06/07/08; R15-A, applicable A02/A06/A12/A15. The first actual plugin is the consumer, not a generic runtime framework built in isolation.
 
 ## S11 — First useful knowledge agent (MS2)
 
@@ -132,7 +141,7 @@ References: [G025](execution/goals/G025.md), [agent runtime](19-AGENT-RUNTIME.md
 |---|---|---|
 | S11.1 | H | Actual Apps capability selection → Document Assistant plugin UI, explicit authorized scope, input, start/run and confirmed status. One collection may be exposed initially if agreed; shared contracts support independent multi-collection queries. Plugin owns chat layout/settings, no universal agent form. |
 | S11.2 | C | Persist answers and evidence/coverage, citation resolution and source companion while conversation survives switching. Current authorization, strictest lineage, replacement/tombstone and non-entailment distinctions. |
-| S11.3 | C | Reopen/reconnect durable sessions, cancel/close distinction, quotas/retention, current revocation and mixed workload admission. Complete applicable R15-A/G015/A05/A06 tests on actual runtime. |
+| S11.3 | C | Reopen/reconnect durable sessions, cancel/close distinction, quotas/retention, current revocation and mixed workload admission. Complete applicable R15-A/execution conformance/A05/A06 tests on actual runtime. |
 | S11.4 | H | Evaluate against independently predeclared single/multi-document facts, explicit links, conflicts, absent answers, supported RU/EN profiles and citations. Separate retrieval, evidence integrity, semantic support and model quality; record actual thresholds, costs and failures. Owner uses real app; accept only declared capabilities, not pilot readiness. |
 
 References: docs 05/06/08/09/13/19; R15-A, A07/A12/A14/A15 subsets. No generic chatbot success claim or broad format/semantic guarantee.
@@ -143,7 +152,7 @@ These are ordered feature groups, not fully planned implementation tasks. At S11
 
 | Next group | Complexity | Required outcomes |
 |---|---|---|
-| S12.1 | H | Independent compatible DOCX/Markdown producer into the same supported KU; prove standard retained read/search/evidence with producer disabled/removed, contract-version compatibility. |
+| S12.1 | H | Extend producer/consumer interoperability beyond the already independent DOCX/PDF ingestion: prove compatibility with additional version/producer, disable/uninstall, retained standard access and schema evolution. Markdown may be a later compatible source, not a prerequisite. |
 | S12.2 | C | Independent intra-/cross-document enricher over existing published representations, not reingestion. Evidence-bearing hypotheses, explicit review, incremental dependency invalidation on replacement. |
 | S12.3 | C | First heterogeneous document + typed dataset vertical (CSV candidate). Typed DataAsset and source row/column evidence, actual data viewer, exact scoped count/filter/limited compute via Data API with independent truth. Reuse shared publication, auth and plugin services. |
 | S12.4 | C | Cross-KU document/dataset relationships and compatible consumer/agent use of linked exact data and source evidence; preserve ambiguity and review. No clinical hardcoding, auto-merge or arbitrary joins. |
@@ -157,7 +166,7 @@ S12 deliberately brings actual heterogeneous interoperability forward immediatel
 
 ## Unchanged obligations and decision points
 
-- PostgreSQL controls identity, publication head, jobs, durable effects/reservations; ArcadeDB owns per-collection graph/native search; ClickHouse analytical values. Both collection namespaces required for readiness; G020 retains G005/G006/G010 and applicable format/storage prerequisites. No alternate authority or temporary direct inference.
+- PostgreSQL controls identity, publication head, jobs, durable effects/reservations; ArcadeDB owns per-collection graph/native search; ClickHouse analytical values; blob service immutable bytes and large canonical payloads. Both namespaces required for readiness. Blob backend selection follows proven namespace/seal and source-format requirements. No alternate authority or temporary direct inference.
 - Preserve verified sealed publication, active-only search population for each exposed mode, precise versioned evidence, current authorization, confidentiality and dependency membership. No complete logical target schema up front. Contrasting document, dataset and complex report are contract checks, not a mandate for three implementations before first value.
-- All former reference G scope, acceptance and applicable independent principal checks remain binding. R/A status is per tested capability. Full advanced format, multilingual/retrieval, compatibility, analytics, backup/restore and orchestration evidence remains required at its owning group. See [R/A gates](11-RESEARCH-ACCEPTANCE.md) and [foundation](../FOUNDATION.md).
-- Resolve exact owner choices at their first schema/behavior boundary: S01.3 identity and invitation binding/recovery; S07.3–6 catalog/sensitivity and mutation policy; S08.2–4 first source format, KU permissions/default precedence; S09.3–4 first retrieval/language quality; S11.1 initial scope. Technical details need evidence, not owner guesses. See [ADR-0008](../decisions/ADR-0008-DELIVERY-CONSOLIDATION.md) for proposed choices. No task can claim an unresolved policy is accepted.
+- All [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), [knowledge acceptance](execution/KNOWLEDGE-ACCEPTANCE.md), [R/A gates](11-RESEARCH-ACCEPTANCE.md) and applicable independent principal checks remain binding. Evidence is per tested capability. Full advanced formats, compatibility, analytics, backup/restore and orchestration evidence remain required at their owning group.
+- Identity decision: username/password, optional contact email, single-use admin-assigned invitations with optional login binding, manual delivery without mandatory SMTP. DOCX/PDF and full search scope are settled. Remaining choices at their first schema/behavior boundary: identity normalization/expiry/recovery mechanisms (S01.3); catalog/sensitivity and mutation policy (S07.8–11); KU permissions/default precedence (S08.2); measured profile/quality thresholds (S09.5); initial agent scope (S11.1). Technical details need evidence, not owner guesses.
