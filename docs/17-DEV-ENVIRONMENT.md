@@ -24,3 +24,11 @@ At each UI gate provide actual reachable preview URL (not just screenshots), cur
 
 ## Private test resources
 Mount `test-corpus/` read-only where required by local test containers; mount only necessary subsets and do not include it in Docker build contexts, images or published artifacts. Keep derived evidence in ignored `test-corpus-results/` or dedicated private test volumes. Separate test collections from live preview collections; do not delete the original corpus during cleanup. Enforce docs/18-PRIVATE-TEST-CORPUS.md.
+
+## Clean Linux checkout
+
+Use a local Linux Docker daemon with Compose v2-style commands and BuildKit, plus `make`, Git, `ip` and `ss` (iproute2). Check the Docker context and fixed ports before launch. The managed backend reaches the verified PostgreSQL container bridge directly from the host; a remote Docker context, a Docker VM that hides bridge addresses, or a rootless setup that cannot route to the container IP does not satisfy this path. Use a supported Linux VM/host in that case, not published database ports or a second lifecycle. Use `.python-version` and `.node-version`, then `uv sync --locked` and `npm ci`; retain the lockfiles. If `uv python install` cannot find the exact release, check the installed uv download catalog and obtain a release that knows the pin. A per-checkout installation under ignored `.local/` is sufficient; put the chosen tools on `PATH` when calling Make. No copy of another checkout's credentials or volumes is needed.
+
+The existing LAN preview default is for a trusted network only. On a host whose LAN has not been approved, run `export KS_RAG_PREVIEW_SCOPE=local` before managed commands to bind Vite on both preview/test ports to IPv4 loopback, without exposing either API or changing ports. Keep the same scope on subsequent launches. To change it, first use the managed `make dev-down` on the owned preview, then start with the other scope. Record the actual origin locally and confirm the listener with `ss`; loopback verification is not owner-device LAN evidence.
+
+Compose operations use the physical checkout as their working directory even when the checkout was opened through a symlink. Existing containers created through an alias are accepted only if it resolves to this checkout and the Compose file labels are exactly the expected files in order.

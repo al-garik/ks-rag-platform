@@ -44,6 +44,8 @@ def run(args: list[str], *, check: bool = True, capture: bool = False, **kwargs:
             key: value for key, value in os.environ.items()
             if not key.startswith(("POSTGRES_", "CLICKHOUSE_")) and key != "ARCADEDB_ROOT_PASSWORD"
         }
+        # Go may use an inherited logical PWD even when subprocess cwd is physical.
+        kwargs["env"]["PWD"] = str(ROOT)
     return subprocess.run(
         args,
         cwd=ROOT,
@@ -194,9 +196,18 @@ def check_port(port: int, host: str) -> None:
             raise LifecycleError(f"fixed port {port} on {host} is unavailable; no fallback port will be used.\nListener: {listeners}")
 
 
+def frontend_host() -> str:
+    scope = os.environ.get("KS_RAG_PREVIEW_SCOPE", "trusted-lan")
+    if scope == "local":
+        return "127.0.0.1"
+    if scope == "trusted-lan":
+        return "0.0.0.0"
+    raise LifecycleError("KS_RAG_PREVIEW_SCOPE must be local or trusted-lan")
+
+
 def check_ports(names: list[str]) -> None:
     for name in names:
-        host = "0.0.0.0" if name in ("frontend", "test_frontend") else "127.0.0.1"
+        host = frontend_host() if name in ("frontend", "test_frontend") else "127.0.0.1"
         check_port(PORTS[name], host)
 
 
@@ -263,16 +274,24 @@ def compose_snapshot(project: str) -> list[dict[str, Any]]:
 
 
 def validate_project_ownership(project: str, rows: list[dict[str, Any]]) -> None:
-    expected_files = [str(ROOT / "compose.yaml")]
-    if project == TEST_PROJECT:
-        expected_files.append(str(ROOT / "compose.test.yaml"))
-    expected_config_files = ",".join(expected_files)
+    names = ("compose.yaml", "compose.test.yaml") if project == TEST_PROJECT else ("compose.yaml",)
+    expected_files = ",".join(str(ROOT / name) for name in names)
     for row in rows:
         labels = container_labels(row)
+        folder = Path(labels.get("com.docker.compose.project.working_dir", ""))
+        same_checkout = False
+        if folder.is_absolute():
+            try:
+                same_checkout = folder.resolve(strict=True) == ROOT
+            except (OSError, RuntimeError):
+                pass
+        # Accept the exact expected config list under a verified symlink alias;
+        # keep the list ordered and do not split on commas in a checkout path.
+        alias_files = ",".join(str(folder / name) for name in names)
         if (
             labels.get("com.docker.compose.project") != project
-            or labels.get("com.docker.compose.project.working_dir") != str(ROOT)
-            or labels.get("com.docker.compose.project.config_files") != expected_config_files
+            or not same_checkout
+            or labels.get("com.docker.compose.project.config_files") not in (expected_files, alias_files)
         ):
             raise LifecycleError(
                 f"refusing to manage container {row.get('Names', row.get('ID', 'unknown'))}: "
@@ -648,7 +667,7 @@ def start_app_processes(*, test: bool = False, on_start: Any = None, profile: st
     check_ports([backend_name, frontend_name])
     frontend_script = "dev:test" if test else "dev"
     frontend_command = [
-        "npm", "run", frontend_script, "--", "--host", "0.0.0.0", "--strictPort", "--port", str(frontend_port),
+        "npm", "run", frontend_script, "--", "--host", frontend_host(), "--strictPort", "--port", str(frontend_port),
     ]
     target = managed_postgres(TEST_PROJECT if test else DEV_PROJECT)
     records: dict[str, dict[str, Any]] = {}
@@ -657,10 +676,13 @@ def start_app_processes(*, test: bool = False, on_start: Any = None, profile: st
         if on_start:
             on_start(backend_name, records[backend_name])
         records[frontend_name] = start_process(frontend_name, frontend_command, app_environment(test), ROOT)
+        records[frontend_name]["frontend_host"] = frontend_host()
         if on_start:
             on_start(frontend_name, records[frontend_name])
         wait_api_health(backend_port)
         wait_api_health(frontend_port)
+        if frontend_host() == "127.0.0.1" and not owns_frontend_listener(records[frontend_name], host="127.0.0.1"):
+            raise LifecycleError("new frontend listener is not verified as loopback-only")
         for name, record in records.items():
             if not reconcile_process_identity(record):
                 raise LifecycleError(f"cannot verify the live {name} process identity after readiness")
@@ -719,12 +741,14 @@ def process_health(record: dict[str, Any]) -> str:
     return "healthy" if api_health_ok(int(record["port"])) else "process up, endpoint unhealthy"
 
 
-def owns_frontend_listener(record: dict[str, Any]) -> bool:
+def owns_frontend_listener(record: dict[str, Any], *, host: str | None = None) -> bool:
     owners = owned_group_members(int(record["pgid"]))
     listeners = run(["ss", "-H", "-ltnp", f"sport = :{record['port']}"], check=False, capture=True)
     if not owners or listeners.returncode or not listeners.stdout.strip():
         return False
     for listener in listeners.stdout.splitlines():
+        if host is not None and listener.split(maxsplit=4)[3:4] != [f"{host}:{record['port']}"]:
+            return False
         pids = {int(pid) for pid in re.findall(r"\bpid=(\d+)", listener)}
         if not pids or not pids.issubset(owners):
             return False
@@ -756,6 +780,13 @@ def dev_up(args: argparse.Namespace) -> None:
     previous_project = data.get("projects", {}).get(DEV_PROJECT, {})
     use_valkey = args.with_valkey or previous_project.get("queue_candidate_opt_in", False)
     active = {key: value for key, value in processes.items() if not key.startswith("test_")}
+    host = frontend_host()
+    if "frontend" in active:
+        recorded_host = active["frontend"].get("frontend_host", "0.0.0.0")
+        if recorded_host != host:
+            raise LifecycleError("recorded preview scope differs; use managed dev-down before switching")
+        if host == "127.0.0.1" and api_health_ok(PORTS["frontend"]) and not owns_frontend_listener(active["frontend"], host=host):
+            raise LifecycleError("live preview is not verified as loopback-only")
     frontend_only = set(active) == {"frontend"} and frontend_is_live(active["frontend"])
     if dev_processes_healthy(active) or frontend_only:
         rows = compose_snapshot(DEV_PROJECT)
@@ -790,7 +821,9 @@ def dev_up(args: argparse.Namespace) -> None:
                 data["processes"].pop("backend")
                 write_ledger(data)
                 raise
-        data["origin"] = data.get("origin") or f"http://{local_origin_ip()}:{PORTS['frontend']}"
+        if host == "127.0.0.1" or not data.get("origin"):
+            origin_host = host if host == "127.0.0.1" else local_origin_ip()
+            data["origin"] = f"http://{origin_host}:{PORTS['frontend']}"
         data["commit"] = git_commit()
         data["updated_at"] = int(time.time())
         write_ledger(data)
@@ -814,9 +847,10 @@ def dev_up(args: argparse.Namespace) -> None:
             data["commit"] = git_commit()
             write_ledger(data)
 
-        records = start_app_processes(on_start=persist_process)
+        start_app_processes(on_start=persist_process)
         data["commit"] = git_commit()
-        data["origin"] = f"http://{local_origin_ip()}:{PORTS['frontend']}"
+        origin_host = host if host != "0.0.0.0" else local_origin_ip()
+        data["origin"] = f"http://{origin_host}:{PORTS['frontend']}"
         data["updated_at"] = int(time.time())
         write_ledger(data)
     except BaseException:
