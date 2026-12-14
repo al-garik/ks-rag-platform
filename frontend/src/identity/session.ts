@@ -1,0 +1,177 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { identity, IdentityError, type Credentials, type Snapshot } from './api'
+
+type Notice = 'sessionEnded' | 'signedOut' | 'sessionNotEstablished'
+type State =
+  | { kind: 'checking'; signingOut?: boolean }
+  | { kind: 'anonymous'; notice?: Notice }
+  | { kind: 'ready'; snapshot: Snapshot }
+  | { kind: 'unavailable'; logoutUnconfirmed?: boolean }
+
+const OBSERVE_MS = 20_000
+const ACTIVITY_MS = 15_000
+
+export function useSession() {
+  const [state, setState] = useState<State>({ kind: 'checking' })
+  const current = useRef<State>(state)
+  const check = useRef<AbortController | null>(null)
+  const touch = useRef<AbortController | null>(null)
+  const mutation = useRef(false)
+  const invalidated = useRef(false)
+  const loginAccepted = useRef(false)
+  const channel = useRef<BroadcastChannel | null>(null)
+  const lastTouch = useRef(-Infinity)
+  const wasSignedIn = useRef(false)
+  const stillMounted = useRef(false)
+
+  const apply = useCallback((next: State) => {
+    current.current = next
+    setState(next)
+  }, [])
+
+  const stopReads = useCallback(() => {
+    check.current?.abort()
+    touch.current?.abort()
+    check.current = touch.current = null
+  }, [])
+
+  const verify = useCallback(async (conceal = false) => {
+    if (!stillMounted.current) return
+    if (mutation.current) {
+      if (conceal) invalidated.current = true
+      return
+    }
+    if (conceal) {
+      stopReads()
+      apply({ kind: 'checking' })
+    } else if (check.current) return
+    const controller = new AbortController()
+    check.current = controller
+    try {
+      const value = await identity.account(controller.signal)
+      if (controller.signal.aborted) return
+      if (current.current.kind !== 'ready' || current.current.snapshot.csrf !== value.csrf) {
+        lastTouch.current = -Infinity
+      }
+      loginAccepted.current = false
+      wasSignedIn.current = true
+      apply({ kind: 'ready', snapshot: value })
+    } catch (error) {
+      if (controller.signal.aborted) return
+      if (error instanceof IdentityError && error.kind === 'unauthenticated') {
+        const previous = current.current
+        const notice = loginAccepted.current ? 'sessionNotEstablished'
+          : previous.kind === 'anonymous' ? previous.notice : wasSignedIn.current ? 'sessionEnded' : undefined
+        loginAccepted.current = false
+        wasSignedIn.current = false
+        apply({ kind: 'anonymous', notice })
+      } else {
+        apply({ kind: 'unavailable' })
+      }
+    } finally {
+      if (check.current === controller) {
+        check.current = null
+        if (!document.hidden) delete document.documentElement.dataset.sessionHidden
+      }
+    }
+  }, [apply, stopReads])
+
+  useEffect(() => {
+    stillMounted.current = true
+    void verify()
+    // Cross-tab messages are only invalidation hints. Always consult current server authority.
+    let bus: BroadcastChannel | null = null
+    try { bus = new BroadcastChannel('ks-workbench-session') } catch { /* focus/poll fallback */ }
+    channel.current = bus
+    if (bus) bus.onmessage = () => { void verify(true) }
+    const hide = () => {
+      document.documentElement.dataset.sessionHidden = ''
+      stopReads()
+    }
+    const restore = () => {
+      if (current.current.kind !== 'unavailable' || !current.current.logoutUnconfirmed) void verify()
+    }
+    const visibility = () => { if (document.hidden) hide(); else restore() }
+    window.addEventListener('focus', restore)
+    window.addEventListener('online', restore)
+    window.addEventListener('pagehide', hide)
+    window.addEventListener('pageshow', restore)
+    document.addEventListener('visibilitychange', visibility)
+    const timer = window.setInterval(() => {
+      // Passive checks never call the activity endpoint, including in an idle visible tab.
+      if (!document.hidden && current.current.kind === 'ready') void verify()
+    }, OBSERVE_MS)
+    return () => {
+      stillMounted.current = false
+      stopReads()
+      channel.current = null
+      bus?.close()
+      window.clearInterval(timer)
+      window.removeEventListener('focus', restore)
+      window.removeEventListener('online', restore)
+      window.removeEventListener('pagehide', hide)
+      window.removeEventListener('pageshow', restore)
+      document.removeEventListener('visibilitychange', visibility)
+    }
+  }, [stopReads, verify])
+
+  const signIn = useCallback(async (credentials: Credentials) => {
+    if (mutation.current) throw new IdentityError('unavailable')
+    mutation.current = true
+    stopReads()
+    try {
+      await identity.login(credentials)
+      loginAccepted.current = true
+      channel.current?.postMessage('changed')
+    } finally {
+      mutation.current = false
+      const reconcile = invalidated.current
+      invalidated.current = false
+      // Always recheck the cookie that actually won, even after a failed login if another tab changed it.
+      if (loginAccepted.current || reconcile) await verify(reconcile)
+    }
+  }, [stopReads, verify])
+
+  const signOut = useCallback(async () => {
+    if (mutation.current || current.current.kind !== 'ready') return
+    const { csrf } = current.current.snapshot
+    mutation.current = true
+    stopReads()
+    apply({ kind: 'checking', signingOut: true })
+    let reconcile = false
+    try {
+      await identity.logout(csrf)
+      wasSignedIn.current = false
+      channel.current?.postMessage('changed')
+      apply({ kind: 'anonymous', notice: 'signedOut' })
+      if (!document.hidden) delete document.documentElement.dataset.sessionHidden
+      reconcile = invalidated.current
+    } catch (error) {
+      if (error instanceof IdentityError && error.kind === 'unauthenticated') reconcile = true
+      else {
+        channel.current?.postMessage('changed')
+        apply({ kind: 'unavailable', logoutUnconfirmed: true })
+      }
+    } finally {
+      mutation.current = false
+      invalidated.current = false
+      if (reconcile) await verify()
+    }
+  }, [apply, stopReads, verify])
+
+  const activity = useCallback((trusted: boolean) => {
+    if (!trusted || document.hidden || Object.hasOwn(document.documentElement.dataset, 'sessionHidden')
+        || mutation.current || current.current.kind !== 'ready' || touch.current
+        || performance.now() - lastTouch.current < ACTIVITY_MS) return
+    lastTouch.current = performance.now()
+    const controller = new AbortController()
+    touch.current = controller
+    const { csrf } = current.current.snapshot
+    void identity.activity(csrf, controller.signal).catch(() => {
+      if (!controller.signal.aborted && current.current.kind === 'ready'
+          && current.current.snapshot.csrf === csrf) void verify(true)
+    }).finally(() => { if (touch.current === controller) touch.current = null })
+  }, [verify])
+
+  return { state, verify, signIn, signOut, activity }
+}

@@ -46,12 +46,16 @@ export default defineConfig(({ mode }) => {
   const isTest = mode === 'test'
   const frontendPort = isTest ? 5174 : 5173
   const backendPort = isTest ? 8081 : 8080
+  const pagePolicy = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }
   return {
     plugins: [guardIdentityRequests(), react()],
     server: {
       host: '0.0.0.0',
       port: frontendPort,
       strictPort: true,
+      headers: pagePolicy,
+      // Do not turn the managed checkout (runtime state, corpus, test fixtures) into a static root.
+      fs: { allow: ['index.html', 'frontend/src', 'node_modules', 'public'] },
       proxy: {
         '/api': {
           target: `http://127.0.0.1:${backendPort}`,
@@ -63,6 +67,7 @@ export default defineConfig(({ mode }) => {
       host: '0.0.0.0',
       port: frontendPort,
       strictPort: true,
+      headers: pagePolicy,
     },
     build: {
       outDir: 'dist',

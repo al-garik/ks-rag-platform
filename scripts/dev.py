@@ -1018,6 +1018,8 @@ def run_test_slot(command: list[str], *, browser: bool, lock_fd: int, postgres_a
         if browser:
             wait_api_health(5174)
         env = {**os.environ, "KS_RAG_RUN_S012": "1" if postgres_acceptance else "0"}
+        if browser:
+            env = {**postgres_environment(True, target, profile), **identity_environment(True)}
         status = run_test_command(command, env, lock_fd)
         if status:
             raise LifecycleError(f"test command failed with exit status {status}: {shlex.join(command)}")
@@ -1093,7 +1095,11 @@ def test_s011(args: argparse.Namespace) -> None:
 
 
 def test_e2e(args: argparse.Namespace) -> None:
-    command = ["npm", "run", "test:e2e"]
+    if os.environ.get("RAG_IDENTITY_QUARANTINE", "0") != "0":
+        raise LifecycleError("managed identity is quarantined; Workbench browser tests not run")
+    # This command owns the isolated test slot only; do not enable or change the preview.
+    os.environ.update(KS_RAG_ENABLE_MANAGED_IDENTITY="1", KS_RAG_PREVIEW_SCOPE="local")
+    command = ["uv", "run", "--locked", "python", "tests/s022_workbench_fixture.py"]
     run_test_slot(command, browser=True, lock_fd=args.lifecycle_fd)
 
 

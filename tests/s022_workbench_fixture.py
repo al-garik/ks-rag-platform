@@ -1,0 +1,81 @@
+"""Issue setup through the real service on the managed disposable E2E database only."""
+
+import asyncio
+import json
+import os
+import secrets
+import shutil
+import sys
+import uuid
+from pathlib import Path
+
+from sqlalchemy import text
+
+# This script can only use the isolated profile provisioned by scripts/dev.py test-e2e.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from backend.app.identity.crypto import NativeBudget  # noqa: E402
+from backend.app.identity.service import Identity  # noqa: E402
+from backend.app.identity.transport import load_identity_settings  # noqa: E402
+from backend.app.postgres import dispose, load_managed_postgres  # noqa: E402
+from backend.app.schema import migration_config, schema_head  # noqa: E402
+
+ORIGIN = "http://127.0.0.1:5174"
+
+
+async def run():
+    policy, directory, times = load_identity_settings()
+    if policy.profile != "managed-test" or policy.origin != ORIGIN or not os.environ.get("RAG_TEST_POSTGRES_PROFILE"):
+        raise RuntimeError("requires the isolated managed Workbench slot")
+    chromium = shutil.which("chromium")
+    if not chromium:
+        raise RuntimeError("Chromium is required")
+    engine = load_managed_postgres().engine(migration=True)
+    budget = NativeBudget(directory)
+    try:
+        identity = Identity(engine, schema_head(migration_config()), budget, times)
+        installation, status = await identity.operator_status()
+        if status != "uninitialized":
+            raise RuntimeError("fixture must start uninitialized")
+        proof = await identity.arm(installation, uuid.uuid4(), "initial-setup")
+        password = secrets.token_urlsafe(24) + " é У  "
+        child = await asyncio.create_subprocess_exec(
+            "node", "frontend/tests/e2e/workbench.mjs", stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE, env={**os.environ, "DEBUG": ""},
+        )
+        try:
+            child.stdin.write((json.dumps(dict(proof=proof, password=password, chromium=chromium)) + "\n").encode())
+            await child.stdin.drain()
+            async for line in child.stdout:
+                if line == b"expire-session\n":
+                    # Nothing runs against preview: this fault changes only the disposable test DB.
+                    async with engine.begin() as conn:
+                        result = await conn.execute(text("UPDATE identity_session SET idle_until=clock_timestamp()-interval '1 second'"))
+                        if result.rowcount != 1:
+                            raise RuntimeError("expected one session to expire")
+                    child.stdin.write(b"expired\n")
+                    await child.stdin.drain()
+                else:
+                    raise RuntimeError("unknown Workbench fixture command")
+            status = await child.wait()
+            if status:
+                return status
+            for name in ("test_frontend.log", "test_backend.log"):
+                log = directory / "logs" / name
+                if log.is_file() and any(value in log.read_text() for value in (proof, password)):
+                    raise RuntimeError("protected test input appeared in a managed log")
+            return 0
+        finally:
+            if child.returncode is None:
+                child.terminate()
+                await child.wait()
+    finally:
+        await budget.close()
+        await dispose(engine)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(asyncio.run(run()))
+    except Exception:
+        # Do not let a driver or transport diagnostic echo fixture values.
+        sys.exit("Workbench fixture failed; check managed slot, dependencies and browser result.")
