@@ -1,39 +1,28 @@
-# Knowledge & Research Platform — founding design
+# Knowledge & Research Platform
 
-**Baseline 0.6 · 2026-12-11 · English · for Codex/Superpowers**
+A self-hosted, domain-independent environment for organizing, enriching and using heterogeneous knowledge through standard access, specialized applications and agents.
 
-Start with [product context](docs/PRODUCT-CONTEXT.md) and [FOUNDATION.md](FOUNDATION.md), then read all documents below for initial planning; later goals use targeted contract reads. This is a product and architecture baseline, not a claim that the system is implemented. The original conversation and RAG-PLAN are background, not competing specifications. This baseline incorporates the later user decisions and explicitly marks remaining engineering hypotheses.
+## Current development state
+
+G000 architecture and G001/G002 technical environment are accepted within their recorded evidence. The live application currently has only the technical health scaffold; product features and visual acceptance are pending. Do not revive retired G003/G004/G026/G027. See [execution ledger](docs/execution/INDEX.md) and [current task](docs/execution/CURRENT.md).
+
+## Start here
 
 | Document | Responsibility |
 |---|---|
-| [FOUNDATION](FOUNDATION.md) | Mission, mandatory invariants, decision authority |
-| [Product behavior](docs/01-PRODUCT.md) | User flows, collection/KU behavior, permissions |
-| [Knowledge model](docs/02-KNOWLEDGE-MODEL.md) | Entities, identity, revisions, relations, evidence |
-| [Storage and publication](docs/03-STORAGE.md) | Physical ownership, atomic visibility, restore |
-| [Report tables](docs/04-REPORT-TABLES.md) | Layout, semantic axes, observations, review |
-| [Plugins and enrichment](docs/05-PLUGINS.md) | SDK, workflow, interoperability, intra-document and cross-artifact links |
-| [Knowledge access](docs/06-KNOWLEDGE-ACCESS.md) | Search, traversal, computation, multilingual retrieval |
-| [Jobs and model scheduling](docs/07-EXECUTION.md) | Durable state, Valkey, realtime, quotas, global admission |
-| [Security and agents](docs/08-SECURITY-AGENTS.md) | Enforcement, tools, working files, governance |
-| [UX blueprint](docs/09-UX.md) | Real application foundation, screens, standard components |
-| [Production UI standard](docs/13-UI-STANDARD.md) | Mandatory visual, interaction and browser-review gates |
-| [Delivery workflow](docs/14-DELIVERY-WORKFLOW.md) | Fresh goals, reviews, commits and integration |
-| [Engineering model routing](docs/15-MODEL-ROUTING.md) | Existing global agents, cost-aware delegation and escalation |
-| [Test endpoint bootstrap](docs/16-TEST-ENDPOINTS.md) | Local secret-safe seed and persistent registry import |
-| [Development environment](docs/17-DEV-ENVIRONMENT.md) | Fixed ports, hot reload, managed runtime, live preview |
-| [Private test corpus](docs/18-PRIVATE-TEST-CORPUS.md) | Real-study fixtures, limited engineering access, safe testing |
-| [Agent runtime](docs/19-AGENT-RUNTIME.md) | Orchestration candidates, plugin configuration, durable execution and R15 |
-| [ArcadeDB engineering brief](docs/10-ARCADEDB.md) | Native features and required verification |
-| [Research and acceptance](docs/11-RESEARCH-ACCEPTANCE.md) | Experiments, gates, negative cases |
-| [Roadmap](docs/12-ROADMAP.md) | Incremental implementation and delivery |
-| [Decision ledger](docs/DECISIONS.md) | Accepted, provisional, open, rejected |
-| [Fixture study](research/FIXTURE-STUDY.md) | Actual supplied ksTFL inspection and simulated cases |
-| [References](research/REFERENCES.md) | Sources and verification limitations |
+| [AGENTS.md](AGENTS.md) | Short engineering entry point |
+| [Product context](docs/PRODUCT-CONTEXT.md) and [foundation](FOUNDATION.md) | Product, vocabulary, mandatory invariants |
+| [Roadmap](docs/12-ROADMAP.md) and [CURRENT](docs/execution/CURRENT.md) | Single ordered plan and next task |
+| [Decision ledger](docs/DECISIONS.md) | Accepted, provisional and unresolved decisions |
+| [Delivery workflow](docs/14-DELIVERY-WORKFLOW.md) and [model routing](docs/15-MODEL-ROUTING.md) | Work, reviews and local setup checks |
+| [UX](docs/09-UX.md), [visual specification](docs/ui/README.md), [frontend architecture](docs/ui/FRONTEND-ARCHITECTURE.md), [UI standard](docs/13-UI-STANDARD.md) | Real application implementation and acceptance |
 
-Use [AGENTS.md](AGENTS.md) as the engineering entry point. Copy only the documents into a new repository (no previous implementation is assumed). The fixture study records observations, not clinical validity. Source documents are not duplicated into this package; obtain authorized local copies before running fixture tests.
+## Detailed contracts — read as needed
 
-## Local setup before Codex
-Prepare the authorized endpoint seed and load credentials locally as described in [doc 16](docs/16-TEST-ENDPOINTS.md). Project `.codex/config.toml` uses existing global provider and agents with a proposed Luna default, three concurrent threads and Playwright MCP enabled. Verify effective configuration and model availability. G000 is accepted. Start the next planning session with its [execution ledger](docs/execution/INDEX.md) and follow [model routing](docs/15-MODEL-ROUTING.md). The managed lifecycle is delivered in G002. The seed importer is planned in G024.
+[Product behavior](docs/01-PRODUCT.md), [knowledge model](docs/02-KNOWLEDGE-MODEL.md), [storage/publication](docs/03-STORAGE.md), [report layout](docs/04-REPORT-TABLES.md), [plugins](docs/05-PLUGINS.md), [Knowledge Access](docs/06-KNOWLEDGE-ACCESS.md), [jobs/gateway](docs/07-EXECUTION.md), [security](docs/08-SECURITY-AGENTS.md), [ArcadeDB](docs/10-ARCADEDB.md), [research and acceptance](docs/11-RESEARCH-ACCEPTANCE.md), [agent runtime](docs/19-AGENT-RUNTIME.md).
 
-## Real-study test corpus
-Create `test-corpus/` at the repository root and place authorized research artifacts there before corpus-dependent goals. The directory is deliberately absent from the archive and ignored by Git. Keep private outputs in `test-corpus-results/` (also ignored), or a controlled ignored runtime volume. Agents must discover actual contents locally and follow [the private corpus policy](docs/18-PRIVATE-TEST-CORPUS.md). Codex and configured engineering subagents may inspect selected real content when necessary, including via cloud engineering models. Prefer local deterministic analysis, minimize disclosure and keep full private evidence local. Confidential runtime processing remains local-endpoint-only. Portable synthetic tests and private corpus tests are separate suites.
+## Local environment
+
+Use the managed G002 lifecycle (`make dev-up`, `make dev-status`, `make dev-down`) and fixed development ports 5173/8080; isolated tests use 5174/8081. Preserve one live owner preview. See [development environment](docs/17-DEV-ENVIRONMENT.md) for process ownership, hot reload and safe test isolation. See [endpoint configuration](docs/16-TEST-ENDPOINTS.md) for local secret loading and explicit future registry import. Product provider configuration is separate from Codex.
+
+Keep authorized private materials in ignored `test-corpus/`, outputs in `test-corpus-results/`, and originals read-only. Follow [corpus policy](docs/18-PRIVATE-TEST-CORPUS.md); do not commit private content or execute uploaded programs. Portable tests use safe synthetic fixtures. Technical evidence and research history do not establish current feature acceptance.

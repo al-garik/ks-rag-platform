@@ -1,5 +1,6 @@
-# Project overrides only. Keep the existing ksai-sub provider and global agents.
-model = "gpt-6-luna"
+# Project overrides only. Preserve existing ksai-sub provider and global configuration.
+# Proposed lead; S00 verifies the effective installed setup before implementation.
+model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 
 [features]

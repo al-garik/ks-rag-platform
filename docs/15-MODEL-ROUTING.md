@@ -1,25 +1,25 @@
-# Codex engineering model routing
+# Engineering agents and local setup
 
-Use project-scoped roles by default. Global policy, provider configuration, skills and agents remain available. Record the reason and supply explicit project context when a justified global exception is needed. A mandatory principal gate remains BLOCKED if the designated review cannot run.
+One primary Lead Engineer owns the entire current increment: product understanding, architecture, coding, integration and evidence. Proposed starting primary: `gpt-6.2-sol` medium; high only for genuinely complex work after explicit selection. This is a trial configuration, not evidence that a specific model fixes prior failures. Measure actual quality, latency, tokens and rework. Product agents are unrelated.
 
-| Assignment | Native project role | Alias | Effort |
-|---|---|---|---|
-| Product and user objectives | `ks_product_architect` | `gpt-6.1-terra` | high |
-| Architecture and failure contracts | `ks_system_architect` | `gpt-6.1-terra` | high |
-| UX design and independent rendered review | `ks_ux_architect` | `gpt-6.2-sol` | medium |
-| Knowledge semantics, access and evidence | `ks_knowledge_engineer` | `qwen4-max` | medium |
-| Plugin contributions and runtime integration | `ks_plugin_engineer` | `qwen4-max` | medium |
-| Substantial implementation and integration | `ks_senior_engineer` | `qwen4-max` | medium |
-| Bounded implementation | `ks_programmer` | `qwen3.8-flash` | medium |
-| Focused technical research | `ks_technical_researcher` | `qwen4-max` | medium |
-| Prescribed tests and hypotheses | `ks_test_runner` | `qwen3.8-flash` | medium |
-| Independent engineering and behavioral acceptance | `ks_quality_engineer` | `gpt-6-luna` | high |
-| Exceptional correctness-critical independent review | `ks_principal_reviewer` | `gpt-6.2-sol` | high |
+| Delegate | Alias / effort | Use |
+|---|---|---|
+| `ks_technical_researcher` | `qwen4-max` / medium | One bounded technical uncertainty, sources and reproducible proof |
+| `ks_test_runner` | `qwen3.8-flash` / medium | Prescribed independent test execution and observations |
+| `ks_quality_engineer` | `gpt-6-luna` / high | Fresh independent engineering and behavioral review before integration |
+| `ks_ux_architect` | `gpt-6.2-sol` / medium | Fresh rendered UX review for user-facing work; focused early critique when justified |
+| `ks_principal_reviewer` | `gpt-6.2-sol` / high | Designated correctness-critical gates (auth, credentials, publication, isolation, effects/fencing, etc.) |
 
-The primary coordinator uses explicit `gpt-6-luna` medium for normal goal execution and owns coordination, integration and delivery. Reserve Sol implementation for justified, authorized exceptions. Lightweight extraction can use `qwen-3.6-35b` after alias and capability discovery. Engineering provider setup is separate from product runtime configuration.
+No standing architecture committee or separate implementation delegation by default. The lead covers product, system, knowledge, extension and UX design responsibilities. Read-only focused specialist consultation may be used if necessary; no recursive delegation. Brief with original task, relevant product/contract paths, actual code/evidence, exact question and expected output. Do not silently override aliases/efforts. An unavailable mandatory review remains BLOCKED. Global configuration and roles are preserved; global delegates require a concrete reason and explicit project context. Historical role assignments in former goals/ADR/evidence are not current instructions.
 
-In active specs, Max implementation maps to Senior Engineer or the appropriate Knowledge or Plugin Engineer. Max research maps to Technical Researcher. Flash implementation maps to Programmer and prescribed execution to Test Runner. Independent Luna reviews map to Quality Engineer. Follow the collaborative architecture gate in AGENTS.md. Use Product, System and UX Architects on shared application design; use separate UX contexts for authoring and rendered acceptance. The configured UX role uses Sol medium; this is a role-specific assignment, not a general escalation of engineering models.
+## S00: verify effective setup before coding
 
-Brief delegates with the actual objective, AGENTS.md, product context, goal and applicable contract paths. Frontend engineering adds docs 09/13 and real API/state contracts. Backend engineering adds applicable docs 03/07/08, registry and migration contracts. Acceptance uses the original user/system objective and observable evidence. Use the smallest relevant team. Review instructions alone do not define a permission boundary.
+Use installed CLI/provider documentation and actual local configuration; do not assume advertised aliases, settings or support imply effective behavior. Keep the existing ksai-sub/LiteLLM provider, global instructions, approvals, credentials and project trust settings. Report sanitized observations only.
 
-Native role files live under `.codex/agents/` in this trusted project. Start a fresh context after role configuration changes. Historical role validation is retained outside the active design tree; verify actual aliases and invocation when needed. See [native configuration documentation](https://developers.openai.com/codex/subagents#custom-agents).
+- Confirm installed Codex version and config precedence (global/project/CLI), actual model routing and reasoning effort using provider metadata/usage where available. Do not claim evidence unavailable to the local observer. Verify proposed lead and five role aliases resolve and can complete representative bounded requests; no broad benchmark.
+- Verify Responses API tool call/result continuation and a native delegate result through the actual proxy. Check context limits/compaction behavior and meaningful accounting if observable. Distinguish provider failure, model limitation and task failure.
+- Exercise actual Exa/Context7/Playwright capabilities used by the project: one focused docs query each and a read-only browser inspection of the managed preview. Confirm browser tools can inspect rendered state and screenshots, not only source code. No new mock app or test server.
+- Inspect effective global AGENTS/skills and Superpowers workflows. Keep useful implementation/testing/review practices; resolve conflicting or duplicate planning loops by the smallest authorized project-level correction. Do not overwrite global files, secrets or provider settings. Record any remaining conflict requiring owner action.
+- Confirm G002 managed preview and isolated test setup remain intact. Record actual commands, results, evidence, costs where observable, corrections, limitations and next S01 task. Stop for owner confirmation before product implementation.
+
+No local runtime verification is asserted by the repository consolidation itself. If a necessary tool or model fails, diagnose the actual failure or request an explicit decision; do not silently substitute or lower a mandatory gate. After S00, measure effectiveness on real tasks and change routing only with evidence.
