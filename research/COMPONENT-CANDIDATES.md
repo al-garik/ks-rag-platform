@@ -15,4 +15,4 @@ Initial desk research found the following candidates. These are not installed/ve
 | Agent | Direct LangGraph leads staged R15; compare alternatives only on failed requirements. Keep platform authority and governed tool/model calls. |
 | Frontend | Keep React/Vite/Mantine. Specialized grid/graph/reader choice on actual consumer, commercial-use license and accessibility evidence. |
 
-[Technical evidence](TECHNICAL-EVIDENCE.md), [environment evidence](ENVIRONMENT-EVIDENCE.md), [source references](REFERENCES.md) and [actual report fixture study](FIXTURE-STUDY.md) provide additional technical material. Current roadmap owns timing; no gate is passed by a candidate recommendation.
+[Technical evidence](TECHNICAL-EVIDENCE.md), [environment evidence](ENVIRONMENT-EVIDENCE.md) and [source references](REFERENCES.md) provide additional technical material. Current roadmap owns timing; no gate is passed by a candidate recommendation.

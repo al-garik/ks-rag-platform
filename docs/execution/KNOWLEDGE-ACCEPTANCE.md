@@ -32,7 +32,7 @@ Technical requirements for the [roadmap](../12-ROADMAP.md), [graph and retrieval
 
 ## S07.3–6 — Heterogeneous graph and full retrieval research
 
-Follow [graph engineering contract](../10-ARCADEDB.md). Before production knowledge schema, deliver real executable pinned schema and query probes for typed vertex/document/regular-edge metadata, relationships and evidence, DOCX/PDF structure, dataset/report descriptors, exact cross-store resolution and all retrieval modes. Measure graph granularity, scope, generation isolation and actual operation semantics. Mandatory independent principal review of the schema, publication and retrieval safety. No generic chunk-only schema or physical cross-collection edges.
+Follow [graph engineering contract](../10-ARCADEDB.md). Before production knowledge schema, deliver real executable pinned schema and query probes for typed vertex/document/regular-edge metadata, relationships and evidence, first-format fidelity, contrasting heterogeneous representation contracts and logical references, exact cross-store resolution and all retrieval modes. Measure graph granularity, scope, generation isolation and actual operation semantics. Mandatory independent principal review of the schema, publication and retrieval safety. No generic chunk-only schema, fixed corpus taxonomy or physical cross-collection edges. Validate substitutions across unrelated domains, source encodings, semantic types and representation capabilities; no domain-specific changes to core identity, authority, publication or operation contracts.
 
 ## S07.7 — R02 publication and search-isolation research
 

@@ -17,6 +17,8 @@ Keep React, TypeScript, Vite/HMR, Mantine and FastAPI with the existing same-ori
 
 Organize source by responsibility as consumers arrive: application bootstrap/providers/routing, workbench shell and context state, shared UI/API primitives, feature modules (identity, people, registry, library, activity, agents). Features use public shared interfaces, not arbitrary sibling internals. Server authorization and policy never move into React. A plugin-owned view uses core context/API/feedback and shared tokens but defines its own task layout; no arbitrary remote frontend code or speculative SDK.
 
+Select readers, property fields, available actions and task layouts through actual compatible registered contracts and server capabilities. A media extension, object label or domain never selects a hardcoded core workspace class. Source-specific controls and specialized plugin interactions remain within the relevant feature module. Shared navigation, authorization, context and evidence references remain type-aware without imposing a fixed corpus taxonomy.
+
 ## Persistent interaction model
 
 Mount application providers and authenticated shell once for the signed-in session. Bootstrap/sign-in/invitation/recovery may use separate focused layouts. Preserve shell and unrelated open work while the active route changes. A workspace is a task instance, not a page or global collection variable. A supported URL identifies the current route/object; resolve it through current authorized server data. Routes do not confer access and are not the sole storage of session/work state.
