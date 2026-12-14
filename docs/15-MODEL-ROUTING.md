@@ -8,6 +8,20 @@ Freehand 0.1.5 in the current environment has no sandbox or command-approval gat
 
 Freehand does not inherit D32's limited Codex/configured-subagent permission to inspect selected private-corpus content. Access to `test-corpus/` and derived data remains prohibited from Freehand unless the owner explicitly authorizes it for that task; see [corpus policy](18-PRIVATE-TEST-CORPUS.md).
 
+## Freehand profile
+
+Use this profile when Freehand hosts the primary task. Routine implementation and task ownership stay with the Lead; focused research and test execution may use the listed roles. Mandatory independent reviews must each run in a fresh Freehand session, separate from the Lead and from one another. A model change or second role in the Lead session is not an independent review. The Codex routing below is unchanged.
+
+| Role | Freehand model | Use |
+|---|---|---|
+| Lead Engineer | `gpt-6.2-sol` | Accountable primary; routine task work, design, implementation, integration and evidence. |
+| Technical Researcher / Quality Engineer | `gpt-6-luna` | Bounded routine research; mandatory independent Quality review in a fresh session. |
+| Test Runner | `gpt-5.6-luna` | Prescribed test execution and observations; cannot accept its own work. |
+| UX Reviewer | `gpt-6.2-sol` | Fresh rendered UX review for user-facing work. |
+| Principal Reviewer | `gpt-6.3-astra` | Mandatory critical-gate review in a fresh session, separate from Lead and Quality review. |
+
+The Lead reconciles all session evidence and resolves findings. Keep the existing task scope, acceptance and stop gates; this profile changes only harness/model routing.
+
 One primary Lead Engineer owns the entire current increment: product understanding, architecture, coding, integration and evidence. Proposed starting primary: `gpt-6.2-sol` medium; high only for genuinely complex work after explicit selection. This is a trial configuration, not evidence that a specific model fixes prior failures. Measure actual quality, latency, tokens and rework. Product agents are unrelated.
 
 | Delegate | Alias / effort | Use |
