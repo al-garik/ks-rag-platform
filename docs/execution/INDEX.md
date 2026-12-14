@@ -7,7 +7,7 @@
 | Product and technical direction | Accepted requirements in [decisions](../DECISIONS.md), [foundation](../../FOUNDATION.md) and [operating baseline](../../decisions/BASELINE.md). No runtime knowledge/agent gate passed. |
 | Managed development environment | Accepted at `12b2b720522da0b5c568f1d99a560a1da19eb165`; actual owner-device LAN preview/HMR verified. Technical evidence below. |
 | Current application scaffold | Integrated at `6e7bc0c63562ccb944f017864decf69ede9e7fbd`, documented in `44d420414ce562b59663a66c642f66aaed0b9899`. Health scaffold only; no visual/product acceptance. |
-| S00.1 | Awaiting integration confirmation and actual local engineering verification. |
+| S00.1 | Consolidation integration authorized 2026-12-14; actual local engineering verification pending. Private corpus availability and safety checks pending locally. |
 | S01 onward | Planned, no new gates passed. |
 
 ## Verified technical baseline (recorded 2026-12-11–14)
