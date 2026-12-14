@@ -48,7 +48,11 @@ Follow [graph engineering contract](../10-ARCADEDB.md). Before production knowle
 - Resources: isolated stores, synthetic candidates, bounded fault injection.
 - Integration: result blocks publication and each affected ready-search leg only; does not block auth, shell or namespace provisioning.
 
-## S07.8–9 — Real collection provisioning and lifecycle
+## S07.8 — Modular architecture gate
+
+Use the five executable probes in [graph engineering](../10-ARCADEDB.md), against actual isolated pinned stores and candidate service contracts. Required: empty-collection simple and composite ingestion without a mandatory predefined KU tree, typed schema registration/version checks, independently invoked enrichment of published inputs, precise cross-store access and two independent consumers. Compare operation/query plans and costs, prove publication-unit/dependency isolation and substitution/removal, record candidate interfaces, tested limitations and principal verdict. No production schema until all required shared properties pass. Re-run affected seal/isolation checks if topology changes.
+
+## S07.9–10 — Real collection provisioning and lifecycle
 
 - Dependencies: ArcadeDB namespace proof, analytical namespace proof, identity services, Job Manager
 - Scope: collection provisioning/deletion domain saga across PostgreSQL, per-collection ArcadeDB and analytical namespace; own collection-specific idempotency, compensation/quarantine and readiness. Bind the lifecycle intent and Job Manager durable enqueue in one PostgreSQL transaction, then use Job Manager for job state, worker recovery and event delivery.
@@ -63,7 +67,7 @@ Follow [graph engineering contract](../10-ARCADEDB.md). Before production knowle
 ### Live workbench integration
 Deliver actual create/provision/retry/readiness in the existing application; add Library and collection settings only as real services become available. Follow boards 04/06 and docs 09/13; confirm creation fields, defaults, ordinary edit authority and policy transitions before implementation. No fake KUs, grant workflow or placeholder viewer. Both namespaces and Job Manager authority remain mandatory. Owner review of the real workflow and independent rendered ks_ux_architect review are required.
 
-## S07.10–11 — Safe catalog and collection access workflow
+## S07.11–12 — Safe catalog and collection access workflow
 
 - Dependencies: identity/authorization/egress policy agreed catalog/grant policy and applicable consumer denial evidence, identity services, collection lifecycle, Job Manager, people administration
 - Scope: safe discoverable catalog fields, in-app request/approval/denial/withdrawal, explicit user/team collection grants, owner/contributor/viewer distinction and revocation; publish access events through Job Manager's single authorized event/outbox/SSE service.
@@ -80,7 +84,7 @@ Extend the actual Library and admin Collection access views. Follow safe catalog
 
 ## S08.1 — Persistent blob-storage backend decision
 
-- Dependencies: managed environment, ArcadeDB namespace proof, publication and search-isolation proof and analytical namespace proof before blob selection, plus applicable ingestion-format/storage requirements settled before backend selection. Do not expand the narrow namespace gates into full analytics research. Any justified removal of these dependencies requires an evidence-backed owner-approved roadmap amendment.
+- Dependencies: managed environment, ArcadeDB namespace proof, publication and search-isolation proof and analytical namespace proof before blob selection, including S07.8 modularity evidence and applicable ingestion-format/storage requirements settled before backend selection. Do not expand the narrow namespace gates into full analytics research. Any justified removal of these dependencies requires an evidence-backed owner-approved roadmap amendment.
 - Scope: before ingestion depends on persistent blob storage, select a proportionate backend behind a stable storage interface. Evaluate a managed filesystem backend on the dedicated host as well as suitable self-hosted object-storage services. Compare required integrity/checksums, streaming and partial upload, immutable publication, cleanup/retention, backup/restore, access isolation, operations/resources, supported versions, licenses and free-edition limits.
 - Excludes: implementing ingestion or a storage adapter in this research goal; assuming an additional storage service is required; changing PostgreSQL, ArcadeDB or ClickHouse ownership.
 - Deliverables: reproducible comparison, recommendation and ADR recording interface responsibilities, backend, operational constraints, limitations and migration path.
@@ -91,8 +95,8 @@ Extend the actual Library and admin Collection access views. Follow safe catalog
 
 ## S06–S11 — Durable execution conformance and real Activity UI
 
-- Dependencies: identity services, collection lifecycle (real job producer for UI acceptance), Job Manager and job-fenced provider effects Job-bound Gateway extension (includes Model Gateway shared provider effects and provider uncertainty proof evidence).
-- Scope: verify Job Manager's sole Job Manager and Model Gateway/job-fenced provider effects job-bound provider effects with a bounded isolated technical workflow/fault harness. Implement or extend actual Activity/job detail UI over real collection lifecycle lifecycle jobs and later real ingestion. Own only applicable workflow/checkpoint conformance and common job interaction; no dummy user-facing workflow.
+- Dependencies: identity services, collection lifecycle (real job producer for UI acceptance), Job Manager and job-fenced Model Gateway (including provider uncertainty evidence).
+- Scope: verify the shared Job Manager and job-fenced Model Gateway effects with a bounded isolated technical workflow/fault harness. Implement or extend actual Activity/job detail UI over real collection lifecycle jobs and later real ingestion. Own only applicable workflow/checkpoint conformance and common job interaction; no dummy user-facing workflow.
 - Excludes: separate gateway, admission/reservation, provider effect ledger, job persistence/recovery, notification/SSE transport, production ingestion and agent execution.
 - Deliverables: durable execution conformance evidence plus actual Activity/job detail over real job records, legal supported commands, terminal history and authorized reconnect. Synthetic technical jobs exist only in the isolated test harness, never as product actions.
 - Acceptance: A05/A06 relevant slices. Demonstrate durable progress and confirmed execution state; waiting with reason for shared model capacity; pause only at safe execution boundaries; resume from durable checkpoint; cancellation and retry without duplicated effects; recovery after worker restart and browser disconnect; an old worker resuming after lease loss is rejected by Job Manager/Model Gateway fencing; provider success before checkpoint commit is recovered from Model Gateway's durable receipt without a duplicate effect; concurrent/stale commands rejected or reconciled; honest ETA range or explicit unknown; persistent terminal outcomes and accessible job history; reconnect and authorized event replay. Fake provider must observe capacity and effect IDs. No false success or ETA.
@@ -117,3 +121,7 @@ Use shared Activity/status patterns from board 09 ultrawide and docs 09/13. Veri
 Use approved administration interaction and settings patterns for real operator controls; preserve runtime policy ownership.
 
 Use docs 09/13, extend the actual existing authorized administration, and obtain owner review on the managed preview for consequential UI. No fixture routes or simulated success.
+
+## S08–S09 — Real modular knowledge capabilities
+
+Before exposing ingestion, prove actual registered capability selection, versioned schema contributions, no manual KU requirement for collection-level import, shared typed staging and verified seal/publication, original evidence and standard readers independent of producer. No placeholder plugin entry. Before accepting MS1, use real independently selectable DOCX/PDF and one limited independent typed-input capability, exact Data API access, independent enrichment and a small composite capability using the same services. Confirm required/optional roles, organization, publication boundaries, supported capabilities, actual UI and failure/recovery. Validate new compatible contribution discovery, source replacement and producer disablement through a consumer using only the actual shared access interface. Full general SDK, advanced analytics and unrestricted plugin composition are not implied. Applicable R07/A03/A04/A09/A10/A11 remain binding.

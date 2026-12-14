@@ -1,6 +1,6 @@
 # Agent runtime and orchestration
 
-Status: provisional design and mandatory research gate. This concerns product agents, not Codex engineering agents (doc 15). Prefer a proven self-hostable library over implementing an agent loop or graph executor from scratch. LangGraph OSS is the leading candidate; selective LangChain components and the self-hosted Deep Agents SDK are candidates for higher-level harnesses. Do not select a backend language solely for this dependency. If TypeScript is selected, examine LangGraph.js and Mastra; Pydantic AI is a credible Python alternative if its durability integration fits the existing execution architecture. Do not implement multiple engines merely to demonstrate abstraction. No mandatory LangSmith service, external tracing, hosted agent server, or additional workflow infrastructure. Verify exact releases, licenses, dependency footprint and API behavior. The final choice requires a focused ADR and passing R15.
+Status: provisional design and mandatory research gate. This concerns product agents, not Codex engineering agents (doc 15). Prefer a proven self-hostable library over implementing an agent loop or graph executor from scratch. LangGraph OSS is the leading candidate; selective LangChain components and the self-hosted Deep Agents SDK are candidates for higher-level harnesses. The accepted backend is Python; evaluate alternatives such as Pydantic AI only if a material required property fails. Do not implement multiple engines merely to demonstrate abstraction. No mandatory LangSmith service, external tracing, hosted agent server, or additional workflow infrastructure. Verify exact releases, licenses, dependency footprint and API behavior. The final choice requires focused evidence and staged R15 acceptance.
 
 ## Ownership and integration
 
@@ -17,9 +17,9 @@ A package declares stable agent ID/version, SDK and runtime compatibility, purpo
 
 Example configuration (illustrative, not final schema):
 ```yaml
-agent: report-validator
+agent: evidence-investigator
 version: 1.0.0
-workflow: validate_report
+workflow: investigate
 model_roles:
   planner: {profile_ref: research-planner}
   investigator: {profile_ref: research-worker}
@@ -33,8 +33,8 @@ limits:
   wall_seconds: 1800
   max_workspace_bytes: 10485760
 ui:
-  input_schema: report-validation-input-v1
-  result_view: report-validation-result-v1
+  input_schema: investigation-input-v1
+  result_view: investigation-result-v1
 ```
 Model roles resolve to registry profiles; no hardcoded provider secrets or model names. Validate compatibility, permitted overrides and required capabilities at launch. Persist immutable plugin version, configuration, resolved model identities and scope for a run; a model change is explicit and audited, not silent fallback across trust classes. Config can be hierarchical (agent defaults, admin profile, allowed user overrides); validate effective values and bounds. Nested agents share parent resource ceilings. Limit total fan-out, depth, time, tokens, tool calls and outputs globally; avoid parallel branches deadlocking on scarce endpoints.
 
@@ -46,8 +46,8 @@ LangGraph checkpoints can persist thread state and interrupts can resume a workf
 Pause is cooperative at safe boundaries; cancellation prevents new work and drains in-flight calls according to doc 07. Human interrupt maps to a persisted platform HITL task, not a blocking worker thread. Resume validates response schema, current grants, task version and duplicate submissions. Job events provide reconnectable sequence numbers and durable user-visible summaries; token deltas may be transient but finalized messages are persisted. Do not expose private model reasoning; emit observable actions, tool calls, results and concise progress. No invented percent/ETA for unbounded adaptive research.
 
 ## First two agents and evolution
-1. Knowledge assistant: bounded model/tool loop with explicit collection descriptions, verified available knowledge operations (initially search/read/lookup, supported structure/relationship traversal and evidence), final cited answer and partial result on budget exhaustion. Use a standard framework agent loop if it meets policy and recovery gates.
-2. Report/data investigator: explicit plan -> discover inputs -> branch per bounded validation task -> deterministic Data API query -> compare -> evidence assembly -> final answer; optional clarification/HITL, bounded retry, structured output. Distinguish reported value, recomputed value, method and discrepancy; no model arithmetic substituted for verified computation.
+1. Knowledge assistant: bounded model/tool loop with explicit collection descriptions, verified available knowledge operations (initially search/read/lookup, supported structure/relationship traversal, limited exact typed operations and evidence), final cited answer and partial result on budget exhaustion. Use a standard framework agent loop if it meets policy and recovery gates.
+2. Specialized evidence investigator: explicit plan -> discover inputs -> branch per bounded validation task -> deterministic Data API query -> compare -> evidence assembly -> final answer; optional clarification/HITL, bounded retry, structured output. Distinguish source assertion/value, exact computed value, method and discrepancy; no model arithmetic substituted for verified computation.
 3. Later adaptive deep research: evaluate Deep Agents harness for planning, context offload, subagents and summarization. Replace default filesystem/memory/tools with controlled adapters; disable shell and autonomous knowledge writes. Child results carry evidence IDs and limitations; no raw full-corpus propagation. Do not implement multi-agent swarm or generic planning language in baseline.
 
 Agent experiences may use shared session, progress, evidence and working-artifact primitives where useful. Each agent owns its specialized interaction and result presentation. Chat, forms, wizards and settings depend on the task. User can close browser, resume, cancel, review and inspect partial results. A graph visualization is optional and should depict actual execution, not imply a fixed path for adaptive agents.
@@ -58,7 +58,7 @@ Run a small reproducible spike before freezing agent SDK and before the first pr
 Mandatory scenarios: kill worker between tool effect and checkpoint, checkpoint and job update, before/after HITL; retry/reconnect without duplicated persisted results; concurrent resume fencing; queue/broker loss; restart and recover with pinned versions; grant revoked during pause or subagent; confidential model/tool and telemetry denial; two parallel agents plus ingestor share cap=1; cancellation with uncertain in-flight request; nested budgets and workspace quotas; malformed tool arguments and model without required capability; exact analytical result with resolved citations; bounded context and checkpoint size; cleanup/retention. Verify UI event replay and final state. A failed gate blocks production integration, not unrelated UI/admin work. No claim of tested runtime until actual evidence exists.
 
 ## Accepted staged R15 acceptance
-Initial and advanced runtime acceptance are separate; no technical test is implied by the delivery decision. A15 is correspondingly staged: initial runtime conformance versus full advanced conformance. R15-A selects the engine and proves a real bounded Q&A loop for MS2: pinned versions/license, current scope and grants on every call/replay, protected durable session/run/checkpoint state, effect receipts and fencing, restart/reconnect, cancellation and uncertain capacity, shared gateway/tool policy and egress, budgets/quotas/retention, malformed tools, bounded context, actual approved local and permitted cloud compatibility, evidence and final persisted outcomes. Use deterministic failure injection including crash between effect/checkpoint/job updates, concurrent resume, broker loss, revocation and shared admission with other workloads. Initial scope may use a single selected collection and one bounded model/tool loop; retain explicit scope and reauthorization contracts. No parallel children, HITL, analytics or nested budgets exposed unless separately validated. R15-B retains the remaining branching/parallel/HITL/nested-budget/analytic and full compatibility scenarios above before those capabilities and pilot. Record exact coverage and deferred tests; initial PASS is not full R15/A15 PASS. Do not freeze advanced SDK contracts based on the first agent alone.
+Initial and advanced runtime acceptance are separate; no technical test is implied by the delivery decision. A15 is correspondingly staged: initial runtime conformance versus full advanced conformance. R15-A selects the engine and proves a real bounded Q&A loop for MS2: pinned versions/license, current scope and grants on every call/replay, protected durable session/run/checkpoint state, effect receipts and fencing, restart/reconnect, cancellation and uncertain capacity, shared gateway/tool policy and egress, budgets/quotas/retention, malformed tools, bounded context, actual approved local and permitted cloud compatibility, evidence and final persisted outcomes. Use deterministic failure injection including crash between effect/checkpoint/job updates, concurrent resume, broker loss, revocation and shared admission with other workloads. Use explicitly selected collections with independent queries; a single-collection initial UI requires explicit owner agreement. Initial bounded model/tool loop includes the verified limited exact typed operations from S09.6; advanced analytics, parallel children, HITL and nested budgets require separate validation. Retain explicit scope and reauthorization contracts. R15-B retains the remaining branching/parallel/HITL/nested-budget/analytic and full compatibility scenarios above before those capabilities and pilot. Record exact coverage and deferred tests; initial PASS is not full R15/A15 PASS. Do not freeze advanced SDK contracts based on the first agent alone.
 
 ## Official sources (reviewed 2026-12-11)
 - https://docs.langchain.com/oss/python/langgraph/persistence
