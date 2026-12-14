@@ -1,21 +1,11 @@
 # Phase 0 / Phase 1 dependency graph
 
-Use this graph with the [goal specs](INDEX.md) and [ADR-0004](../../decisions/ADR-0004-EARLY-FUNCTIONAL-FOUNDATION.md). The [2026-12-11 decision](PHASE-0-1-PLAN-DECISION.md) records the historical arrangement. Goal specifications own detailed acceptance.
+Use this graph with the [goal specs](INDEX.md), [ADR-0004](../../decisions/ADR-0004-EARLY-FUNCTIONAL-FOUNDATION.md) and [ADR-0007](../../decisions/ADR-0007-LIVE-APPLICATION-DELIVERY.md). Retired design goals have no active edges. Goal specifications own detailed acceptance.
 
 ```mermaid
 flowchart TD
   G000 --> G001
   G001 --> G002
-  G001 --> G003
-  G002 --> G003
-  G002 --> G004["G004 Production Mantine shell on live environment status"]
-  G003 --> G004
-  G004 --> G026["G026 Proposed product interaction and visual blueprint"]
-  G026 --> G027["G027 Proposed production workbench foundation"]
-  G027 --> G011
-  G027 --> G013
-  G027 --> G015
-  G027 --> G018
   G001 --> G005
   G002 --> G005
   G005 --> G006
@@ -27,14 +17,13 @@ flowchart TD
   G002 --> G009
   G001 --> G010
   G002 --> G010
-  G004 --> G011["G011 Bootstrap, identity, sessions and invite redemption"]
+  G002 --> G011["G011 Real identity and first live workbench"]
   G009 --> G011
   G023 --> G011
   G005 --> G012
   G010 --> G012
   G011 --> G012
   G017 --> G012
-  G004 --> G013
   G009 --> G013
   G011 --> G013
   G012 --> G013
@@ -43,8 +32,8 @@ flowchart TD
   G018 --> G014["G014 Persistent model registry, credentials and admin UI"]
   G023 --> G014
   G009 --> G014
-  G004 --> G015["G015 Synthetic durable job vertical"]
-  G011 --> G015
+  G011 --> G015["G015 Durable execution conformance and real Activity UI"]
+  G012 --> G015
   G017 --> G015
   G022 --> G015
   G001 --> G016["G016 Shared Gateway and admitted durable provider effects"]
@@ -57,7 +46,6 @@ flowchart TD
   G009 --> G017
   G011 --> G017
   G023 --> G017
-  G004 --> G018["G018 User, invitation and team administration"]
   G011 --> G018
   G002 --> G019
   G002 --> G020
@@ -84,7 +72,7 @@ flowchart TD
 
 G020 also waits for applicable ingestion-format and storage requirements. G006 gates publication and affected search, while collection provisioning can proceed independently. G010 covers analytical namespace lifecycle only. The underlying G005–G010 research can proceed independently except where the graph indicates a dependency. A failed hypothesis can be valid research evidence and block the capability it tests.
 
-Owner-accepted ADR-0006 adds G026/G027 after G004 and before broad dependent UI implementation. The [MS2 delivery path](MS2-DELIVERY-PATH.md) specifies outcomes and remaining gates beyond this graph. Independent substrate and research remain independent. The early integrated milestone runs G004/G026/G027 plus G019/G023 and G009, then G011/G018, G014/G024 and G016/G021 with G008 gating G016. G016 owns the sole provider path and applies first to durable non-job candidate operations. G007/G017 are mandatory for G022. If R09/R14 evidence requires a shared durable job primitive even for non-job probes, make the relevant G007/G017 increment a prerequisite of G016 before activation. G017 remains sole Job Manager and authorized event/replay owner. G012/G013/G015 consume that authority. G025 owns the later Tool Registry. [Milestone acceptance](FOUNDATION-ACCEPTANCE.md)
+ADR-0007 retires the separate UI goals. G011 owns the first real workbench with actual identity, on G002; G018/G014 and actual collection/knowledge features extend it. No UI-only prerequisite. The [MS2 delivery path](MS2-DELIVERY-PATH.md) specifies outcomes and remaining gates. G019/G023 and G009 precede G011; G018, G014/G024 and G016/G021 retain their dependencies, including G008. G016 owns the sole provider path; if R09/R14 require the shared durable job primitive even for non-job probes, make the relevant G007/G017 increment a prerequisite before activation. G017 remains sole Job Manager/event authority. G012/G013/G015 consume it; G012 provides real job records for G015 UI acceptance, while isolated G015 harness work may run earlier. G025 owns the Tool Registry. [Milestone acceptance](FOUNDATION-ACCEPTANCE.md)
 
 ## Common per-goal execution rules
 

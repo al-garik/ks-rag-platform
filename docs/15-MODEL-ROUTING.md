@@ -22,4 +22,4 @@ In active specs, Max implementation maps to Senior Engineer or the appropriate K
 
 Brief delegates with the actual objective, AGENTS.md, product context, goal and applicable contract paths. Frontend engineering adds docs 09/13 and real API/state contracts. Backend engineering adds applicable docs 03/07/08, registry and migration contracts. Acceptance uses the original user/system objective and observable evidence. Use the smallest relevant team. Review instructions alone do not define a permission boundary.
 
-Native role files live under `.codex/agents/` in this trusted project. Start a fresh context after role configuration changes. See [final verification](execution/reviews/PRODUCT-ALIGNMENT.md) and [native configuration documentation](https://developers.openai.com/codex/subagents#custom-agents).
+Native role files live under `.codex/agents/` in this trusted project. Start a fresh context after role configuration changes. Historical role validation is retained outside the active design tree; verify actual aliases and invocation when needed. See [native configuration documentation](https://developers.openai.com/codex/subagents#custom-agents).

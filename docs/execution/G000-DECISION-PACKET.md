@@ -1,5 +1,8 @@
 # G000: Decisions and research gates
 
+> Historical record. [ADR-0007](../../decisions/ADR-0007-LIVE-APPLICATION-DELIVERY.md) supersedes any component showcase, prior UI goal or visual-baseline instruction. Technical evidence and decisions remain valid in their actual scope. Use the current ledger and docs 09/13 for live UI delivery.
+
+
 The owner approved P1-P5 with clarifications on 2026-12-11. [ADR-0001](../../decisions/ADR-0001-G000-OWNER-DECISION.md) records the controlling decision. This packet preserves the recommendations and dependencies presented at review. Physical topology, engine adoption and numeric operational targets remain evidence-gated. [Critical review](G000-ARCHITECTURE-REVIEW.md)
 
 ## Decisions for the owner
@@ -40,6 +43,6 @@ Reuse [existing research IDs and acceptance scenarios](../11-RESEARCH-ACCEPTANCE
 
 1. Deliver the first real vertical from [the roadmap](../12-ROADMAP.md#phase-1--working-application-foundation). Start with migrations, invite/bootstrap and login, then create and verify the collection namespaces, publish only approved catalog fields, and complete request/grant access for a second user. Test role denial, revocation and provision/retry failure on real integration services. A synthetic graph adapter does not fulfill real provisioning.
 2. In parallel where contracts allow, build the registry edit/validation flow and the durable synthetic job flow. Registry configuration, health and enablement are separate observable actions. Land the minimal gateway/admission first before live probes. Demonstrate idempotent seed import, conflict handling and secret rotation. Verify that a subsequent restart uses the persisted registry. Verify admission and crash recovery with a fake provider, then run opt-in smoke on authorized product endpoints.
-3. Exercise real reconnect and command confirmation across browser sessions. For each UI slice retain the same owner-accessible URL, build identity and actual browser artifacts. Keep unfinished knowledge/report/agent interactions in a development-only showcase. Phase 1 acceptance uses the applicable slice of A01/A02/A05/A06/A14. D23 still gates ready search, and R15/A15 gate dependent agent contracts and production agent behavior.
+3. Exercise real reconnect and command confirmation across browser sessions. For each UI slice retain the same owner-accessible URL, build identity and actual browser artifacts. Do not expose unfinished knowledge/report/agent interactions until their actual owning capability is implemented (ADR-0007). Phase 1 acceptance uses the applicable slice of A01/A02/A05/A06/A14. D23 still gates ready search, and R15/A15 gate dependent agent contracts and production agent behavior.
 
 In the next fresh planning session, turn the approved scope into bounded goals and order their dependencies. Start with G001 and the initial Design System and shell gates. Use the [delivery workflow](../14-DELIVERY-WORKFLOW.md) and the [owner decision](../../decisions/ADR-0001-G000-OWNER-DECISION.md).

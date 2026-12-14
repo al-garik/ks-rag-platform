@@ -1,5 +1,8 @@
 # G001 R12 Environment and Stack Decision Plan
 
+> Historical record. [ADR-0007](../../../decisions/ADR-0007-LIVE-APPLICATION-DELIVERY.md) supersedes any component showcase, prior UI goal or visual-baseline instruction. Technical evidence and decisions remain valid in their actual scope. Use the current ledger and docs 09/13 for live UI delivery.
+
+
 > **For agentic workers:** Use superpowers:executing-plans for this bounded research goal. Do not start application implementation.
 
 **Goal:** Resolve only the minimum backend/frontend runtime, owner-preview, endpoint-bootstrap and build-context choices needed to start G002 and the first bounded research experiments.
@@ -43,7 +46,7 @@
 
 - [x] For each viable candidate, record exact version, supported license, maintenance status, required driver compatibility, and relevant free-edition limits.
 - [x] Cover backend/runtime and frontend framework/toolchain needed to boot the app, plus candidate pins/licenses for services G002 must start (PostgreSQL, ArcadeDB, ClickHouse and optional Valkey test candidate).
-- [x] Shortlist UI component libraries for G003. Leave the final shared component system, queue/wakeup choice (G007), production identity/session contract, Model Gateway/admission (G008/G016), job/event contracts (G007/G017), object-store and later data/SDK contracts unresolved.
+- [x] Shortlist UI component libraries for later capability-specific R11 evidence (historical; see ADR-0007). Leave the final shared component system, queue/wakeup choice (G007), production identity/session contract, Model Gateway/admission (G008/G016), job/event contracts (G007/G017), object-store and later data/SDK contracts unresolved.
 - [x] Use current authoritative documentation and source; distinguish documented facts from local capability probes.
 - [x] Reject candidates only against a cited requirement; leave Phase 2+ choices open unless needed now.
 ### Task 3: Verify ports, transport and bootstrap decisions — owner accepted; runtime HMR check is G002
