@@ -1,10 +1,17 @@
-# S02.1 — Secure identity service (accepted)
+# S02.2 — First authenticated Workbench (completed)
 
-**No task is active.** The owner accepted S02.1 on 2026-12-14 at reviewed implementation commit `77df5fa185c7222c88db402dae0c02b35b739973`. See the [acceptance record and integration scope](S02.1-IDENTITY-REVIEW-HANDOFF.md#owner-acceptance-and-integration) and [INDEX](INDEX.md).
+**No task is active.** The owner accepted S02.2 on the live preview on 2026-12-14. The reviewed implementation is integrated locally at `391fa7a37ca00b1cd0db815af378c93d275a086c`. See the [S02.2 execution record](S02.2-WORKBENCH.md) and [INDEX](INDEX.md).
+
+- **Carried forward:** the unchanged simultaneous full dev/test Compose configuration exceeds this VM's RAM headroom check. Scope-based provisioning (PostgreSQL only for current identity/browser suites) is a separate infrastructure follow-up, not implemented or activated here.
+- **Next ordered roadmap task (inactive):** S02.3, invitation redemption and recovery. Activate separately.
+
+## S02.1 — Secure identity service (accepted predecessor)
+
+The owner accepted S02.1 on 2026-12-14 at reviewed implementation commit `77df5fa185c7222c88db402dae0c02b35b739973`. See the [acceptance record and integration scope](S02.1-IDENTITY-REVIEW-HANDOFF.md#owner-acceptance-and-integration) and [INDEX](INDEX.md).
 
 - **Accepted:** Installation-local bootstrap, canonical accounts and team-membership persistence, Argon2id credentials, sign-in/sign-out, revocable sessions, CSRF activity and password freshness rotation. The [D51 owner amendment](../../decisions/ADR-0051-identity-credentials-and-account-entry.md#passwords) removed password screening; historical research is not a product requirement.
 - **Verified evidence:** Final lead run: 132 integration and 3 E2E smoke tests passed. The focused run including the suspended-send regression passed 69 tests. Independent Quality and Principal follow-ups found no blocking defect in their reviewed corrections. The forward migration preserved the existing development installation; the development schema is `s021_clock`, with identity disabled by default.
-- **Next ordered task (inactive):** S02.2, actual setup/sign-in/account Workbench and owner live checkpoint. It requires separate activation. S02.3, production release and restore reconciliation remain outside the accepted S02.1 scope.
+- S02.3, production release and restore reconciliation remain outside the accepted S02.1 scope.
 
 ## S01.3 — Accepted predecessor
 

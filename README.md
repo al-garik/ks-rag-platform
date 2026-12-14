@@ -4,7 +4,7 @@ A self-hosted, domain-independent environment for organizing, enriching and usin
 
 ## Start here
 
-The managed technical environment and health scaffold are available. Product implementation begins after local engineering readiness.
+The first Workbench increment covers initial setup, sign-in, the current account and browser-local preferences. See [the owner preview runbook](docs/execution/S02.2-WORKBENCH.md#owner-preview-and-first-administrator).
 
 | Document | Responsibility |
 |---|---|

@@ -10,7 +10,7 @@ Keep React, TypeScript, Vite/HMR, Mantine and FastAPI with the existing same-ori
 |---|---|
 | Routing | React Router Data Mode; persistent authenticated layout, real deep links/history, route errors. |
 | Server state | TanStack Query when real remote workflows justify it; one typed API layer/cache, not parallel loader/client caches. |
-| API contract | Generate TypeScript types from actual FastAPI OpenAPI (openapi-typescript candidate); small shared client, safe errors/abort, no hand-maintained duplicate domain schema. |
+| API contract | S02.2 uses a small typed client for the existing identity endpoints, with safe errors and abortable reads. No public OpenAPI endpoint or generation infrastructure at this increment. Evaluate generation from the actual FastAPI contract when broader consumers justify it. |
 | Local work state | React reducer/context initially; Zustand only for demonstrated cross-feature need. |
 | Locale/theme | i18next/react-i18next and Mantine theme/tokens at real identity UI; RU/EN and light/dark. |
 | Browser verification | Existing Playwright tooling; real API and isolated services; no fixture route reachable in production. |
