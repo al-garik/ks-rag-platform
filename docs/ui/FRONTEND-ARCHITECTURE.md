@@ -1,6 +1,6 @@
 # Frontend architecture — real SPA workbench
 
-Authority: [interaction design](../09-UX.md), [visual standard](../13-UI-STANDARD.md), [boards](README.md), [foundation](../../FOUNDATION.md). This is an implementation direction for the actual feature increments, not an additional UI goal. [ADR-0008](../../decisions/ADR-0008-DELIVERY-CONSOLIDATION.md) retains the stack and proposes the following conventions. Do not implement all future mechanisms or dependencies now.
+Authority: [interaction design](../09-UX.md), [visual standard](../13-UI-STANDARD.md), [boards](README.md), [foundation](../../FOUNDATION.md). This is an implementation direction for the actual feature increments, not an additional UI goal. The following conventions apply to the accepted stack. Do not implement all future mechanisms or dependencies now.
 
 ## Stack and boundaries
 
@@ -31,11 +31,11 @@ Use one consistent API error pattern for unauthenticated, denied, unavailable, i
 
 ## Layout and progressive delivery
 
-Use full-viewport application root with explicit height, flex/grid, `min-width: 0` / `min-height: 0` where needed, and independent scrolling in work areas. Scope G002 health styles to health only; no global centered page, max-width wrapper or body-level scrolling for desktop workbench. Keep compact chrome/status, labeled activity navigation, task-owned main workspace and optional contextual explorer/companion/activity regions. Panel resize/collapse/focus where justified by real task; additional width is useful optional work, not stretched forms. Narrow mode uses accessible single task/overlay with return focus. No generalized docking engine.
+Use full-viewport application root with explicit height, flex/grid, `min-width: 0` / `min-height: 0` where needed, and independent scrolling in work areas. Scope health styles to health only; no global centered page, max-width wrapper or body-level scrolling for desktop workbench. Keep compact chrome/status, labeled activity navigation, task-owned main workspace and optional contextual explorer/companion/activity regions. Panel resize/collapse/focus where justified by real task; additional width is useful optional work, not stretched forms. Narrow mode uses accessible single task/overlay with return focus. No generalized docking engine.
 
 - S02: actual secure bootstrap/login/account, persistent authenticated layout, shared theme/locale/API and basic navigation for available features only. Verify at the fixed live preview; no imaginary Library/Apps or empty panel placeholders. Owner accepts before replication.
 - S03–S04: real admin list/detail/forms, shared error/help/confirm primitives and context-preserving navigation. S06 adds real registry verification; S07 adds Activity from real lifecycle producers. Add actual modules only.
-- S07–S09: library explorer, typed objects, open-work handling with real readers and search, evidence/relationships; actual panel/companion behavior with real consumers.
+- S07–S09: actual library explorer, typed objects, open-work handling with real readers and search, evidence/relationships; actual panel/companion behavior with real consumers.
 - S10–S11: agent run/session integration, citation reader companion while preserving the conversation; verify independent scopes, revocation, reconnect and close-versus-execution.
 
 Review actual rendered workflows with the owner and independent UX reviewer; check both themes, RU/EN, normal/ultrawide/narrow, keyboard/focus and negative states as relevant to the change. Follow doc 13; no test of static boards substitutes for acceptance. Keep existing preview and backend authoritative. Implementation code and dependency locks are changed only by the owning task.
