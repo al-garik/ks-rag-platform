@@ -1,6 +1,6 @@
 # Knowledge Workbench — static design specification
 
-These static boards define the visual direction under current decisions and [interaction specification](../09-UX.md). PNG previews and editable SVG sources describe the same design. No executable prototype, fake service, test route or synthetic production state is supplied. Inspect the boards as visual instructions, then build real functionality in the existing managed application. Owner acceptance is on the actual live application, not this gallery. 
+These static boards define the visual direction under current decisions and [interaction specification](../09-UX.md). The editable SVG sources are authoritative illustrations. PNG previews are supplied only for unchanged boards. No executable prototype, fake service, test route or synthetic production state is supplied. Inspect the boards as visual instructions, then build real functionality in the existing managed application. Owner acceptance is on the actual live application, not this gallery. 
 
 ## Design intent
 
@@ -10,11 +10,11 @@ A calm, compact professional workbench. Persistent shared chrome, clear labeled 
 
 The owner column identifies implementation stages. Follow the [ordered roadmap](../12-ROADMAP.md) and [frontend architecture](FRONTEND-ARCHITECTURE.md).
 
-The filename stem identifies both a PNG and an SVG in `boards/`. All visible names, content, counts and values are illustrative design data. Only actual authorized supported actions and data may be exposed. A future board is not a requirement to implement that feature early.
+The filename stem identifies the SVG in `boards/`, and a PNG preview where present. All visible names, registered type labels, content, counts and values are illustrative design data. Example object titles and type options are neither a taxonomy nor predefined core classes; obtain actual registered types, compatible readers, actions and fields from server capabilities. A document-oriented application is one possible plugin, not a platform-wide model. Only actual authorized supported actions and data may be exposed. A future board is not a requirement to implement that feature early.
 
 | Board (filename stem) | Design decision | Actual implementation owner |
 |---|---|---|
-| 01-setup-1440 | Owner-controlled bootstrap | S02, identity/authorization policy policy |
+| 01-setup-1440 | Owner-controlled bootstrap | S02, identity/authorization policy |
 | 02-sign-in-1440 | Simple authentication surface | S02 |
 | 03-first-live-account-1440 | First authenticated account and real preferences, without fictional business destinations | S02 |
 | 04-empty-library-1440 | Direct first collection action | S07.8–9/S07.10–11 |
@@ -41,6 +41,6 @@ The filename stem identifies both a PNG and an SVG in `boards/`. All visible nam
 
 ## Authority and limitations
 
-See 09-UX for the property/authority model and proposed choices requiring confirmation at identity/authorization policy/S07.8–9/S07.10–11/MS1. Illustrative field values, defaults, role operations, policy switches and reader availability are not approved API/DDL or permissions. Do not expose unsupported actions, unverified model capabilities or real credentials in production. Each owning goal resolves its exact field contract, security, error states, EN/RU and accessibility. Standard readers and specialized plugins remain independent. Actual admin grants, jobs, publication, provider calls, evidence, current authorization and persistence require their existing technical gates. Complete initial graph and retrieval capabilities before the first agent; full advanced analytics and public plugin SDK follow their owning stages.
+See 09-UX for the property/authority model and proposed choices requiring confirmation at identity/authorization policy/S07.8–9/S07.10–11/MS1. Illustrative field values, defaults, role operations, policy switches and reader availability are not approved API/DDL or permissions. Do not expose unsupported actions, unverified model capabilities or real credentials in production. Each implementing task resolves its exact field contract, security, error states, EN/RU and accessibility. Standard readers and specialized plugins remain independent. Actual admin grants, jobs, publication, provider calls, evidence, current authorization and persistence require their existing technical gates. Complete initial graph and retrieval capabilities before the first agent; full advanced analytics and public plugin SDK follow their owning stages.
 
 Use the first three boards at S02; extend the same live application incrementally. Never implement all boards in advance. No separate visual goal or review of a mock is required.
