@@ -7,8 +7,16 @@
 | Product and technical direction | Accepted requirements in [decisions](../DECISIONS.md), [foundation](../../FOUNDATION.md) and [operating baseline](../../decisions/BASELINE.md). No runtime knowledge/agent gate passed. |
 | Managed development environment | Accepted at `12b2b720522da0b5c568f1d99a560a1da19eb165`; actual owner-device LAN preview/HMR verified. Technical evidence below. |
 | Current application scaffold | Integrated at `6e7bc0c63562ccb944f017864decf69ede9e7fbd`, documented in `44d420414ce562b59663a66c642f66aaed0b9899`. Health scaffold only; no visual/product acceptance. |
-| S00.1 | Consolidation integration authorized 2026-12-14; actual local engineering verification pending. Private corpus availability and safety checks pending locally. |
-| S01 onward | Planned, no new gates passed. |
+| S00.1 | Owner accepted local engineering readiness on 2026-12-14. Verified base `ebfb86e93688f80fe37318f9e4cf217cf2f7cac1`. Lead tool continuation, five native roles, Exa/Context7/Playwright, managed preview, Compose, integration (19), E2E (2), and private corpus availability and exclusions passed. Evidence directory verified at `0700`. Live product endpoint checks and other deferred checks remain open. [Readiness record](S00.1-READINESS.md). |
+| S01.1 | Active for the next fresh primary session. PostgreSQL access and migration tooling decision. Proof remains NOT RUN. [Activation](CURRENT.md). |
+| S01.2 onward | Planned. |
+
+## Carried-forward prerequisites
+
+- **S04.5** must use trusted credential loading and verify presence of required bearer credentials when testing the real local seed. S00.1 confirmed the env file exists and left its values unread.
+- **S06.1** must establish the endpoint classification and egress policy. Every local seed endpoint currently declares `unverified`.
+- **S06.5** must verify authorized live reachability, authentication where required, identity, chat and tool calling, dense embeddings, learned-sparse embeddings and reranking through the admitted Gateway. Live acceptance is blocked pending that evidence.
+- **Corpus-consuming inference from S07 onward** requires an approved local runtime route for Confidential data. Applicable corpus tasks must establish fixture suitability and independent expected outcomes. [Declaration inventory](S00.1-READINESS.md#product-endpoint-declaration-inventory), [corpus policy](../18-PRIVATE-TEST-CORPUS.md).
 
 ## Verified technical baseline (recorded 2026-12-11–14)
 

@@ -12,6 +12,8 @@ One primary Lead Engineer owns the entire current increment: product understandi
 
 No standing architecture committee or separate implementation delegation by default. The lead covers product, system, knowledge, extension and UX design responsibilities. Read-only focused specialist consultation may be used if necessary; no recursive delegation. Brief with original task, relevant product/contract paths, actual code/evidence, exact question and expected output. Do not silently override aliases/efforts. An unavailable mandatory review remains BLOCKED. Global configuration and roles are preserved; global delegates require a concrete reason and explicit project context. 
 
+After collecting a delegate's result, close its completed agent handle before allocating a new thread. Completed handles count toward the session limit until closed.
+
 ## S00: verify effective setup before coding
 
 Use installed CLI/provider documentation and actual local configuration; do not assume advertised aliases, settings or support imply effective behavior. Keep the existing ksai-sub/LiteLLM provider, global instructions, approvals, credentials and project trust settings. Report sanitized observations only.
