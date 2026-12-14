@@ -8,12 +8,13 @@ import os
 import re
 import secrets
 import stat
+import threading
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from argon2 import PasswordHasher, Type
-from argon2.exceptions import VerificationError
+from argon2.exceptions import VerificationError, VerifyMismatchError
 
 LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{1,62}[A-Za-z0-9]", re.ASCII)
 TOKEN = re.compile(r"[A-Za-z0-9_-]{43}", re.ASCII)
@@ -84,8 +85,10 @@ def verify(record: str | None, password: bytes) -> bool:
     valid = approved_phc(record)
     try:
         result = HASHER.verify(record if valid else DUMMY, password)
-    except VerificationError:
+    except VerifyMismatchError:
         return False
+    except VerificationError:
+        raise Unavailable from None
     return valid and result
 
 
@@ -101,9 +104,9 @@ def checked_directory(path: Path) -> int:
 
 
 class NativeSlot:
-    def __init__(self, fd: int, executor: ThreadPoolExecutor):
+    def __init__(self, fd: int, budget: "NativeBudget"):
         self.fd = fd
-        self.executor = executor
+        self.budget = budget
 
     def close(self):
         if self.fd is not None:
@@ -112,17 +115,37 @@ class NativeSlot:
 
     async def run(self, function, *args):
         fd = self.fd
+        gate = threading.Lock()
+        inputs = (function, args)
+        accepted = False
 
         def work():
+            # CPython may enqueue even if starting a worker raises. A rejected
+            # callable must neither hash nor touch the request-owned descriptor.
+            with gate:
+                if not accepted:
+                    return
+                call, arguments = inputs
             try:
-                return function(*args)
+                return call(*arguments)
             finally:
                 os.close(fd)
 
-        # Transfer ownership to the native thread, not to the request/future.
-        # Cancellation and disconnect cannot recycle a still-running slot.
-        future = asyncio.get_running_loop().run_in_executor(self.executor, work)
-        self.fd = None
+        with gate:
+            if self.budget.submission_failed:
+                raise Unavailable
+            try:
+                future = asyncio.get_running_loop().run_in_executor(self.budget.executor, work)
+            except BaseException as exc:
+                # Drop credential-bearing inputs immediately and cap this
+                # executor at one abandoned queue entry until worker restart.
+                inputs = None
+                self.budget.submission_failed = True
+                if not isinstance(exc, Exception):
+                    raise
+                raise Unavailable from None
+            self.fd = None
+            accepted = True
 
         def observe(done):
             if not done.cancelled():
@@ -142,6 +165,7 @@ class NativeBudget:
             self.slots = tuple(self.identify(number) for number in range(SLOTS))
             self.fence = ":".join(str(item) for item in (info.st_dev, info.st_ino, *self.slots))
             self.executor = ThreadPoolExecutor(max_workers=SLOTS, thread_name_prefix="identity-kdf")
+            self.submission_failed = False
         except BaseException:
             os.close(self.dir_fd)
             raise
@@ -166,6 +190,8 @@ class NativeBudget:
         return inode
 
     def acquire(self) -> NativeSlot | None:
+        if self.submission_failed:
+            raise Unavailable
         for number, expected in enumerate(self.slots):
             fd, inode = self.open(number)
             try:
@@ -178,7 +204,7 @@ class NativeBudget:
                 os.close(fd)
                 raise
             else:
-                return NativeSlot(fd, self.executor)
+                return NativeSlot(fd, self)
         return None
 
     async def close(self):

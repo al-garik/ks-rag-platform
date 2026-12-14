@@ -37,11 +37,13 @@ def listener():
 
 
 @contextmanager
-def worker(target, sock, path, *, group='first', workers=1, fault=None, tls=None, proxy=False):
+def worker(target, sock, path, *, group='first', workers=1, fault=None, tls=None, proxy=False, registry=None):
     env = {**dev.postgres_environment(True, target[2], target[3]), 'S021_TEST_RUNTIME': str(target[1]),
            'S021_TEST_ROLLOUT': group, 'PYTHONPATH': str(dev.ROOT)}
     if fault:
         env['S021_TEST_FAULT'] = fault
+    if registry is not None:
+        env['S021_TEST_WORKER_REGISTRY'] = str(registry)
     cmd = [sys.executable, '-m', 'uvicorn', 's021_identity_worker:factory', '--app-dir', 'tests', '--factory',
            '--fd', str(sock.fileno()), '--workers', str(workers), '--no-access-log', '--no-proxy-headers']
     if tls:
@@ -160,14 +162,16 @@ def test_actual_workers_nat_burst_rollout_budget_and_redaction(target, tmp_path,
             start_marker = httpx.AsyncClient(base_url=ADDRESS, timeout=3, trust_env=False)
             metrics = {'peak': 0, 'rss': 0, 'worker_rss': 0}
             seen = set()
+            registry = tmp_path / 'worker-pids'
+            expected = set()
             rollout_groups = set()
             async def monitor():
                 while True:
                     pids = flock_owners(target[1])
                     metrics['peak'] = max(metrics['peak'], len(pids))
-                    for pid in pids:
-                        seen.add(pid)
-                    rss = [resident_bytes(pid) for pid in seen]
+                    assert set(pids) <= expected
+                    rss = [resident_bytes(pid) for pid in expected]
+                    assert len(rss) == 4 and all(rss), 'all four live worker processes must be sampled'
                     metrics['rss'] = max(metrics['rss'], sum(rss))
                     metrics['worker_rss'] = max([metrics['worker_rss'], *rss])
                     await asyncio.sleep(.008)
@@ -191,14 +195,24 @@ def test_actual_workers_nat_burst_rollout_budget_and_redaction(target, tmp_path,
                         assert 'set-cookie' not in result.headers
                         await asyncio.sleep(1 + rng.uniform(.02,.35))
                 pytest.fail('bounded same-source retry deadline elapsed', pytrace=False)
-            with listener() as sock, worker(target, sock, tmp_path/'first.log', workers=2):
+            with listener() as sock, worker(target, sock, tmp_path/'first.log', workers=2, registry=registry) as first:
                 await ready(http)
                 # Warm pool and verify a positive control before the distinct-user wave.
                 async with browser() as warm:
                     r = await warm.post(PREFIX+'/login', json={'login':'admin-01','password':PASSWORD}, headers=headers)
                     assert r.status_code == 200
-                with worker(target, sock, tmp_path/'next.log', group='next', workers=2):
+                with worker(target, sock, tmp_path/'next.log', group='next', workers=2, registry=registry) as next_group:
                     await ready(http, rollout='next')
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        rows = [tuple(map(int, row.split())) for row in registry.read_text().splitlines()]
+                        first_pids = {pid for parent, pid in rows if parent == first.pid}
+                        next_pids = {pid for parent, pid in rows if parent == next_group.pid}
+                        if len(first_pids) == len(next_pids) == 2:
+                            break
+                        await asyncio.sleep(.02)
+                    expected = first_pids | next_pids
+                    assert len(expected) == 4 and all(resident_bytes(pid) for pid in expected)
                     async with start_marker as marker:
                         bad = await marker.post(PREFIX+'/login?proof='+canary, content=canary,
                                                 headers={**headers, 'Authorization':canary, 'Cookie':canary, 'X-KSRAG-CSRF':canary})
@@ -216,28 +230,36 @@ def test_actual_workers_nat_burst_rollout_budget_and_redaction(target, tmp_path,
                             await task
                     completion = time.monotonic()-started
                     assert completion <= 30 and p95(elapsed) <= 1
-                    assert rollout_groups == {'first','next'} and 3 <= len(seen) <= 4
+                    assert rollout_groups == {'first','next'} and seen <= expected
                     assert metrics['peak'] == 4 and 0 < metrics['rss'] <= 1024*MIB
                     invalid_latency = {name: [] for name in ('admin-01', 'unknown-demo')}
-                    for _ in range(5):
-                        for name in invalid_latency:
-                            async with browser() as candidate:
+                    # Compare the real paths on one warmed keep-alive worker.
+                    # Cross-worker/rollout memory and latency were exercised above.
+                    async with httpx.AsyncClient(base_url=ADDRESS, timeout=5, trust_env=False,
+                                                 limits=httpx.Limits(max_connections=1)) as candidate:
+                        warmed = await candidate.post(PREFIX+'/login', json={'login': 'timing-warmup', 'password': 'synthetic wrong'},
+                                                      headers=headers)
+                        assert warmed.status_code == 401
+                        worker_id = warmed.headers['x-fixture-worker']
+                        for _ in range(5):
+                            for name in invalid_latency:
                                 for count in range(3):
                                     started = time.monotonic()
                                     r = await candidate.post(PREFIX+'/login', json={'login': name, 'password': 'synthetic wrong'},
                                                              headers=headers)
+                                    duration = time.monotonic() - started
                                     if r.status_code != 429:
                                         break
                                     await asyncio.sleep(1.05)
                                 assert r.status_code == 401 and r.json() == {'status': 'invalid-credentials'}
-                                assert 'set-cookie' not in r.headers
-                                invalid_latency[name].append(time.monotonic()-started)
+                                assert 'set-cookie' not in r.headers and r.headers['x-fixture-worker'] == worker_id
+                                invalid_latency[name].append(duration)
                     known = p95(invalid_latency['admin-01'])
                     unknown = p95(invalid_latency['unknown-demo'])
                     assert abs(known-unknown) <= .25
                     print(f'S02.1 invalid n=5/group known p95={known:.3f}s unknown p95={unknown:.3f}s')
                     print(f'S02.1 NAT n=20 total={completion:.3f}s warm p95={p95(elapsed):.3f}s '
-                          f'workers={len(seen)} peak_slots={metrics["peak"]} peak_total_rss={metrics["rss"]/MIB:.1f}MiB '
+                          f'rss_workers={len(expected)} request_workers={len(seen)} peak_slots={metrics["peak"]} peak_total_rss={metrics["rss"]/MIB:.1f}MiB '
                           f'peak_worker_rss={metrics["worker_rss"]/MIB:.1f}MiB')
             for path in [tmp_path/'first.log', tmp_path/'next.log']:
                 log = path.read_text()

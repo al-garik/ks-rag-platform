@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-from .identity.api import SAFE_HEADERS, router as identity_router
+from .identity.api import IdentityHeaders, router as identity_router
 from .identity.crypto import NativeBudget, Unavailable
 from .identity.service import Identity
 from .identity.transport import load_identity_settings
@@ -57,12 +57,7 @@ def create_app(*, settings_loader=load_managed_postgres, config_loader=migration
     )
     app.include_router(identity_router)
 
-    @app.middleware("http")
-    async def redact_identity_cache(request: Request, call_next):
-        response = await call_next(request)
-        if request.scope["path"].startswith("/api/identity/"):
-            response.headers.update(SAFE_HEADERS)
-        return response
+    app.add_middleware(IdentityHeaders)
 
     @app.get("/api/healthz")
     async def healthz() -> dict[str, str]:

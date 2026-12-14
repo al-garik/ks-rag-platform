@@ -583,3 +583,32 @@ def test_retargeted_compose_alias_cannot_authorize_operations_from_another_check
     with pytest.raises(dev.LifecycleError, match="labels do not prove ownership"):
         action(Namespace(follow=True, tail=20))
     commands.assert_not_called()
+
+
+def test_quarantine_wins_over_opt_in_and_reconciles_an_enabled_backend(monkeypatch):
+    monkeypatch.setenv('KS_RAG_ENABLE_MANAGED_IDENTITY', '1')
+    monkeypatch.setenv('RAG_IDENTITY_QUARANTINE', '1')
+    monkeypatch.delenv('KS_RAG_PREVIEW_SCOPE', raising=False)
+    target = ('same-container', '172.20.0.2')
+    enabled_backend = {'name': 'backend', 'postgres_target': list(target), 'identity_origin': 'http://preview:5173'}
+    quarantined_backend = {'name': 'backend', 'postgres_target': list(target), 'identity_origin': None}
+    frontend = {'name': 'frontend', 'port': 5173, 'pgid': 50}
+    data = {'processes': {'backend': enabled_backend, 'frontend': frontend}, 'origin': 'http://preview:5173'}
+    monkeypatch.setattr(dev, 'read_ledger', lambda: data)
+    monkeypatch.setattr(dev, 'dev_processes_healthy', lambda _: True)
+    monkeypatch.setattr(dev, 'compose_snapshot', lambda _: [])
+    monkeypatch.setattr(dev, 'project_health', lambda *_: (True, []))
+    monkeypatch.setattr(dev, 'managed_postgres', mock.Mock(return_value=target))
+    for name in ('write_ledger', 'check_port', 'wait_api_health', 'dev_status', 'stop_process'):
+        monkeypatch.setattr(dev, name, mock.Mock())
+    monkeypatch.setattr(dev, 'reconcile_process_identity', lambda _: True)
+    monkeypatch.setattr(dev, 'git_commit', lambda: 'baseline')
+    monkeypatch.setattr(dev, 'start_backend', mock.Mock(return_value=quarantined_backend))
+    assert dev.identity_environment(False) == {}
+    with pytest.raises(dev.LifecycleError, match='quarantined'):
+        dev.identity_operator(Namespace(operation_action='arm'))
+    dev.managed_postgres.assert_not_called()
+    dev.dev_up(Namespace(with_valkey=False))
+    dev.stop_process.assert_called_once_with(enabled_backend)
+    dev.start_backend.assert_called_once_with('backend', target)
+    assert data['processes'] == {'backend': quarantined_backend, 'frontend': frontend}

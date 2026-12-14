@@ -139,3 +139,154 @@ def test_runtime_slot_replacement_invalidates_fingerprint(tmp_path):
             await first.close()
             await second.close()
     asyncio.run(scenario())
+
+
+def test_failed_submission_never_uses_or_closes_the_released_permit(tmp_path, monkeypatch):
+    import threading
+
+    runtime = tmp_path / 'identity'
+    runtime.mkdir(mode=0o700)
+
+    async def scenario():
+        budget = crypto.NativeBudget(runtime)
+        busy, abandoned = budget.acquire(), budget.acquire()
+        started, release = threading.Event(), threading.Event()
+        called = []
+
+        def occupy():
+            started.set()
+            assert release.wait(5)
+
+        task = asyncio.create_task(busy.run(occupy))
+        try:
+            assert await asyncio.to_thread(started.wait, 2)
+            # The first native worker is busy. CPython queues the second
+            # callable and then fails while starting an additional worker.
+            with monkeypatch.context() as m:
+                def fail_start(_):
+                    raise RuntimeError('synthetic thread-start failure')
+                m.setattr(threading.Thread, 'start', fail_start)
+                with pytest.raises(crypto.Unavailable):
+                    await abandoned.run(lambda: called.append('abandoned'))
+            assert budget.executor._work_queue.qsize() == 1
+            abandoned.close()
+            with pytest.raises(crypto.Unavailable):
+                budget.acquire()
+            restarted = crypto.NativeBudget(runtime)
+            replacement = restarted.acquire()
+            assert replacement is not None
+            release.set()
+            await task
+            # A sentinel traverses the actual executor behind the rejected item.
+            assert await asyncio.get_running_loop().run_in_executor(budget.executor, lambda: 'drained') == 'drained'
+            assert called == []
+            import os
+            os.fstat(replacement.fd)
+            replacement.close()
+            await restarted.close()
+        finally:
+            release.set()
+            await task
+            await budget.close()
+
+    asyncio.run(scenario())
+
+
+def test_first_thread_failure_retains_no_inputs_and_bounds_repeated_submits(tmp_path, monkeypatch):
+    import gc
+    import threading
+    import weakref
+
+    class Input:
+        pass
+
+    async def scenario():
+        budget = crypto.NativeBudget(tmp_path)
+        slots = [budget.acquire() for _ in range(2)]
+        try:
+            caller = Input()
+            ref = weakref.ref(caller)
+            with monkeypatch.context() as m:
+                def fail_start(_):
+                    raise RuntimeError('synthetic thread-start failure')
+                m.setattr(threading.Thread, 'start', fail_start)
+                with pytest.raises(crypto.Unavailable):
+                    await slots[0].run(lambda _: pytest.fail('must not dispatch'), caller)
+                del caller
+                for _ in range(12):
+                    with pytest.raises(crypto.Unavailable):
+                        budget.acquire()
+                    with pytest.raises(crypto.Unavailable):
+                        await slots[1].run(lambda: pytest.fail('must not enqueue'))
+                gc.collect()
+                assert ref() is None and budget.executor._work_queue.qsize() == 1
+        finally:
+            for slot in slots:
+                slot.close()
+            await budget.close()
+        fresh = crypto.NativeBudget(tmp_path)
+        slot = fresh.acquire()
+        assert await slot.run(lambda: 'dispatched') == 'dispatched'
+        await fresh.close()
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize('budget', [0.001, 0.05])
+def test_account_body_is_not_sent_if_synchronous_handoff_runs_late(monkeypatch, budget):
+    import time
+    import uuid
+    from types import SimpleNamespace
+    from backend.app.identity import api
+    from backend.app.identity.service import Session
+
+    async def scenario():
+        stamp = time.monotonic()
+
+        async def observe(key, handoff):
+            await handoff(Session(uuid.uuid4(), 'admin-fixture', 'admin', True, crypto.new_token()), stamp + budget)
+
+        async def send(message):
+            nonlocal stamp
+            types.append(message['type'])
+            stamp += budget + 0.001  # No scheduling yield before body send.
+
+        types = []
+        monkeypatch.setattr(api, 'monotonic', lambda: stamp)
+        identity = SimpleNamespace(service=SimpleNamespace(observe=observe), inflight=0)
+        with pytest.raises(crypto.Unavailable):
+            await api.AccountResponse(identity, b'fixture')({'type': 'http'}, None, send)
+        assert types == ['http.response.start'] and identity.inflight == 0
+    asyncio.run(scenario())
+
+
+def test_account_handoff_timeout_cancels_suspended_body_send():
+    import time
+    import uuid
+    from types import SimpleNamespace
+    from backend.app.identity import api
+    from backend.app.identity.service import Session
+
+    async def scenario():
+        cancelled = asyncio.Event()
+        messages = []
+
+        async def observe(_, handoff):
+            await handoff(Session(uuid.uuid4(), 'admin-fixture', 'admin', True, crypto.new_token()),
+                          time.monotonic() + 0.05)
+
+        async def send(message):
+            if message['type'] == 'http.response.body':
+                try:
+                    await asyncio.Event().wait()
+                finally:
+                    cancelled.set()
+            messages.append(message['type'])
+
+        identity = SimpleNamespace(service=SimpleNamespace(observe=observe), inflight=0)
+        async def measure():
+            with pytest.raises(TimeoutError):
+                await api.AccountResponse(identity, b'fixture')({'type': 'http'}, None, send)
+        await asyncio.wait_for(measure(), 1)
+        assert cancelled.is_set() and messages == ['http.response.start'] and identity.inflight == 0
+
+    asyncio.run(scenario())

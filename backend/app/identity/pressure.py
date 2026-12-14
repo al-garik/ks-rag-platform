@@ -61,9 +61,13 @@ async def reserve(connection: AsyncConnection, lane: str, secret: bytes, source:
             count = await connection.scalar(text("""
                 SELECT count(*) FROM identity_pressure WHERE lane = :lane AND axis = :axis AND key <> :empty
             """), {"lane": lane, "axis": axis.name, "empty": b""})
-            if count >= axis.capacity:
+            overflow = (await connection.execute(read, {**params, "key": b""})).one_or_none()
+            # While shared overflow credit is depleted, untracked keys stay
+            # charged there even if TTL cleanup just opened an exact slot.
+            if count >= axis.capacity or (overflow is not None and
+                    overflow.credit + max(0, (now - overflow.touched).total_seconds()) * axis.refill < axis.burst):
                 params["key"] = b""
-                row = (await connection.execute(read, params)).one_or_none()
+                row = overflow
         touched = now if row is None else max(now, row.touched)
         credit = axis.burst if row is None else min(axis.burst, row.credit + (touched - row.touched).total_seconds() * axis.refill)
         if credit < 1:

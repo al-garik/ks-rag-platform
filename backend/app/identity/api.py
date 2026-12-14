@@ -4,8 +4,10 @@ import asyncio
 import json
 import logging
 import uuid
+from time import monotonic
 
 from fastapi import APIRouter, Request
+from starlette.datastructures import MutableHeaders
 from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
@@ -17,6 +19,71 @@ router = APIRouter(prefix="/api/identity")
 MAX_BODY_BYTES = 4096
 MAX_INFLIGHT = 64
 SAFE_HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff"}
+
+
+class IdentityHeaders:
+    """Set headers without buffering the account handoff in another task."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope["path"].startswith("/api/identity/"):
+            return await self.app(scope, receive, send)
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message).update(SAFE_HEADERS)
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
+class AccountResponse(Response):
+    """Authorize through the final, small ASGI response handoff, not route return."""
+
+    def __init__(self, identity, key):
+        super().__init__()
+        self.identity = identity
+        self.key = key
+
+    async def __call__(self, scope, receive, send):
+        started = complete = False
+
+        async def handoff(session, deadline):
+            async def guarded_send(message):
+                nonlocal started, complete
+                # The timeout covers suspended sends; this synchronous guard
+                # also covers a late task resumption or a non-yielding send.
+                if monotonic() >= deadline:
+                    raise crypto.Unavailable
+                await send(message)
+                if message["type"] == "http.response.start":
+                    started = True
+                elif message["type"] == "http.response.body" and not message.get("more_body"):
+                    complete = True
+
+            async with asyncio.timeout(max(0, deadline - monotonic())):
+                await JSONResponse(projection(session), headers=SAFE_HEADERS)(scope, receive, guarded_send)
+
+        if self.identity.inflight >= MAX_INFLIGHT:
+            return await failure(429, "try-again", retry=1)(scope, receive, send)
+        self.identity.inflight += 1
+        try:
+            await self.identity.service.observe(self.key, handoff)
+        except NotAuthenticated:
+            await failure(401, "not-authenticated")(scope, receive, send)
+        except (crypto.Unavailable, OSError):
+            if complete:
+                # Already handed to the server under ordered authority. A
+                # subsequent connection cleanup error cannot retract the bytes.
+                return
+            if started:
+                # Never attempt a second response or release a buffered body.
+                raise
+            await failure(503, "temporarily-unavailable")(scope, receive, send)
+        finally:
+            self.identity.inflight -= 1
 
 
 def failure(status, code, *, retry=None):
@@ -102,7 +169,7 @@ async def dispatch(request: Request, action: str) -> Response:
         if key is None:
             raise NotAuthenticated
         if action == "account":
-            return JSONResponse(projection(await service.observe(key)), headers=SAFE_HEADERS)
+            return AccountResponse(identity, key)
         csrf = header(request, b"x-ksrag-csrf", limit=128)
         if not crypto.valid_token(csrf):
             raise Denied

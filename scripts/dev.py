@@ -643,7 +643,7 @@ def postgres_environment(test: bool, target: tuple[str, str], profile: str | Non
 
 def identity_environment(test: bool) -> dict[str, str]:
     enabled = os.environ.get("KS_RAG_ENABLE_MANAGED_IDENTITY", "0")
-    if enabled == "0":
+    if enabled == "0" or os.environ.get("RAG_IDENTITY_QUARANTINE", "0") != "0":
         return {}
     if enabled != "1":
         raise LifecycleError("invalid managed identity opt-in")
@@ -1073,6 +1073,8 @@ def db_upgrade(_: argparse.Namespace) -> None:
 
 
 def identity_operator(args: argparse.Namespace) -> None:
+    if os.environ.get("RAG_IDENTITY_QUARANTINE", "0") != "0":
+        raise LifecycleError("managed identity is quarantined; operator action refused")
     identity = identity_environment(False)
     if not identity:
         raise LifecycleError("set KS_RAG_ENABLE_MANAGED_IDENTITY=1 for the verified development installation")

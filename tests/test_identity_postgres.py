@@ -482,3 +482,353 @@ def test_product_canonical_unique_index_wait_and_single_winner(target, first_com
                 with pytest.raises(Denied):
                     await service.arm(install, uuid.uuid4(), 'initial-setup')
     asyncio.run(run())
+
+
+@pytest.mark.parametrize('fault', ['missing-claim', 'missing-receipt', 'mismatched-receipt'])
+def test_bootstrap_partial_authority_quarantines_operator_and_setup(target, fault):
+    async def run():
+        async with rig(target) as (service, browser, _):
+            install, proof = await arm(service)
+            commands = {
+                'missing-claim': 'DELETE FROM identity_bootstrap',
+                'missing-receipt': "DELETE FROM identity_audit WHERE action='arm'",
+                'mismatched-receipt': 'UPDATE identity_bootstrap SET arm_id=gen_random_uuid()',
+            }
+            await sql(service, commands[fault])
+            with pytest.raises(crypto.Unavailable):
+                await service.operator_status()
+            for reason in ('initial-setup', 'replace-proof'):
+                with pytest.raises(crypto.Unavailable):
+                    await service.arm(install, uuid.uuid4(), reason)
+            assert (await post(browser, '/setup', setup_fields(proof))).status_code == 503
+            assert await sql(service, 'SELECT count(*) FROM identity_account') == [(0,)]
+    asyncio.run(run())
+
+
+def test_unbound_runtime_cannot_dispatch_kdf_from_either_directory(target, tmp_path, monkeypatch):
+    async def run():
+        async with rig(target) as (service, browser, _):
+            second = tmp_path / 'other-runtime'
+            second.mkdir(mode=0o700)
+            standby = make_app((target[0], second, *target[2:]))
+            launched = []
+            def dispatch(*args):
+                launched.append(True)
+                return False
+            monkeypatch.setattr(crypto, 'verify', dispatch)
+            async with standby.router.lifespan_context(standby), client(standby) as other:
+                assert [reply.status_code for reply in await asyncio.gather(login(browser), login(other))] == [401, 401]
+                assert launched == []
+                assert await sql(service, 'SELECT count(*) FROM identity_pressure') == [(0,)]
+    asyncio.run(run())
+
+
+def test_operational_verify_error_is_unavailable_for_real_and_dummy(target, monkeypatch):
+    from argon2.exceptions import VerificationError
+    from unittest.mock import Mock
+
+    async def run():
+        async with rig(target) as (service, browser, _):
+            await initialized(service, browser)
+            monkeypatch.setattr(crypto, 'HASHER', Mock(verify=Mock(side_effect=VerificationError('synthetic resource error'))))
+            for username in ('admin-01', 'unknown-01'):
+                answer = await login(browser, username)
+                assert answer.status_code == 503 and answer.json() == {'status': 'temporarily-unavailable'}
+                assert 'set-cookie' not in answer.headers
+            assert await sql(service, 'SELECT count(*) FROM identity_session') == [(0,)]
+    asyncio.run(run())
+
+
+def test_real_postgres_lock_timeout_fails_closed_then_recovers(target, caplog, monkeypatch):
+    async def run():
+        async with rig(target) as (service, browser, app):
+            await initialized(service, browser)
+            assert (await login(browser)).status_code == 200
+            async with service.engine.begin() as locker:
+                await locker.execute(text('SELECT id FROM identity_account FOR UPDATE'))
+                pending = asyncio.create_task(browser.get(PREFIX+'/account'))
+                await wait_blocked(service)
+                assert (await browser.get('/api/healthz')).status_code == 200
+                failure = await asyncio.wait_for(pending, 2)
+                assert failure.status_code == 503 and failure.json() == {'status': 'temporarily-unavailable'}
+                assert 'set-cookie' not in failure.headers
+            assert 'SQLSTATE 55P03' in caplog.text
+            assert (await browser.get(PREFIX+'/account')).status_code == 200
+            calls = []
+            verify = crypto.verify
+            def observed_verify(*args):
+                calls.append(True)
+                return verify(*args)
+            monkeypatch.setattr(crypto, 'verify', observed_verify)
+            async with client(app, '192.0.2.50') as new_device:
+                async with service.engine.begin() as locker:
+                    await locker.execute(text("SELECT lane FROM identity_limit_lane WHERE lane='login' FOR UPDATE"))
+                    waiting = asyncio.create_task(login(new_device))
+                    await wait_blocked(service)
+                    failure = await asyncio.wait_for(waiting, 2)
+                    assert failure.status_code == 503 and not calls and 'set-cookie' not in failure.headers
+                assert (await login(new_device)).status_code == 200 and calls == [True]
+    asyncio.run(run())
+
+
+def test_observed_bootstrap_freshness_and_idle_expiry_survive_clock_rollback_and_restart(target, monkeypatch):
+    from datetime import timedelta
+    from backend.app.identity.service import Identity
+
+    simulated = None
+    real_time = Identity.database_time
+
+    async def sampled(connection):
+        return simulated if simulated is not None else await real_time(connection)
+
+    monkeypatch.setattr(Identity, 'database_time', staticmethod(sampled))
+
+    async def run():
+        nonlocal simulated
+        async with rig(target) as (service, browser, _):
+            install, proof = await arm(service)
+            expires = (await sql(service, 'SELECT expires_at FROM identity_bootstrap'))[0][0]
+            simulated = expires + timedelta(seconds=1)
+            assert (await post(browser, '/setup', setup_fields(proof))).status_code == 400
+            assert await sql(service, 'SELECT observed_at FROM identity_clock') == [(simulated,)]
+        simulated = expires - timedelta(seconds=1)
+        async with rig(target) as (service, browser, _):
+            assert (await post(browser, '/setup', setup_fields(proof))).status_code == 503
+            assert await sql(service, 'SELECT count(*) FROM identity_account') == [(0,)]
+            simulated = expires + timedelta(seconds=2)
+            proof = await service.arm(install, uuid.uuid4(), 'replace-proof')
+            assert (await post(browser, '/setup', setup_fields(proof))).status_code == 204
+            assert (await login(browser)).status_code == 200
+            token = browser.cookies[COOKIE]
+            fresh, idle = (await sql(service, 'SELECT fresh_until, idle_until FROM identity_session'))[0]
+            simulated = fresh + timedelta(seconds=1)
+            assert (await browser.get(PREFIX+'/account')).json()['session']['fresh'] is False
+            assert await sql(service, 'SELECT observed_at FROM identity_clock') == [(simulated,)]
+        async with rig(target) as (service, browser, _):
+            browser.cookies.set(COOKIE, token, domain='127.0.0.1')
+            simulated = fresh - timedelta(seconds=1)
+            assert (await browser.get(PREFIX+'/account')).status_code == 503
+            simulated = fresh + timedelta(seconds=2)
+            assert (await browser.get(PREFIX+'/account')).json()['session']['fresh'] is False
+            simulated = idle + timedelta(seconds=1)
+            assert (await browser.get(PREFIX+'/account')).status_code == 401
+        async with rig(target) as (service, browser, _):
+            browser.cookies.set(COOKIE, token, domain='127.0.0.1')
+            simulated = idle - timedelta(seconds=1)
+            assert (await browser.get(PREFIX+'/account')).status_code == 503
+            simulated = idle + timedelta(seconds=2)
+            assert (await browser.get(PREFIX+'/account')).status_code == 401
+    asyncio.run(run())
+
+
+def test_account_response_denied_if_logout_wins_before_handoff(target, monkeypatch):
+    async def run():
+        async with rig(target) as (service, browser, app):
+            await initialized(service, browser)
+            csrf = (await login(browser)).json()['session']['csrf']
+            paused, release = asyncio.Event(), asyncio.Event()
+            observe = service.observe
+
+            async def delay(key, handoff):
+                paused.set()
+                await release.wait()
+                return await observe(key, handoff)
+
+            monkeypatch.setattr(service, 'observe', delay)
+            pending = asyncio.create_task(browser.get(PREFIX+'/account'))
+            try:
+                await asyncio.wait_for(paused.wait(), 2)
+                assert (await post(browser, '/logout', {}, csrf=csrf)).status_code == 204
+            finally:
+                release.set()
+            assert (await pending).json() == {'status': 'not-authenticated'}
+    asyncio.run(run())
+
+
+def test_account_body_is_handed_off_while_authority_is_locked(target):
+    async def run():
+        async with rig(target) as (service, browser, app):
+            await initialized(service, browser)
+            result = await login(browser)
+            csrf = result.json()['session']['csrf']
+            # Warm an independent PostgreSQL connection before the 50 ms handoff.
+            async with service.engine.connect() as competitor:
+                await competitor.execute(text('SELECT 1'))
+                await competitor.commit()
+                checked = False
+
+                async def instrument(scope, receive, send):
+                    async def at_server(message):
+                        nonlocal checked
+                        if scope['path'] == PREFIX+'/account' and message['type'] == 'http.response.body':
+                            with pytest.raises(DBAPIError) as conflict:
+                                await competitor.execute(text('SELECT id FROM identity_account FOR UPDATE NOWAIT'))
+                            assert conflict.value.orig.sqlstate == '55P03'
+                            await competitor.rollback()
+                            checked = True
+                        await send(message)
+                    await app(scope, receive, at_server)
+
+                async with client(instrument) as observed:
+                    observed.cookies.set(COOKIE, browser.cookies[COOKIE], domain='127.0.0.1')
+                    assert (await observed.get(PREFIX+'/account')).status_code == 200
+                assert checked
+            assert (await post(browser, '/logout', {}, csrf=csrf)).status_code == 204
+            assert (await browser.get(PREFIX+'/account')).status_code == 401
+    asyncio.run(run())
+
+
+def test_overflow_debit_survives_exact_bucket_cleanup_and_refill(target, monkeypatch):
+    monkeypatch.setitem(pressure.AXES, 'login', (pressure.Axis('pair', 2, 1/20, 1),))
+
+    async def run():
+        async with rig(target) as (service, browser, _):
+            await initialized(service, browser)
+            assert (await login(browser, 'old-exact')).status_code == 401
+            for _ in range(2):
+                assert (await login(browser, 'overflow-user')).status_code == 401
+            await sql(service, "UPDATE identity_pressure SET touched=touched-interval '601 seconds' WHERE lane='login' AND octet_length(key)>0")
+            assert (await login(browser, 'overflow-user')).status_code == 429
+            assert await sql(service, "SELECT octet_length(key) FROM identity_pressure WHERE lane='login'") == [(0,)]
+            await sql(service, "UPDATE identity_pressure SET touched=touched-interval '41 seconds' WHERE lane='login'")
+            assert (await login(browser, 'overflow-user')).status_code == 401
+            assert await sql(service, "SELECT octet_length(key) FROM identity_pressure WHERE lane='login' ORDER BY key") == [(0,), (32,)]
+    asyncio.run(run())
+
+
+def test_managed_profile_quarantine_blocks_http(target, monkeypatch):
+    async def run():
+        await migrate.upgrade(target[0], migration_config())
+        monkeypatch.setenv('RAG_IDENTITY_PROFILE', 'managed-test')
+        monkeypatch.setenv('RAG_IDENTITY_ORIGIN', ORIGIN)
+        monkeypatch.setenv('RAG_IDENTITY_QUARANTINE', '1')
+        app = create_app(settings_loader=lambda: target[0])
+        async with app.router.lifespan_context(app), client(app) as browser:
+            assert (await browser.get('/api/readyz')).status_code == 200
+            assert (await login(browser)).status_code == 503
+            assert (await browser.get(PREFIX+'/account')).status_code == 503
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('legacy_state', ['initialized', 'armed'])
+def test_upgrade_from_applied_revision_preserves_installation_and_retires_legacy_authority(target, tmp_path, legacy_state):
+    async def run():
+        old = migration_config()
+        base = dev.ROOT / 'backend' / 'migrations'
+        scripts = tmp_path / 'legacy-migrations'
+        versions = scripts / 'versions'
+        versions.mkdir(parents=True)
+        (scripts / 'env.py').write_bytes((base / 'env.py').read_bytes())
+        for name in ('001_control_plane_baseline.py', '002_identity.py'):
+            (versions / name).write_bytes((base / 'versions' / name).read_bytes())
+        old.set_main_option('script_location', str(scripts))
+        await migrate.upgrade(target[0], old)
+        engine = target[0].engine()
+        budget = crypto.NativeBudget(target[1])
+        actor, receipt = uuid.uuid4(), uuid.uuid4()
+        former = crypto.new_token()
+        try:
+            async with engine.begin() as conn:
+                installation = await conn.scalar(text('SELECT id FROM identity_installation'))
+                await conn.execute(text('UPDATE identity_installation SET runtime_fence=:scope'), {'scope': budget.fence})
+                if legacy_state == 'initialized':
+                    await conn.execute(text('UPDATE identity_installation SET initialized_at=clock_timestamp()'))
+                    await conn.execute(text("INSERT INTO identity_account(id, login, platform_role) VALUES (:id,'admin-01','admin')"), {'id': actor})
+                    phc = await asyncio.to_thread(crypto.HASHER.hash, crypto.password_bytes(PASSWORD, setting=True))
+                    await conn.execute(text('INSERT INTO identity_credential(account_id, phc) VALUES (:id,:phc)'), {'id': actor, 'phc': phc})
+                    await conn.execute(text("""
+                        INSERT INTO identity_session(digest, account_id, auth_epoch, csrf, idle_until, absolute_until, fresh_until)
+                        VALUES (:key, :id, 0, :csrf, clock_timestamp()+interval '1 hour',
+                                clock_timestamp()+interval '24 hours', clock_timestamp()+interval '10 minutes')
+                    """), {'key': crypto.digest(former, 'session'), 'id': actor, 'csrf': crypto.new_token()})
+                else:
+                    await conn.execute(text("""
+                        INSERT INTO identity_bootstrap(singleton, arm_id, proof_digest, armed_at, expires_at)
+                        VALUES (true, :receipt, :key, clock_timestamp()-interval '10 seconds', clock_timestamp()+interval '15 minutes')
+                    """), {'receipt': receipt, 'key': crypto.digest(former, 'bootstrap')})
+                    await conn.execute(text("""
+                        INSERT INTO identity_audit (installation_id, action, actor_class, reason, operator_uid, operation_id, outcome)
+                        VALUES (:id, 'arm', 'operator', 'initial-setup', :uid, :receipt, 'committed')
+                    """), {'id': installation, 'uid': os.getuid(), 'receipt': receipt})
+        finally:
+            await budget.close()
+            await engine.dispose()
+        async with rig(target) as (service, browser, _):
+            assert (await service.operator_status())[0] == installation
+            if legacy_state == 'initialized':
+                browser.cookies.set(COOKIE, former, domain='127.0.0.1')
+                assert (await browser.get(PREFIX+'/account')).status_code == 401
+                reply = await login(browser)
+                assert reply.status_code == 200 and reply.json()['account']['id'] == str(actor)
+            else:
+                assert await service.operator_status(receipt) == (installation, ('arm', 'committed'))
+                assert (await post(browser, '/setup', setup_fields(former))).status_code == 400
+                replacement = await service.arm(installation, uuid.uuid4(), 'replace-proof')
+                assert (await post(browser, '/setup', setup_fields(replacement))).status_code == 204
+    asyncio.run(run())
+
+
+def test_live_session_extension_orders_before_waiting_login_snapshot(target, monkeypatch):
+    from datetime import timedelta
+
+    async def run():
+        async with rig(target) as (service, browser, _):
+            await initialized(service, browser)
+            result = await login(browser)
+            assert result.status_code == 200
+            csrf = result.json()['session']['csrf']
+            phc = await asyncio.to_thread(crypto.HASHER.hash, crypto.password_bytes(PASSWORD, setting=True))
+            other = uuid.uuid4()
+            await sql(service, "INSERT INTO identity_account(id, login, platform_role) VALUES (:id,'other-actor','user')", {'id': other})
+            await sql(service, 'INSERT INTO identity_credential(account_id, phc) VALUES (:id,:phc)', {'id': other, 'phc': phc})
+            now = (await sql(service, 'SELECT clock_timestamp()'))[0][0]
+            deadline = now + timedelta(seconds=10)
+            await sql(service, 'UPDATE identity_session SET idle_until=:cutoff', {'cutoff': deadline})
+            db = service.db
+            updated, release = asyncio.Event(), asyncio.Event()
+
+            @asynccontextmanager
+            async def delay_activity_commit():
+                async with db() as connection:
+                    yield connection
+                    if asyncio.current_task().get_name() == 'activity':
+                        updated.set()
+                        await release.wait()
+
+            async def clock(_):
+                return now
+
+            monkeypatch.setattr(service, 'db', delay_activity_commit)
+            monkeypatch.setattr(service, 'database_time', clock)
+            activity = asyncio.create_task(post(browser, '/activity', {}, csrf=csrf), name='activity')
+            waiting = None
+            try:
+                await asyncio.wait_for(updated.wait(), 2)
+                waiting = asyncio.create_task(login(browser, 'other-actor'))
+                await wait_blocked(service)
+                now = deadline + timedelta(seconds=1)
+            finally:
+                release.set()
+            assert (await activity).status_code == 204
+            reply = await waiting
+            assert reply.status_code == 401 and 'set-cookie' not in reply.headers
+            assert (await browser.get(PREFIX+'/account')).json()['account']['login'] == 'admin-01'
+            assert await sql(service, 'SELECT count(*) FROM identity_session') == [(1,)]
+    asyncio.run(run())
+
+
+def test_clock_write_permission_denies_session_issuance_then_recovers(target, caplog):
+    async def run():
+        async with rig(target) as (service, browser, _):
+            await initialized(service, browser)
+            await sql(service, 'ALTER TABLE identity_clock ENABLE ROW LEVEL SECURITY')
+            await sql(service, 'ALTER TABLE identity_clock FORCE ROW LEVEL SECURITY')
+            await sql(service, 'CREATE POLICY fixture_read_clock ON identity_clock FOR SELECT USING (true)')
+            await sql(service, 'CREATE POLICY fixture_deny_clock_write ON identity_clock FOR UPDATE USING (true) WITH CHECK (false)')
+            failure = await login(browser)
+            assert failure.status_code == 503 and failure.json() == {'status': 'temporarily-unavailable'}
+            assert 'set-cookie' not in failure.headers and await sql(service, 'SELECT count(*) FROM identity_session') == [(0,)]
+            assert 'SQLSTATE 42501' in caplog.text
+            await sql(service, 'ALTER TABLE identity_clock DISABLE ROW LEVEL SECURITY')
+            assert (await login(browser)).status_code == 200
+    asyncio.run(run())

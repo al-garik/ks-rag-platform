@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from starlette.requests import Request
+from starlette.datastructures import MutableHeaders
 
 from backend.app.identity.service import Identity, Lifetimes
 from backend.app.identity.transport import BrowserPolicy
@@ -40,13 +40,27 @@ def factory():
             policy = BrowserPolicy('managed-test', 'http://127.0.0.1:5174')
         return policy, Path(os.environ['S021_TEST_RUNTIME']), Lifetimes()
 
+    if registry := os.environ.get('S021_TEST_WORKER_REGISTRY'):
+        fd = os.open(registry, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            os.write(fd, f'{os.getppid()} {os.getpid()}\n'.encode('ascii'))
+        finally:
+            os.close(fd)
+
     app = create_app(identity_loader=settings)
 
-    @app.middleware('http')
-    async def identify_fixture_worker(request: Request, call_next):
-        response = await call_next(request)
-        response.headers['x-fixture-worker'] = str(os.getpid())
-        response.headers['x-fixture-rollout'] = os.environ['S021_TEST_ROLLOUT']
-        return response
+    class FixtureIdentity:
+        def __init__(self, app):
+            self.app = app
 
+        async def __call__(self, scope, receive, send):
+            async def identify(message):
+                if message['type'] == 'http.response.start':
+                    headers = MutableHeaders(scope=message)
+                    headers['x-fixture-worker'] = str(os.getpid())
+                    headers['x-fixture-rollout'] = os.environ['S021_TEST_ROLLOUT']
+                await send(message)
+            await self.app(scope, receive, identify)
+
+    app.add_middleware(FixtureIdentity)
     return app
