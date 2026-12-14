@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 from argparse import Namespace
 from pathlib import Path
 from unittest import mock
@@ -15,6 +16,23 @@ MODULE_PATH = Path(__file__).resolve().parents[1] / "scripts" / "dev.py"
 SPEC = importlib.util.spec_from_file_location("dev_lifecycle", MODULE_PATH)
 dev = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(dev)
+
+
+def test_disposable_postgres_provisioning_failure_hides_credential_sql(tmp_path, monkeypatch):
+    sentinel = "synthetic_fixture_sql_password"
+    monkeypatch.setattr(dev, "RUNTIME", tmp_path)
+    monkeypatch.setattr(dev, "managed_postgres", lambda _: ("test-container", "172.20.0.2"))
+    monkeypatch.setattr(dev.secrets, "token_hex", lambda size: sentinel if size == 32 else "a" * 32)
+
+    def failing_sql(container, sql):
+        if sql.startswith("CREATE"):
+            raise dev.LifecycleError(sql)
+
+    monkeypatch.setattr(dev, "test_postgres_sql", failing_sql)
+    with pytest.raises(dev.LifecycleError, match="could not provision") as failure:
+        with dev.isolated_postgres():
+            pytest.fail("provisioning should have failed")
+    assert sentinel not in "".join(traceback.format_exception(failure.value))
 
 
 def test_fixed_port_conflict_reports_listener_and_never_chooses_fallback():

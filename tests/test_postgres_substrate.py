@@ -1,6 +1,9 @@
 import asyncio
 import os
+import subprocess
+import sys
 import time
+from dataclasses import replace
 
 import httpx
 import pytest
@@ -124,6 +127,120 @@ def test_baseline_startup_readiness_restart_and_lifespan_cleanup(isolated_databa
                 )) == 0
         finally:
             await inspector.dispose()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("existing", [
+    "fresh", "table", "empty_history", "history_only", "function", "extra_schema", "large_object", "publication",
+])
+def test_initialization_requires_a_fresh_database(isolated_database, existing):
+    settings, _ = isolated_database
+
+    async def scenario():
+        engine = settings.engine(migration=True)
+        large_object = None
+        try:
+            async with engine.begin() as connection:
+                if existing in {"table", "empty_history"}:
+                    await connection.execute(text("CREATE TABLE public.legacy_fixture (value integer)"))
+                    await connection.execute(text("INSERT INTO public.legacy_fixture VALUES (17)"))
+                if existing in {"empty_history", "history_only"}:
+                    await connection.execute(text(
+                        "CREATE TABLE public.alembic_version (version_num varchar(32) PRIMARY KEY)"
+                    ))
+                if existing == "function":
+                    await connection.execute(text(
+                        "CREATE FUNCTION public.legacy_fixture() RETURNS integer LANGUAGE sql AS 'SELECT 17'"
+                    ))
+                if existing == "extra_schema":
+                    await connection.execute(text("CREATE SCHEMA other_fixture"))
+                    await connection.execute(text("CREATE SEQUENCE other_fixture.legacy_fixture"))
+                if existing == "large_object":
+                    large_object = await connection.scalar(text(
+                        "SELECT pg_catalog.lo_from_bytea(0, convert_to('legacy fixture', 'UTF8'))"
+                    ))
+                if existing == "publication":
+                    await connection.execute(text("CREATE PUBLICATION legacy_fixture"))
+
+            if existing == "fresh":
+                await migrate.upgrade(settings, migration_config())
+                await migrate.upgrade(settings, migration_config())
+                async with engine.connect() as connection:
+                    revisions = await connection.scalars(text("SELECT version_num FROM public.alembic_version"))
+                    assert revisions.all() == ["s012_base"]
+                return
+
+            with pytest.raises(migrate.IncompatibleSchema, match="unversioned"):
+                await migrate.upgrade(settings, migration_config())
+            async with engine.connect() as connection:
+                has_history = await connection.scalar(text("SELECT to_regclass('public.alembic_version') IS NOT NULL"))
+                assert has_history == (existing in {"empty_history", "history_only"})
+                if has_history:
+                    assert await connection.scalar(text("SELECT count(*) FROM public.alembic_version")) == 0
+                if existing in {"table", "empty_history"}:
+                    assert await connection.scalar(text("SELECT value FROM public.legacy_fixture")) == 17
+                if existing == "function":
+                    assert await connection.scalar(text("SELECT public.legacy_fixture()")) == 17
+                if existing == "extra_schema":
+                    assert await connection.scalar(text("SELECT to_regclass('other_fixture.legacy_fixture') IS NOT NULL"))
+                if existing == "large_object":
+                    assert await connection.scalar(
+                        text("SELECT pg_catalog.lo_get(CAST(:object AS oid))"), {"object": large_object},
+                    ) == b"legacy fixture"
+                if existing == "publication":
+                    assert await connection.scalar(text(
+                        "SELECT EXISTS (SELECT FROM pg_catalog.pg_publication WHERE pubname = 'legacy_fixture')"
+                    ))
+        finally:
+            await engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_failed_authentication_traceback_redacts_disposable_password(isolated_database, tmp_path):
+    settings, _ = isolated_database
+    sentinel = "synthetic_wrong_password_for_postgres_traceback"
+    case = tmp_path / "test_failed_connection.py"
+    case.write_text(
+        "import asyncio\n"
+        "import os\n"
+        "import pytest\n"
+        "from dataclasses import replace\n"
+        "from backend.app.postgres import load_managed_postgres, transaction\n"
+        "\n"
+        "@pytest.mark.parametrize('migration', [False, True])\n"
+        "def test_failed_connection(migration):\n"
+        "    async def query():\n"
+        "        settings = replace(load_managed_postgres(), password=os.environ['TRACEBACK_SENTINEL'])\n"
+        "        engine = settings.engine(migration=migration)\n"
+        "        try:\n"
+        "            async with transaction(engine):\n"
+        "                pass\n"
+        "        finally:\n"
+        "            await engine.dispose()\n"
+        "    asyncio.run(query())\n",
+        encoding="utf-8",
+    )
+    env = {**os.environ, "TRACEBACK_SENTINEL": sentinel, "PYTEST_ADDOPTS": ""}
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "--tb=long", "--showlocals", str(case)],
+        cwd=dev.ROOT, env=env, text=True, capture_output=True, timeout=15,
+    )
+    diagnostic = result.stdout + result.stderr
+    if sentinel in diagnostic:
+        pytest.fail("the failed pytest run exposed the synthetic connection credential", pytrace=False)
+    if result.returncode != 1 or diagnostic.count("PostgresConnectionError: PostgreSQL authentication failed") != 2:
+        pytest.fail("expected safe PostgreSQL authentication errors for both engines", pytrace=False)
+
+    async def scenario():
+        await migrate.upgrade(settings, migration_config())
+        for connection_settings, expected in ((settings, 200), (replace(settings, password=sentinel), 503)):
+            app = create_app(settings_loader=lambda: connection_settings)
+            async with app.router.lifespan_context(app), httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test",
+            ) as client:
+                await readiness(client, expected)
 
     asyncio.run(scenario())
 

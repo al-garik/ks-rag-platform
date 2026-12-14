@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from ipaddress import IPv4Address
 from pathlib import Path
 
-from sqlalchemy.engine import URL
+import asyncpg
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -25,6 +25,10 @@ class PostgresConfigurationError(RuntimeError):
     pass
 
 
+class PostgresConnectionError(ConnectionError):
+    pass
+
+
 @dataclass(frozen=True)
 class PostgresSettings:
     host: str
@@ -33,17 +37,31 @@ class PostgresSettings:
     password: str = field(repr=False)
 
     def engine(self, *, migration: bool = False, pool_size: int = POOL_SIZE) -> AsyncEngine:
-        url = URL.create(
-            "postgresql+asyncpg", username=self.username, password=self.password,
-            host=self.host, port=5432, database=self.database,
-        )
+        async def open_connection() -> asyncpg.Connection:
+            try:
+                return await asyncpg.connect(
+                    user=self.username, password=self.password, host=self.host, port=5432,
+                    database=self.database, timeout=2, command_timeout=65 if migration else 10, ssl=False,
+                )
+            except asyncio.CancelledError:
+                # Preserve cancellation and timeout translation without the driver frames.
+                failure = asyncio.CancelledError()
+            except asyncpg.InvalidPasswordError:
+                failure = PostgresConnectionError("PostgreSQL authentication failed")
+            except TimeoutError:
+                failure = PostgresConnectionError("PostgreSQL connection timed out")
+            except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError):
+                failure = PostgresConnectionError("PostgreSQL connection failed")
+            # Driver frames can expose connection parameters in failure reports.
+            raise failure
+
         options = (
             {"poolclass": NullPool} if migration else
             {"pool_size": pool_size, "max_overflow": 0, "pool_timeout": 2, "pool_pre_ping": True}
         )
         return create_async_engine(
-            url, hide_parameters=True, isolation_level="READ COMMITTED",
-            connect_args={"timeout": 2, "command_timeout": 65 if migration else 10, "ssl": False},
+            "postgresql+asyncpg://", async_creator=open_connection,
+            hide_parameters=True, isolation_level="READ COMMITTED",
             **options,
         )
 

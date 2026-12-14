@@ -350,21 +350,29 @@ def isolated_postgres():
     target = managed_postgres(TEST_PROJECT)
     token = secrets.token_hex(16)
     name = f"s012_{token}"
-    password = secrets.token_hex(32)
     profile = f"ks-rag-test-app-{token}.env"
     path = RUNTIME / profile
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as file:
-            file.write(f"POSTGRES_USER={name}\nPOSTGRES_DB={name}\nPOSTGRES_PASSWORD={password}\n")
-        # Only fixed prefixes and generated hex characters enter these utility statements.
-        test_postgres_sql(target[0], (
-            f'CREATE ROLE "{name}" LOGIN PASSWORD \'{password}\';\n'
-            f'CREATE DATABASE "{name}" OWNER "{name}" TEMPLATE template0;\n'
-        ))
+        try:
+            provision_test_postgres(target[0], fd, name)
+        except (LifecycleError, OSError, subprocess.SubprocessError):
+            # SQL on stdin includes the disposable password.
+            raise LifecycleError("could not provision the isolated PostgreSQL fixture") from None
         yield target, profile
     finally:
         drop_test_postgres_profile(target[0], path)
+
+
+def provision_test_postgres(container: str, fd: int, name: str) -> None:
+    password = secrets.token_hex(32)
+    with os.fdopen(fd, "w", encoding="utf-8") as file:
+        file.write(f"POSTGRES_USER={name}\nPOSTGRES_DB={name}\nPOSTGRES_PASSWORD={password}\n")
+    # Only the caller's generated identifier and a hex password enter these statements.
+    test_postgres_sql(container, (
+        f'CREATE ROLE "{name}" LOGIN PASSWORD \'{password}\';\n'
+        f'CREATE DATABASE "{name}" OWNER "{name}" TEMPLATE template0;\n'
+    ))
 
 
 def test_postgres_sql(container: str, sql: str) -> None:

@@ -10,7 +10,6 @@ import os
 import secrets
 import shutil
 import subprocess
-import sys
 import tempfile
 import uuid
 from pathlib import Path
@@ -66,14 +65,17 @@ def postgres_address() -> str:
     container_id = command([*COMPOSE_ARGS, "ps", "-q", "postgres"]).strip()
     if not container_id:
         raise RuntimeError("the managed isolated PostgreSQL service is not running")
-    details = command(["docker", "inspect", container_id])
-    container = json.loads(details)[0]
-    labels = container.get("Config", {}).get("Labels", {})
+    details = command([
+        "docker", "inspect", "--format",
+        '{"labels":{{json .Config.Labels}},"networks":{{json .NetworkSettings.Networks}}}', container_id,
+    ])
+    container = json.loads(details)
+    labels = container["labels"]
     if labels.get("com.docker.compose.project") != TEST_PROJECT or labels.get(
         "com.docker.compose.service"
     ) != "postgres":
         raise RuntimeError("refusing to connect to a PostgreSQL container outside the test project")
-    networks = container.get("NetworkSettings", {}).get("Networks", {})
+    networks = container["networks"]
     address = next(
         (network.get("IPAddress") for name, network in networks.items() if name.startswith(TEST_PROJECT)),
         None,
@@ -252,6 +254,16 @@ def run_alembic(executable: str, config: Path, *args: str, env: dict[str, str], 
 
 
 async def prove() -> None:
+    try:
+        await _prove()
+        return
+    except Exception as error:
+        error_type = type(error).__name__
+    # Keep the legacy probe's credential-bearing frames out of test diagnostics.
+    raise RuntimeError(f"S01.1 PostgreSQL probe failed ({error_type}).")
+
+
+async def _prove() -> None:
     address = postgres_address()
     script = shutil.which("alembic")
     if script is None:
@@ -404,8 +416,4 @@ def downgrade():
 
 
 if __name__ == "__main__":
-    try:
-        asyncio.run(prove())
-    except Exception as error:
-        print(f"S01.1 PostgreSQL probe failed: {error}", file=sys.stderr)
-        raise
+    asyncio.run(prove())

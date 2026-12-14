@@ -21,6 +21,32 @@ class IncompatibleSchema(RuntimeError):
     pass
 
 
+class UnversionedDatabase(IncompatibleSchema):
+    pass
+
+
+# PostgreSQL records dependencies on public for schema objects, including
+# routines and types that would be missed by checking relations alone.
+HAS_UNVERSIONED_OBJECTS = text("""
+    SELECT EXISTS (
+        SELECT FROM pg_catalog.pg_namespace
+        WHERE nspname NOT IN ('pg_catalog', 'pg_toast', 'information_schema', 'public')
+          AND nspname !~ '^pg_(toast_)?temp_[0-9]+$'
+    ) OR EXISTS (
+        SELECT FROM pg_catalog.pg_depend AS dependency
+        JOIN pg_catalog.pg_namespace AS namespace ON namespace.oid = dependency.refobjid
+        WHERE dependency.refclassid = 'pg_catalog.pg_namespace'::pg_catalog.regclass
+          AND namespace.nspname = 'public'
+    ) OR EXISTS (
+        SELECT FROM pg_catalog.pg_extension WHERE extname <> 'plpgsql'
+    ) OR EXISTS (
+        SELECT FROM pg_catalog.pg_largeobject_metadata
+    ) OR EXISTS (
+        SELECT FROM pg_catalog.pg_publication
+    )
+""")
+
+
 async def upgrade(settings: PostgresSettings, config: Config) -> None:
     script = ScriptDirectory.from_config(config)
     head = schema_head(config)
@@ -30,6 +56,8 @@ async def upgrade(settings: PostgresSettings, config: Config) -> None:
         current = database_revisions(connection)
         if len(current) > 1 or any(revision not in ancestors for revision in current):
             raise IncompatibleSchema
+        if not current and connection.scalar(HAS_UNVERSIONED_OBJECTS):
+            raise UnversionedDatabase("unversioned PostgreSQL database contains existing objects")
         config.attributes["connection"] = connection
         try:
             command.upgrade(config, head)
@@ -58,6 +86,8 @@ def main() -> int:
         asyncio.run(upgrade(load_managed_postgres(), migration_config()))
     except MigrationBusy:
         print("PostgreSQL schema lock is busy. Retry after the current operation finishes.", file=sys.stderr)
+    except UnversionedDatabase:
+        print("PostgreSQL initialization refused. The unversioned database contains existing objects.", file=sys.stderr)
     except IncompatibleSchema:
         print("PostgreSQL revision is incompatible with this migration tree.", file=sys.stderr)
     except Exception as exc:
