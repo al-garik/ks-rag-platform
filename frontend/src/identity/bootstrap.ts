@@ -1,26 +1,31 @@
-// The only proof store. No credentials in router state, browser storage or logs.
+// The only proof store: scoped to its exact entry route and held in tab memory.
 const proofPattern = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/
 export const validProof = (value: string) => value.length === 43 && proofPattern.test(value)
-let proof: string | undefined
+type ProofRoute = '/setup' | '/register' | '/recover'
+const isProofRoute = (value: string): value is ProofRoute => value === '/setup' || value === '/register' || value === '/recover'
+let proof: { path: ProofRoute; value: string } | undefined
 const listeners = new Set<() => void>()
-export function readProof() { return proof }
+export function readProof(path: ProofRoute = '/setup') { return proof?.path === path ? proof.value : undefined }
 export function subscribeProof(listener: () => void) {
   listeners.add(listener)
   return () => { listeners.delete(listener) }
 }
-function changeProof(value?: string) {
+function changeProof(value?: typeof proof) {
   proof = value
   for (const listener of listeners) listener()
 }
 export function clearProof() { changeProof() }
+export function clearProofUnless(path: string) { if (proof && proof.path !== path) clearProof() }
 export function scrubProof() {
   const { pathname, search, hash } = location
   if (hash.startsWith('#proof=')) {
     history.replaceState(history.state, '', pathname + search)
     const value = hash.slice(7)
-    changeProof(pathname === '/setup' && !search && validProof(value) ? value : undefined)
-  } else if (pathname !== '/setup' || hash) {
+    changeProof(isProofRoute(pathname) && !search && validProof(value) ? { path: pathname, value } : undefined)
+  } else if (hash || search) {
     clearProof()
+  } else {
+    clearProofUnless(pathname)
   }
 }
 

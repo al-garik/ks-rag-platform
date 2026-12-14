@@ -167,7 +167,7 @@ def load_identity_settings() -> tuple[BrowserPolicy, Path, Lifetimes]:
             field: int(os.environ[name]) for field, name in {
                 "idle": "RAG_IDENTITY_IDLE_SECONDS", "absolute": "RAG_IDENTITY_ABSOLUTE_SECONDS",
                 "fresh": "RAG_IDENTITY_FRESH_SECONDS", "bootstrap": "RAG_IDENTITY_BOOTSTRAP_SECONDS",
-                "audit_days": "RAG_IDENTITY_AUDIT_DAYS",
+                "audit_days": "RAG_IDENTITY_AUDIT_DAYS", "recovery": "RAG_IDENTITY_RECOVERY_SECONDS",
             }.items() if name in os.environ
         })
         return BrowserPolicy(profile, origin, proxy), path, times

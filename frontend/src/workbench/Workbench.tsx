@@ -9,7 +9,7 @@ export type AccountContext = { account: Account; signOut: () => void }
 export function Workbench({ account, signOut, activity }: AccountContext & { activity: (trusted: boolean) => void }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
-  const activeTitle = pathname === '/account/preferences' ? t('preferences') : t('myAccount')
+  const activeTitle = pathname === '/account/preferences' ? t('preferences') : pathname === '/account/security' ? t('security') : t('myAccount')
   return <div className="workbench" onClick={(event) => activity(event.nativeEvent.isTrusted)} onKeyDown={(event) => {
     if (!event.repeat && ['Enter', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'].includes(event.key)) {
       activity(event.nativeEvent.isTrusted)
@@ -27,6 +27,7 @@ export function Workbench({ account, signOut, activity }: AccountContext & { act
         </Menu.Target>
         <Menu.Dropdown>
           <Menu.Item component={Link} to="/account">{t('myAccount')}</Menu.Item>
+          <Menu.Item component={Link} to="/account/security">{t('security')}</Menu.Item>
           <Menu.Item component={Link} to="/account/preferences">{t('preferences')}</Menu.Item>
           <Menu.Divider />
           <Menu.Item leftSection={<Icon name="exit" />} onClick={signOut}>{t('signOut')}</Menu.Item>
@@ -40,6 +41,7 @@ export function Workbench({ account, signOut, activity }: AccountContext & { act
       <nav className="account-explorer" aria-label={t('accountNav')}>
         <h2>{t('account')}</h2>
         <NavLink to="/account" end>{t('myAccount')}</NavLink>
+        <NavLink to="/account/security">{t('security')}</NavLink>
         <NavLink to="/account/preferences">{t('preferences')}</NavLink>
       </nav>
       <main id="task" tabIndex={-1} className="workspace">

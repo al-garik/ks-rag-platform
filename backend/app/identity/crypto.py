@@ -11,6 +11,7 @@ import stat
 import threading
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 from argon2 import PasswordHasher, Type
@@ -92,6 +93,12 @@ def verify(record: str | None, password: bytes) -> bool:
     return valid and result
 
 
+def verify_and_hash(record: str | None, password: bytes | None, replacement: bytes) -> str | None:
+    if verify(record, password if password is not None else b""):
+        return HASHER.hash(replacement)
+    return None
+
+
 def checked_directory(path: Path) -> int:
     if not path.is_absolute() or path.resolve(strict=True) != path:
         raise Unavailable
@@ -158,10 +165,12 @@ class NativeSlot:
 class NativeBudget:
     """Four no-wait Linux flock slots across all local workers and rollouts."""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, *, browser: bool = False):
         self.dir_fd = checked_directory(path)
         info = os.fstat(self.dir_fd)
         try:
+            if browser:
+                fcntl.flock(self.dir_fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
             self.slots = tuple(self.identify(number) for number in range(SLOTS))
             self.fence = ":".join(str(item) for item in (info.st_dev, info.st_ino, *self.slots))
             self.executor = ThreadPoolExecutor(max_workers=SLOTS, thread_name_prefix="identity-kdf")
@@ -169,6 +178,20 @@ class NativeBudget:
         except BaseException:
             os.close(self.dir_fd)
             raise
+
+    @contextmanager
+    def isolated_repair(self):
+        # A separate file description cannot upgrade a running app's shared
+        # lease, even within the same process. Hold across native work/commit.
+        fd = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC, dir_fd=self.dir_fd)
+        try:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise Unavailable from None
+            yield
+        finally:
+            os.close(fd)
 
     def open(self, number: int) -> tuple[int, int]:
         fd = os.open(f"identity-kdf-v1-{number}.lock",

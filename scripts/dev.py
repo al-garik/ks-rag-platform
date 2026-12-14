@@ -1080,9 +1080,16 @@ def identity_operator(args: argparse.Namespace) -> None:
     identity = identity_environment(False)
     if not identity:
         raise LifecycleError("set KS_RAG_ENABLE_MANAGED_IDENTITY=1 for the verified development installation")
+    if args.operation_action == "repair-admin":
+        backend = read_ledger().get("processes", {}).get("backend")
+        if backend is None:
+            check_port(PORTS["backend"], "127.0.0.1")
+        elif (backend.get("identity_origin") is not None or not (
+                identity_matches(backend) or reconcile_process_identity(backend))):
+            raise LifecycleError("repair requires the verified development backend stopped or identity disabled")
     target = managed_postgres(DEV_PROJECT)
     command = ["uv", "run", "--locked", "python", "-m", "backend.app.identity.operator", args.operation_action]
-    for key in ("operation", "installation", "reason"):
+    for key in ("operation", "installation", "reason", "account"):
         value = getattr(args, key, None)
         if value is not None:
             command.extend((f"--{key}", value))
@@ -1123,7 +1130,16 @@ def main() -> int:
     arm.add_argument("--installation", required=True)
     arm.add_argument("--operation", required=True)
     arm.add_argument("--reason", choices=("initial-setup", "replace-proof"), required=True)
-    operator.add_parser("prune").add_argument("--installation", required=True)
+    for name in ("admins", "prune"):
+        operator.add_parser(name).add_argument("--installation", required=True)
+    for name, reasons in (("recover-admin", ("credential-lost", "credential-compromised")),
+                          ("repair-admin", ("no-eligible-admin",))):
+        sub = operator.add_parser(name)
+        sub.add_argument("--installation", required=True)
+        sub.add_argument("--operation", required=True)
+        sub.add_argument("--reason", choices=reasons, required=True)
+        if name == "recover-admin":
+            sub.add_argument("--account", required=True)
     args = parser.parse_args()
     action = {
         "up": dev_up,

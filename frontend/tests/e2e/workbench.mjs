@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createInterface } from 'node:readline'
 import { chromium } from 'playwright-core'
 import axe from 'axe-core'
+import { verifyAccountEntry } from './account-entry.mjs'
 import { assertInfrastructure } from './environment.smoke.test.mjs'
 
 const origin = 'http://127.0.0.1:5174'
@@ -288,6 +289,11 @@ try {
   await page.getByRole('alert').getByText(/Данные входа приняты, но браузер не установил сеанс/).waitFor()
   assert.equal(leaks.length + errors, 0)
   console.error('PASS durable logout, failed logout recovery, cross-tab denial, expired session and protected deep links')
+  await verifyAccountEntry({ origin, context, page, chromium: input.chromium, checkLayout, checkA11y,
+    viewports, reportStage: (name) => { stage = name }, requestFixture: async (method) => {
+      process.stdout.write(method + '\n')
+      return JSON.parse((await messages.next()).value)
+    } })
 } catch (error) {
   // Report only a fixed stage and axe rule IDs; errors can contain selectors, payloads or proof-bearing URLs.
   const ruleIds = /^Accessibility rules: [a-z0-9,-]+$/.test(error?.message ?? '') ? ` (${error.message})` : ''

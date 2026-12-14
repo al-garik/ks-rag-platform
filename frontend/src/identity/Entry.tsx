@@ -6,8 +6,9 @@ import { identity, IdentityError, newOperationId, validLogin, type Credentials }
 import { clearProof, clearReceipt, readProof, readReceipt, saveReceipt, subscribeProof, validProof } from './bootstrap'
 import { Callout, Heading, NavButton } from '../shared/ui'
 import type { Message } from '../shared/locale'
+import type { Notice } from './session'
 
-function useAttempt() {
+export function useAttempt() {
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<{ key: Message; seconds?: number }>()
   const [backoff, setBackoff] = useState(false)
@@ -39,10 +40,10 @@ function useAttempt() {
   return { busy, backoff, failure, setFailure, run }
 }
 
-const textClasses = { input: 'field-input', label: 'field-label', required: 'field-required', description: 'field-description', error: 'field-error' }
-const passwordClasses = { ...textClasses, innerInput: 'password-inner', visibilityToggle: 'visibility-toggle' }
+export const textClasses = { input: 'field-input', label: 'field-label', required: 'field-required', description: 'field-description', error: 'field-error' }
+export const passwordClasses = { ...textClasses, innerInput: 'password-inner', visibilityToggle: 'visibility-toggle' }
 
-export function SignIn({ signIn, notice }: { signIn: (value: Credentials) => Promise<void>; notice?: 'sessionEnded' | 'signedOut' | 'sessionNotEstablished' }) {
+export function SignIn({ signIn, notice }: { signIn: (value: Credentials) => Promise<void>; notice?: Notice }) {
   const { t } = useTranslation()
   const attempt = useAttempt()
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -58,7 +59,7 @@ export function SignIn({ signIn, notice }: { signIn: (value: Credentials) => Pro
   }
   return <>
     <header className="task-heading"><Heading focus>{t('signIn')}</Heading><p>{t('signInIntro')}</p></header>
-    {notice && <Callout kind={notice === 'sessionNotEstablished' ? 'error' : 'notice'}>{t(notice)}</Callout>}
+    {notice && <Callout kind={notice === 'sessionNotEstablished' || notice === 'passwordChangeUnconfirmed' ? 'error' : 'notice'}>{t(notice)}</Callout>}
     <form method="post" className="entry-form" aria-busy={attempt.busy} onSubmit={(event) => { void submit(event) }}>
       <TextInput classNames={textClasses} label={t('username')} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required readOnly={attempt.busy} />
       <PasswordInput classNames={passwordClasses} label={t('password')} name="password" autoComplete="current-password" required readOnly={attempt.busy}
@@ -68,7 +69,7 @@ export function SignIn({ signIn, notice }: { signIn: (value: Credentials) => Pro
         {t(attempt.busy ? 'signingIn' : 'signIn')}
       </Button>
     </form>
-    <p className="entry-note">{t('signInHelp')}</p>
+    <div className="entry-note"><Link to="/recover">{t('forgotPassword')}</Link><p>{t('signInHelp')}</p></div>
   </>
 }
 

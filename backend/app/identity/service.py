@@ -29,11 +29,19 @@ class NotAuthenticated(Denied):
     pass
 
 
+class IncorrectPassword(Denied):
+    pass
+
+
 class ExpiredSession(NotAuthenticated):
     pass
 
 
 class ExpiredProof(Denied):
+    pass
+
+
+class ExpiredFreshness(Denied):
     pass
 
 
@@ -50,10 +58,12 @@ class Lifetimes:
     bootstrap: int = 900
     audit_days: int = 90
 
+    recovery: int = 900
+
     def __post_init__(self):
         if not (60 <= self.idle <= 3600 and self.idle <= self.absolute <= 86400
                 and 30 <= self.fresh <= min(600, self.absolute) and 60 <= self.bootstrap <= 900
-                and 1 <= self.audit_days <= 90):
+                and 1 <= self.audit_days <= 90 and 60 <= self.recovery <= 900):
             raise ValueError("unsupported identity lifetimes")
 
 
@@ -119,7 +129,7 @@ class Identity:
                     denied = None
                     try:
                         yield connection
-                    except (ExpiredProof, ExpiredSession) as exc:
+                    except (ExpiredProof, ExpiredSession, ExpiredFreshness) as exc:
                         # Only these pre-write expiry outcomes commit on denial,
                         # to retain the observed clock even after a restart.
                         denied = exc
@@ -133,7 +143,7 @@ class Identity:
             raise crypto.Unavailable from None
 
     async def installation(self, connection: AsyncConnection, *, lock: bool = False, initialized: bool = False):
-        row = (await connection.execute(text(READ_INSTALL + (" FOR UPDATE" if lock else "")))).one_or_none()
+        row = (await connection.execute(text(READ_INSTALL + (" FOR NO KEY UPDATE" if lock else "")))).one_or_none()
         if row is None or (row.runtime_fence is not None and row.runtime_fence != self.budget.fence):
             raise crypto.Unavailable
         if initialized and row.initialized_at is None:
@@ -176,13 +186,41 @@ class Identity:
         await connection.execute(text("UPDATE identity_clock SET observed_at = :now WHERE singleton"), {"now": now})
         return ClockTick(previous, now)
 
+    @asynccontextmanager
+    async def finish_before(self, connection, *deadlines):
+        """Roll back all effect writes if a blocking write crossed a deadline.
+
+        The caller already holds current authority and has ticked the clock, so
+        re-sampling does not acquire a new lock outside the established order.
+        """
+        expiry_observation = None
+        try:
+            async with connection.begin_nested():
+                yield
+                now = (await self.tick(connection)).now
+                for deadline, expired in deadlines:
+                    if deadline <= now:
+                        expiry_observation = now
+                        raise expired
+        except (ExpiredProof, ExpiredSession, ExpiredFreshness):
+            if expiry_observation is not None:
+                # Preserve the sample that established expiry, not a second
+                # wall-clock read that could regress between the two writes.
+                await connection.execute(text("UPDATE identity_clock SET observed_at = :now WHERE singleton"),
+                                         {"now": expiry_observation})
+            raise
+
     @staticmethod
-    async def audit(connection, installation, action, actor_class, reason, *, actor=None, operator=None, operation=None):
+    async def audit(connection, installation, action, actor_class, reason, *, actor=None, operator=None, operation=None,
+                    target=None, proof_id=None, role=None, team=None, bound_login=None):
         await connection.execute(text("""
-            INSERT INTO identity_audit (installation_id, action, actor_class, reason, actor_id, operator_uid, operation_id, outcome)
-            VALUES (:installation, :action, :actor_class, :reason, :actor, :operator, :operation, 'committed')
+            INSERT INTO identity_audit (installation_id, action, actor_class, reason, actor_id, operator_uid,
+                                        operation_id, outcome, target_id, proof_id, assigned_role, team_id, bound_login)
+            VALUES (:installation, :action, :actor_class, :reason, :actor, :operator,
+                    :operation, 'committed', :target, :proof, :role, :team, :login)
         """), dict(installation=installation, action=action, actor_class=actor_class, reason=reason,
-                   actor=actor, operator=operator, operation=operation))
+                   actor=actor, operator=operator, operation=operation, target=target, proof=proof_id,
+                   role=role, team=team, login=bound_login))
 
     async def operator_status(self, operation: uuid.UUID | None = None):
         async with self.db() as connection:
@@ -191,6 +229,9 @@ class Identity:
             if operation is not None:
                 row = (await connection.execute(text("""
                     SELECT action, outcome FROM identity_audit WHERE installation_id = :target AND operation_id = :operation
+                    UNION
+                    SELECT action, 'committed' FROM identity_operator_receipt
+                    WHERE installation_id = :target AND operation_id = :operation
                 """), {"target": install.id, "operation": operation})).one_or_none()
                 return (install.id, (row.action, row.outcome) if row else None)
             return install.id, "initialized" if install.initialized_at is not None else "uninitialized"
@@ -303,12 +344,21 @@ class Identity:
             return None
         return account.phc
 
+    @staticmethod
+    async def session_actor(connection, key):
+        actor = await connection.scalar(text("SELECT account_id FROM identity_session WHERE digest = :digest"), {"digest": key})
+        if actor is None:
+            raise NotAuthenticated
+        return actor
+
+    @staticmethod
+    async def lock_accounts(connection, *actors):
+        for actor in sorted(set(actors)):
+            await connection.scalar(text("SELECT id FROM identity_account WHERE id = :actor FOR UPDATE"), {"actor": actor})
+
     async def current(self, connection, key: bytes, *, lock: bool = True):
         if lock:
-            actor = await connection.scalar(text("SELECT account_id FROM identity_session WHERE digest = :digest"), {"digest": key})
-            if actor is None:
-                raise NotAuthenticated
-            await connection.scalar(text("SELECT id FROM identity_account WHERE id = :actor FOR UPDATE"), {"actor": actor})
+            await self.lock_accounts(connection, await self.session_actor(connection, key))
         query = text(READ_SESSION + (" FOR UPDATE OF s" if lock else ""))
         params = {"digest": key}
         row = (await connection.execute(query, params)).one_or_none()
@@ -451,10 +501,47 @@ class Identity:
             await self.audit(connection, install.id, "reauthenticate", "account", "password-verified", actor=row.id)
         return response
 
+    @staticmethod
+    async def replace_credential(connection, account, phc, now):
+        # The existing credential → account epoch → session invalidation triggers
+        # also close outstanding recovery authority for this target.
+        changed = await connection.scalar(text("""
+            UPDATE identity_credential SET phc = :phc, issued_at = :now
+            WHERE account_id = :account RETURNING account_id
+        """), {"account": account, "phc": phc, "now": now})
+        if changed is None:
+            raise crypto.Unavailable
+
+    async def change_password(self, source, key: bytes, csrf: str, current_password: bytes | None, new_password: bytes):
+        async with self.slot() as slot:
+            async with self.db() as connection:
+                install = await self.installation(connection, initialized=True)
+                row, _ = await self.current(connection, key, lock=False)
+                self.synchronize(row, csrf)
+                retry = await pressure.reserve(connection, "fresh", install.pressure_key, source, row.login)
+                account = await self.credential(connection, actor=row.id) if not retry else None
+            if retry:
+                raise Throttled(retry)
+            record = self.record_or_dummy(account) if current_password is not None else None
+            phc = await slot.run(crypto.verify_and_hash, record, current_password, new_password)
+        if phc is None:
+            raise IncorrectPassword
+        async with self.db() as connection:
+            install = await self.installation(connection, lock=True, initialized=True)
+            row, tick = await self.current(connection, key)
+            self.synchronize(row, csrf)
+            current = await self.credential(connection, actor=row.id)
+            if current is None or row.auth_epoch != account.auth_epoch or current.phc != record:
+                raise NotAuthenticated
+            async with self.finish_before(connection, (min(row.idle_until, row.absolute_until), ExpiredSession)):
+                await self.replace_credential(connection, row.id, phc, tick.now)
+                await self.audit(connection, install.id, "password-change", "account", "password-verified",
+                                 actor=row.id, target=row.id)
+
     async def prune(self, target: uuid.UUID) -> tuple[int, int]:
         """Bound maintenance; arm operation receipts stay until initialization closes."""
         async with self.db() as connection:
-            install = await self.installation(connection)
+            install = await self.installation(connection, lock=True)
             if install.id != target:
                 raise Denied
             removed = await connection.execute(text("""
@@ -465,7 +552,12 @@ class Identity:
             audit = await connection.execute(text("""
                 DELETE FROM identity_audit WHERE id IN (
                     SELECT id FROM identity_audit WHERE occurred_at < clock_timestamp() - make_interval(days => :days)
-                        AND (operation_id IS NULL OR :initialized)
+                        AND action <> 'setup' AND (operation_id IS NULL OR :initialized)
                     ORDER BY occurred_at LIMIT 256 FOR UPDATE SKIP LOCKED)
             """), {"days": self.times.audit_days, "initialized": install.initialized_at is not None})
+            await connection.execute(text("""
+                DELETE FROM identity_entry_proof WHERE id IN (
+                    SELECT id FROM identity_entry_proof WHERE expires_at < clock_timestamp() - make_interval(days => :days)
+                    ORDER BY expires_at LIMIT 256 FOR UPDATE SKIP LOCKED)
+            """), {"days": self.times.audit_days})
             return removed.rowcount, audit.rowcount

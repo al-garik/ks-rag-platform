@@ -13,7 +13,8 @@ from sqlalchemy import text
 
 # This script can only use the isolated profile provisioned by scripts/dev.py test-e2e.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from backend.app.identity.crypto import NativeBudget  # noqa: E402
+from backend.app.identity.crypto import NativeBudget, digest, password_bytes  # noqa: E402
+from backend.app.identity.entry import AccountEntry  # noqa: E402
 from backend.app.identity.service import Identity  # noqa: E402
 from backend.app.identity.transport import load_identity_settings  # noqa: E402
 from backend.app.postgres import dispose, load_managed_postgres  # noqa: E402
@@ -38,6 +39,9 @@ async def run():
             raise RuntimeError("fixture must start uninitialized")
         proof = await identity.arm(installation, uuid.uuid4(), "initial-setup")
         password = secrets.token_urlsafe(24) + " é У  "
+        protected = [proof, password]
+        entry = AccountEntry(identity)
+        admin = None
         child = await asyncio.create_subprocess_exec(
             "node", "frontend/tests/e2e/workbench.mjs", stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, env={**os.environ, "DEBUG": ""},
@@ -54,6 +58,22 @@ async def run():
                             raise RuntimeError("expected one session to expire")
                     child.stdin.write(b"expired\n")
                     await child.stdin.drain()
+                elif line in {b"invite-ordinary\n", b"invite-other\n", b"recover-ordinary\n"}:
+                    if admin is None:
+                        admin = await identity.login("192.0.2.21", "review-operator-01", password_bytes(password, setting=False), None)
+                        protected.extend((admin.cookie, admin.session.csrf))
+                    key = digest(admin.cookie, "session")
+                    if line == b"recover-ordinary\n":
+                        async with identity.db() as conn:
+                            actor = await identity.credential(conn, login="review-member-01")
+                        issued = await entry.issue_recovery(key, admin.session.csrf, actor.id)
+                    else:
+                        name = "review-member-01" if line == b"invite-ordinary\n" else "review-member-02"
+                        issued = await entry.issue_invitation(key, admin.session.csrf, role="user", bound_login=name)
+                    synthetic_password = secrets.token_urlsafe(24) + " é У  "
+                    protected.extend((issued.proof, synthetic_password))
+                    child.stdin.write((json.dumps(dict(proof=issued.proof, password=synthetic_password)) + "\n").encode())
+                    await child.stdin.drain()
                 else:
                     raise RuntimeError("unknown Workbench fixture command")
             status = await child.wait()
@@ -61,7 +81,7 @@ async def run():
                 return status
             for name in ("test_frontend.log", "test_backend.log"):
                 log = directory / "logs" / name
-                if log.is_file() and any(value in log.read_text() for value in (proof, password)):
+                if log.is_file() and any(value in log.read_text() for value in protected):
                     raise RuntimeError("protected test input appeared in a managed log")
             return 0
         finally:

@@ -1,4 +1,4 @@
-"""Small browser identity API; no invitation, recovery or administration routes."""
+"""Browser identity API; issuance and administrative management are service-only."""
 
 import asyncio
 import json
@@ -12,12 +12,13 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
 from . import crypto
-from .service import Denied, NotAuthenticated, Session, Throttled
+from .service import Denied, IncorrectPassword, NotAuthenticated, Session, Throttled
 from .transport import BadTransport, header
 
 router = APIRouter(prefix="/api/identity")
 MAX_BODY_BYTES = 4096
 MAX_INFLIGHT = 64
+ENTRY_ACTIONS = {"register", "recover"}
 SAFE_HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff"}
 
 
@@ -166,6 +167,13 @@ async def dispatch(request: Request, action: str) -> Response:
             except crypto.Invalid:
                 password = None
             return snapshot(policy, await service.login(source, login, password, key))
+        if action in ENTRY_ACTIONS:
+            payload = await read_json(request, {"login", "password", "proof"})
+            login = crypto.canonical_login(payload["login"])
+            password = crypto.password_bytes(payload["password"], setting=True)
+            redeem = identity.entry.redeem_invitation if action == "register" else identity.entry.redeem_recovery
+            await redeem(source, login, password, payload["proof"])
+            return Response(status_code=204, headers=SAFE_HEADERS)
         if key is None:
             raise NotAuthenticated
         if action == "account":
@@ -180,21 +188,36 @@ async def dispatch(request: Request, action: str) -> Response:
             except crypto.Invalid:
                 password = None
             return snapshot(policy, await service.reauthenticate(source, key, csrf, password))
-        await read_json(request, set())
         response = Response(status_code=204, headers=SAFE_HEADERS)
-        if action == "logout":
-            await service.logout(key, csrf)
-            response.delete_cookie(policy.cookie, secure=policy.secure, httponly=True, samesite="lax", path="/")
+        if action == "change-password":
+            payload = await read_json(request, {"current_password", "new_password"})
+            try:
+                current = crypto.password_bytes(payload["current_password"], setting=False)
+            except crypto.Invalid:
+                current = None
+            await service.change_password(source, key, csrf, current, crypto.password_bytes(payload["new_password"], setting=True))
         else:
-            await service.touch(key, csrf)
+            await read_json(request, set())
+            if action == "logout":
+                await service.logout(key, csrf)
+            else:
+                await service.touch(key, csrf)
+        if action in {"logout", "change-password"}:
+            response.delete_cookie(policy.cookie, secure=policy.secure, httponly=True, samesite="lax", path="/")
         return response
     except BadTransport:
         return failure(403, "invalid-request")
     except crypto.Invalid:
+        if action in ENTRY_ACTIONS:
+            return failure(400, "entry-unavailable")
         return failure(400 if action != "login" else 401, "invalid-request" if action != "login" else "invalid-credentials")
     except NotAuthenticated:
         return failure(401, "invalid-credentials" if action in {"login", "reauthenticate"} else "not-authenticated")
+    except IncorrectPassword:
+        return failure(400, "incorrect-current-password")
     except Denied:
+        if action in ENTRY_ACTIONS:
+            return failure(400, "entry-unavailable")
         return failure(400 if action == "setup" else 403, "invalid-request")
     except Throttled as exc:
         return failure(429, "try-again", retry=exc.retry)
@@ -236,3 +259,18 @@ async def logout(request: Request):
 @router.post("/reauthenticate")
 async def reauthenticate(request: Request):
     return await dispatch(request, "reauthenticate")
+
+
+@router.post("/register")
+async def register(request: Request):
+    return await dispatch(request, "register")
+
+
+@router.post("/recover")
+async def recover(request: Request):
+    return await dispatch(request, "recover")
+
+
+@router.post("/change-password")
+async def change_password(request: Request):
+    return await dispatch(request, "change-password")

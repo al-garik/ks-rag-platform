@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { identity, IdentityError, type Credentials, type Snapshot } from './api'
+import { identity, IdentityError, type Credentials, type PasswordChange, type Snapshot } from './api'
 
-type Notice = 'sessionEnded' | 'signedOut' | 'sessionNotEstablished'
+export type Notice = 'sessionEnded' | 'signedOut' | 'sessionNotEstablished' | 'passwordChanged' | 'passwordChangeUnconfirmed'
 type State =
   | { kind: 'checking'; signingOut?: boolean }
   | { kind: 'anonymous'; notice?: Notice }
-  | { kind: 'ready'; snapshot: Snapshot }
+  | { kind: 'ready'; snapshot: Snapshot; generation: number }
   | { kind: 'unavailable'; logoutUnconfirmed?: boolean }
 
 const OBSERVE_MS = 20_000
@@ -19,8 +19,10 @@ export function useSession() {
   const mutation = useRef(false)
   const invalidated = useRef(false)
   const loginAccepted = useRef(false)
+  const passwordUnconfirmed = useRef(false)
   const channel = useRef<BroadcastChannel | null>(null)
   const lastTouch = useRef(-Infinity)
+  const generation = useRef(0)
   const wasSignedIn = useRef(false)
   const stillMounted = useRef(false)
 
@@ -50,19 +52,22 @@ export function useSession() {
     try {
       const value = await identity.account(controller.signal)
       if (controller.signal.aborted) return
-      if (current.current.kind !== 'ready' || current.current.snapshot.csrf !== value.csrf) {
+      if (current.current.kind !== 'ready' || current.current.snapshot.csrf !== value.csrf
+          || current.current.snapshot.account.login !== value.account.login) {
         lastTouch.current = -Infinity
+        generation.current++
       }
       loginAccepted.current = false
       wasSignedIn.current = true
-      apply({ kind: 'ready', snapshot: value })
+      apply({ kind: 'ready', snapshot: value, generation: generation.current })
     } catch (error) {
       if (controller.signal.aborted) return
       if (error instanceof IdentityError && error.kind === 'unauthenticated') {
         const previous = current.current
         const notice = loginAccepted.current ? 'sessionNotEstablished'
-          : previous.kind === 'anonymous' ? previous.notice : wasSignedIn.current ? 'sessionEnded' : undefined
+          : passwordUnconfirmed.current ? 'passwordChangeUnconfirmed' : previous.kind === 'anonymous' ? previous.notice : wasSignedIn.current ? 'sessionEnded' : undefined
         loginAccepted.current = false
+        passwordUnconfirmed.current = false
         wasSignedIn.current = false
         apply({ kind: 'anonymous', notice })
       } else {
@@ -121,6 +126,7 @@ export function useSession() {
     stopReads()
     try {
       await identity.login(credentials)
+      passwordUnconfirmed.current = false
       loginAccepted.current = true
       channel.current?.postMessage('changed')
     } finally {
@@ -159,6 +165,32 @@ export function useSession() {
     }
   }, [apply, stopReads, verify])
 
+  const changePassword = useCallback(async (body: PasswordChange) => {
+    if (mutation.current || current.current.kind !== 'ready') throw new IdentityError('unavailable')
+    const { csrf } = current.current.snapshot
+    mutation.current = true
+    stopReads()
+    let reconcile = false
+    try {
+      await identity.changePassword(body, csrf)
+      passwordUnconfirmed.current = false
+      wasSignedIn.current = false
+      channel.current?.postMessage('changed')
+      apply({ kind: 'anonymous', notice: 'passwordChanged' })
+      if (!document.hidden) delete document.documentElement.dataset.sessionHidden
+    } catch (error) {
+      const kind = error instanceof IdentityError ? error.kind : 'unavailable'
+      passwordUnconfirmed.current = kind === 'unavailable'
+      reconcile = passwordUnconfirmed.current || kind === 'unauthenticated' || invalidated.current
+      if (reconcile) channel.current?.postMessage('changed')
+      throw error
+    } finally {
+      mutation.current = false
+      invalidated.current = false
+      if (reconcile) await verify()
+    }
+  }, [apply, stopReads, verify])
+
   const activity = useCallback((trusted: boolean) => {
     if (!trusted || document.hidden || Object.hasOwn(document.documentElement.dataset, 'sessionHidden')
         || mutation.current || current.current.kind !== 'ready' || touch.current
@@ -173,5 +205,5 @@ export function useSession() {
     }).finally(() => { if (touch.current === controller) touch.current = null })
   }, [verify])
 
-  return { state, verify, signIn, signOut, activity }
+  return { state, verify, signIn, signOut, changePassword, activity }
 }

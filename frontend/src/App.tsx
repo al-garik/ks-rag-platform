@@ -2,9 +2,10 @@ import { createContext, useContext, useLayoutEffect } from 'react'
 import { createBrowserRouter, Navigate, Outlet, useLocation, useOutletContext } from 'react-router'
 import { Button } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { clearProof } from './identity/bootstrap'
+import { clearProof, clearProofUnless } from './identity/bootstrap'
 import { useSession } from './identity/session'
 import { SetupForm, SignIn } from './identity/Entry'
+import { ChangePasswordForm, RedeemForm } from './identity/AccountEntry'
 import { AccountPage, PreferencesPage, Workbench, type AccountContext } from './workbench/Workbench'
 import { Callout, EntryFrame, Heading, NavButton, PreferencesProvider } from './shared/ui'
 
@@ -18,7 +19,10 @@ function useIdentity() {
 function Root() {
   const session = useSession()
   const { pathname } = useLocation()
-  useLayoutEffect(() => { if (pathname !== '/setup' || session.state.kind === 'ready') clearProof() }, [pathname, session.state.kind])
+  useLayoutEffect(() => {
+    if (session.state.kind === 'ready') clearProof()
+    else clearProofUnless(pathname)
+  }, [pathname, session.state.kind])
   return <PreferencesProvider><Session.Provider value={session}><Outlet /></Session.Provider></PreferencesProvider>
 }
 
@@ -36,18 +40,23 @@ function Protected() {
   const { state, signOut, activity } = useIdentity()
   if (state.kind === 'anonymous') return <Navigate to="/sign-in" replace />
   if (state.kind !== 'ready') return <Waiting />
-  return <Workbench account={state.snapshot.account} signOut={() => { void signOut() }} activity={activity} />
+  return <Workbench key={state.generation} account={state.snapshot.account} signOut={() => { void signOut() }} activity={activity} />
 }
 
 function AccountRoute() {
   return <AccountPage {...useOutletContext<AccountContext>()} />
 }
 
-function Entry({ setup = false }: { setup?: boolean }) {
+function Entry({ action }: { action?: 'setup' | 'register' | 'recover' }) {
   const { state, signIn } = useIdentity()
   if (state.kind === 'ready') return <Navigate to="/account" replace />
   if (state.kind !== 'anonymous') return <Waiting />
-  return <EntryFrame>{setup ? <SetupForm /> : <SignIn signIn={signIn} notice={state.notice} />}</EntryFrame>
+  return <EntryFrame>{action === 'setup' ? <SetupForm /> : action ? <RedeemForm key={action} action={action} /> :
+    <SignIn signIn={signIn} notice={state.notice} />}</EntryFrame>
+}
+
+function PasswordRoute() {
+  return <ChangePasswordForm changePassword={useIdentity().changePassword} />
 }
 
 function Missing() {
@@ -67,10 +76,13 @@ export function createRouter() {
     element: <Root />, errorElement: <RouteError />, children: [
       { index: true, element: <Navigate to="/account" replace /> },
       { path: 'sign-in', element: <Entry /> },
-      { path: 'setup', element: <Entry setup /> },
+      { path: 'setup', element: <Entry action="setup" /> },
+      { path: 'register', element: <Entry action="register" /> },
+      { path: 'recover', element: <Entry action="recover" /> },
       { path: 'account', element: <Protected />, children: [
         { index: true, element: <AccountRoute /> },
         { path: 'preferences', element: <PreferencesPage /> },
+        { path: 'security', element: <PasswordRoute /> },
       ] },
       { path: '*', element: <Missing /> },
     ],

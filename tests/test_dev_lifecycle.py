@@ -612,3 +612,16 @@ def test_quarantine_wins_over_opt_in_and_reconciles_an_enabled_backend(monkeypat
     dev.stop_process.assert_called_once_with(enabled_backend)
     dev.start_backend.assert_called_once_with('backend', target)
     assert data['processes'] == {'backend': quarantined_backend, 'frontend': frontend}
+
+
+def test_local_repair_refuses_before_target_access_if_live_identity_is_enabled(monkeypatch):
+    monkeypatch.setenv('KS_RAG_ENABLE_MANAGED_IDENTITY', '1')
+    monkeypatch.delenv('RAG_IDENTITY_QUARANTINE', raising=False)
+    monkeypatch.setenv('KS_RAG_PREVIEW_SCOPE', 'local')
+    monkeypatch.setattr(dev, 'read_ledger', lambda: {
+        'processes': {'backend': {'identity_origin': 'http://127.0.0.1:5173'}},
+    })
+    monkeypatch.setattr(dev, 'managed_postgres', mock.Mock())
+    with pytest.raises(dev.LifecycleError, match='stopped or identity disabled'):
+        dev.identity_operator(Namespace(operation_action='repair-admin'))
+    dev.managed_postgres.assert_not_called()

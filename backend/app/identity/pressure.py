@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from .crypto import Unavailable
+
 
 @dataclass(frozen=True)
 class Axis:
@@ -25,6 +27,13 @@ AXES = {
               Axis("pair", 4, 1 / 10, 256), Axis("login", 6, 1 / 10, 128)),
     "fresh": (Axis("global", 20, 2, 0), Axis("source", 20, 1, 512),
               Axis("pair", 6, 1 / 20, 2048), Axis("login", 12, 1 / 20, 1024)),
+    "invite": (Axis("global", 16, 1, 0), Axis("source", 10, 1 / 4, 256),
+               Axis("pair", 6, 1 / 10, 512), Axis("login", 12, 1 / 10, 256)),
+    "recovery": (Axis("global", 12, 1 / 2, 0), Axis("source", 8, 1 / 6, 256),
+                 Axis("pair", 5, 1 / 12, 512), Axis("login", 10, 1 / 12, 256)),
+    "invalid-proof": (Axis("global", 20, 2, 0), Axis("source", 10, 1 / 4, 256)),
+    "issue": (Axis("global", 24, 1, 0), Axis("source", 12, 1 / 4, 256),
+              Axis("login", 12, 1 / 4, 256)),
 }
 TTL_SECONDS = 600  # Longer than the time it takes any bucket to refill.
 CLEANUP_BATCH = 32
@@ -33,7 +42,8 @@ NAMESPACE = b"ks-rag/identity/pressure/v1\x00"
 
 async def reserve(connection: AsyncConnection, lane: str, secret: bytes, source: str, login: str) -> int:
     """Return 0 for admission, otherwise a coarse retry delay. Caller commits before KDF."""
-    await connection.scalar(text("SELECT lane FROM identity_limit_lane WHERE lane = :lane FOR UPDATE"), {"lane": lane})
+    if await connection.scalar(text("SELECT lane FROM identity_limit_lane WHERE lane = :lane FOR UPDATE"), {"lane": lane}) is None:
+        raise Unavailable
     now = await connection.scalar(text("SELECT clock_timestamp()"))
     await connection.execute(text("""
         WITH expired AS (

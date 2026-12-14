@@ -2,7 +2,7 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
 const identityRoutes = new Set(
-  ['setup', 'login', 'account', 'activity', 'logout', 'reauthenticate'].map((route) => `/api/identity/${route}`),
+  ['setup', 'login', 'account', 'activity', 'logout', 'reauthenticate', 'register', 'recover', 'change-password'].map((route) => `/api/identity/${route}`),
 )
 const singularIdentityHeaders = new Set([
   'host', 'origin', 'cookie', 'content-type', 'content-length', 'sec-fetch-site', 'x-ksrag-request', 'x-ksrag-csrf',

@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .identity.api import IdentityHeaders, router as identity_router
 from .identity.crypto import NativeBudget, Unavailable
+from .identity.entry import AccountEntry
 from .identity.service import Identity
 from .identity.transport import load_identity_settings
 from .postgres import PostgresConfigurationError, dispose, load_managed_postgres, transaction
@@ -34,8 +35,9 @@ def create_app(*, settings_loader=load_managed_postgres, config_loader=migration
         try:
             try:
                 policy, path, times = identity_loader()
-                budget = NativeBudget(path)
-                app.state.identity = SimpleNamespace(policy=policy, service=Identity(engine, head, budget, times), inflight=0)
+                budget = NativeBudget(path, browser=True)
+                service = Identity(engine, head, budget, times)
+                app.state.identity = SimpleNamespace(policy=policy, service=service, entry=AccountEntry(service), inflight=0)
             except (Unavailable, OSError):
                 logging.getLogger(__name__).info("identity unavailable: profile or runtime not enabled")
             yield
