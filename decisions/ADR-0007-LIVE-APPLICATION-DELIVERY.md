@@ -1,6 +1,6 @@
 # ADR-0007 — Retire failed UI attempts; deliver one live application
 
-Status: owner-directed delivery change for integration; actual visual approval remains pending on the live application. Verify the ADR ID against the repository before integrating. Date: 2026-12-13.
+Status: owner-directed reset implemented in `6e7bc0c63562ccb944f017864decf69ede9e7fbd`; actual visual approval remains pending on the live application. ADR ID verified unique. Decision date: 2026-12-13; reset integration: 2026-12-14.
 
 ## Context and decision
 
