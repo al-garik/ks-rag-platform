@@ -1,26 +1,23 @@
 # Execution ledger
 
-**Scheduling authority:** [ordered roadmap](../12-ROADMAP.md). **Only current activation:** [CURRENT.md](CURRENT.md). Historical G IDs are traceability and technical acceptance references, not competing execution queues. ADR-0008 is a proposal until owner acceptance; no implementation is authorized merely by opening or reviewing this branch.
+[Roadmap](../12-ROADMAP.md) owns order; [CURRENT](CURRENT.md) owns the only task to activate. This ledger records actual outcomes, not a second plan.
 
 | Outcome | State and evidence |
 |---|---|
-| G000 founding architecture review | Accepted in scope; [owner decision](../../decisions/ADR-0001-G000-OWNER-DECISION.md), [findings](G000-ARCHITECTURE-REVIEW.md), [decision packet](G000-DECISION-PACKET.md), [technical evidence](../../research/FOUNDING-TECHNICAL-EVIDENCE.md) |
-| G001 environment decision | Accepted; [spec](goals/G001.md), [plan](../superpowers/plans/2026-12-11-g001-environment-decision.md) |
-| G002 managed environment | Accepted at `12b2b72`; owner-device preview/HMR verified; [spec](goals/G002.md), [plan](../superpowers/plans/2026-12-11-g002-managed-development-environment.md) |
-| Live UI reset | Integrated `6e7bc0c63562ccb944f017864decf69ede9e7fbd`; documented at `44d420414ce562b59663a66c642f66aaed0b9899`. Not visual/product acceptance. |
-| S00.1 consolidation and local setup | Proposed; awaiting owner approval and local setup checks |
-| S01–S14 | Planned with numbered tasks through MS2; no new gates passed |
+| Product and technical direction | Accepted requirements in [decisions](../DECISIONS.md), [foundation](../../FOUNDATION.md) and [operating baseline](../../decisions/BASELINE.md). No runtime knowledge/agent gate passed. |
+| Managed development environment | Accepted at `12b2b720522da0b5c568f1d99a560a1da19eb165`; actual owner-device LAN preview/HMR verified. Technical evidence below. |
+| Current application scaffold | Integrated at `6e7bc0c63562ccb944f017864decf69ede9e7fbd`, documented in `44d420414ce562b59663a66c642f66aaed0b9899`. Health scaffold only; no visual/product acceptance. |
+| S00.1 | Awaiting integration confirmation and actual local engineering verification. |
+| S01 onward | Planned, no new gates passed. |
 
-**Reset verification (2026-12-14):** reset implementation commit `6e7bc0c63562ccb944f017864decf69ede9e7fbd` restores the G002 application scaffold from `12b2b72` and retains a bounded, generic health check. `make dev-status` confirms the managed owner preview and all four services healthy at `http://192.168.1.12:5173`; browser inspection showed the health page and backend `OK`. Build, fixed-port configuration, Compose, lifecycle, isolated E2E and integration checks passed; the integration run reported one existing Starlette/httpx deprecation warning. The independent engineering check required correcting stale pending-reset wording; that is now corrected. It found no other reset blocker and noted that a direct UI test of the retained 10-second health timeout is not present. Rejected material was preserved outside the checkout at `/home/igor/projects/ks-rag-platform-reset-archive-20261214/rejected-ui-material.tar` (SHA-256 `e8e3a886f34f64557183557abf2b5c5bfdd4c04efc7125abebda7ed45812d3f1`).
+## Verified technical baseline (recorded 2026-12-11–14)
 
-**Retired IDs:** G003/G004/G026/G027. Never activate or use as design inputs. G005–G025 that were unstarted are retained only as scope/acceptance references mapped to S01–S11; the new roadmap owns order. Preserve Git history and previous evidence; no claim of completion for any unexecuted gate.
+The managed runtime uses fixed owner preview `http://192.168.1.12:5173`, backend 8080, isolated test frontend/backend 5174/8081. Owner confirmed live page and HMR from another LAN device. Build, fixed-port configuration, Compose, process ownership/lifecycle, backend integration and isolated E2E checks passed in the integrated baseline. At the application scaffold integration, all four services and backend health were reported healthy, with one upstream Starlette/httpx deprecation warning. The health timeout lacks a direct UI regression test. These are historical observed technical results, not a fresh runtime check in this documentation revision.
 
-## G000 closure evidence
+Synthetic actual Docker-context export excluded all protected endpoint config/secrets/corpus/results sentinels (6) and retained public control (1). Repeat for materially changed build contexts. The actual corpus and credentials were not inspected by this check.
 
-- **C5 - PASS (synthetic Docker context).** Docker Engine 29.10.1 with the default BuildKit Docker driver built a scratch Dockerfile with `COPY . /context/` and exported with `docker build --progress=plain --output type=local,dest=<temporary-export> <synthetic-context>`. The context was a temporary directory populated with six protected-path sentinels and a public control. Using the founding rules from `edf5891` exported the two `config/*.local.env` sentinels and the public control (3/7). Using the updated repository-root rules exported only the public control (1/7). The fixture included the documented endpoint secret path, another local endpoint environment file, local endpoint JSON, root local env, a corpus file and a corpus-results file. The actual checkout was outside the build context. Future Dockerfiles or alternate contexts must preserve these exclusions.
-- **Runtime validation remains open.** C1-C4 and M1-M12 feed [downstream research and implementation gates](G000-DECISION-PACKET.md#prioritized-dependency-order). This closure ran no service, endpoint, private-corpus or rendered UI acceptance tests. C5 verifies the current ignore rules with a real Docker build and synthetic data.
-- **Routing evidence.** The configured technical, architecture and UX delegates completed the design review. The exact primary model and reasoning effort could not be verified from available session metadata. The owner accepted this limitation.
+Original commands and observed results: `make check-compose`, `make test-lifecycle` (16), `uv run --locked --directory backend pytest` (3), `npm run test:config` (3), `npm run build`, `make test-integration` (19), `make test-e2e` (2) passed at the environment baseline. `uv sync --locked` and `npm ci` reproduced dependencies; actual Python 3.12.16 and Node 24.23.0. Test resources isolated from persistent dev volumes, routine down preserves volumes, no fallback ports. See [operating baseline](../../decisions/BASELINE.md) for accepted constraints. Full runtime storage/retrieval, identity, provider and agent acceptance remains pending.
 
 ## Progress records
 
-After each accepted task append a compact row with stage/task, integrated SHA, actual tests/evidence link, limitations and owner decisions. Do not copy the roadmap or specifications into this ledger. Record PASS/FAIL/BLOCKED/NOT RUN honestly. Update CURRENT.md only to the next ordered task after integration and applicable acceptance.
+After each accepted task append a compact row with task ID, integrated SHA, actual tests/evidence, limitations and owner decisions. Record PASS/FAIL/BLOCKED/NOT RUN honestly. Update CURRENT only after applicable acceptance and local integration.

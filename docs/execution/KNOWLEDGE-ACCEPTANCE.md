@@ -2,7 +2,7 @@
 
 Technical requirements for the [roadmap](../12-ROADMAP.md), [graph and retrieval research](../10-ARCADEDB.md), and [R/A gates](../11-RESEARCH-ACCEPTANCE.md). Read only the applicable section. The roadmap alone owns sequencing. [Engineering workflow](../14-DELIVERY-WORKFLOW.md) owns task activation. Actual independent review and required failure cases remain mandatory. No untested retrieval leg is considered verified.
 
-## S07 — R01 ArcadeDB namespace capability research
+## S07.1 — R01 ArcadeDB namespace capability research
 
 - Dependencies: stack baseline candidate; managed environment actual isolated ArcadeDB test service
 - Scope: test ArcadeDB 26.12.1 first as the evidence-backed candidate; verify lifecycle and minimum namespace requirements: create/open/drop isolation, introspection, type/edge constraints, retry/ack and restore; license/free edition. Pin the actual image digest and client protocol in R01.
@@ -16,7 +16,7 @@ Technical requirements for the [roadmap](../12-ROADMAP.md), [graph and retrieval
 - Resources: isolated test DB/volume and synthetic data; clean only goal-owned resources.
 - Integration: reviewed evidence/ADR; failure blocks collection lifecycle, not auth or UI.
 
-## S07 — Narrow R03/R10 analytical namespace research
+## S07.2 — Narrow R03/R10 analytical namespace research
 
 - Dependencies: stack baseline service candidate; managed environment isolated ClickHouse service/test resources
 - Scope: test the evidence-reviewed ClickHouse v26.11.16.15-stable candidate and compare a supported LTS option as required by R03; verify namespace lifecycle and a safe parameterized readiness probe only.
@@ -30,9 +30,13 @@ Technical requirements for the [roadmap](../12-ROADMAP.md), [graph and retrieval
 - Resources: isolated test namespace and synthetic schema/data.
 - Integration: narrow result gates collection lifecycle readiness only.
 
-## S07 — R02 publication and search-isolation research
+## S07.3–6 — Heterogeneous graph and full retrieval research
 
-- Dependencies: ArcadeDB namespace proof evidence; managed environment isolated services
+Follow [graph engineering contract](../10-ARCADEDB.md). Before production knowledge schema, deliver real executable pinned schema and query probes for typed vertex/document/regular-edge metadata, relationships and evidence, DOCX/PDF structure, dataset/report descriptors, exact cross-store resolution and all retrieval modes. Measure graph granularity, scope, generation isolation and actual operation semantics. Mandatory independent principal review of the schema, publication and retrieval safety. No generic chunk-only schema or physical cross-collection edges.
+
+## S07.7 — R02 publication and search-isolation research
+
+- Dependencies: ArcadeDB namespace evidence; managed environment isolated services
 - Scope: seal/immutability and selected-view experiment: staged distractors, long reader, replacement, cancellation/GC, dependency invalidation, late writer and coordinator crash; all required exact, lexical, dense, sparse, hybrid and reranked modes before exposure.
 - Research hypothesis: manifest selection plus a proven store path can make selected generations immutable and scope candidate/ranking populations.
 - Reproducible experiment: use active-only exact, lexical, dense, sparse and fusion reference oracles and run staged/historical distractors, pinned readers, replacement, cancellation/GC, invalidation, late writes, ambiguous outcomes and coordinator failure; measure ID leakage, BM25 population and vector candidate isolation separately.
@@ -44,7 +48,7 @@ Technical requirements for the [roadmap](../12-ROADMAP.md), [graph and retrieval
 - Resources: isolated stores, synthetic candidates, bounded fault injection.
 - Integration: result blocks publication and each affected ready-search leg only; does not block auth, shell or namespace provisioning.
 
-## S07 — Real collection provisioning and lifecycle
+## S07.8–9 — Real collection provisioning and lifecycle
 
 - Dependencies: ArcadeDB namespace proof, analytical namespace proof, identity services, Job Manager
 - Scope: collection provisioning/deletion domain saga across PostgreSQL, per-collection ArcadeDB and analytical namespace; own collection-specific idempotency, compensation/quarantine and readiness. Bind the lifecycle intent and Job Manager durable enqueue in one PostgreSQL transaction, then use Job Manager for job state, worker recovery and event delivery.
@@ -59,7 +63,7 @@ Technical requirements for the [roadmap](../12-ROADMAP.md), [graph and retrieval
 ### Live workbench integration
 Deliver actual create/provision/retry/readiness in the existing application; add Library and collection settings only as real services become available. Follow boards 04/06 and docs 09/13; confirm creation fields, defaults, ordinary edit authority and policy transitions before implementation. No fake KUs, grant workflow or placeholder viewer. Both namespaces and Job Manager authority remain mandatory. Owner review of the real workflow and independent rendered ks_ux_architect review are required.
 
-## S07 — Safe catalog and collection access workflow
+## S07.10–11 — Safe catalog and collection access workflow
 
 - Dependencies: identity/authorization/egress policy agreed catalog/grant policy and applicable consumer denial evidence, identity services, collection lifecycle, Job Manager, people administration
 - Scope: safe discoverable catalog fields, in-app request/approval/denial/withdrawal, explicit user/team collection grants, owner/contributor/viewer distinction and revocation; publish access events through Job Manager's single authorized event/outbox/SSE service.
@@ -74,7 +78,7 @@ Deliver actual create/provision/retry/readiness in the existing application; add
 ### Live workbench integration
 Extend the actual Library and admin Collection access views. Follow safe catalog board 04 and collection settings board 06; no protected counts, titles or content without grant. User/admin transitions share real identity and Job Manager events. Verify direct API denial, selective revocation and rendered capability differences. Owner inspects actual workflows on the fixed preview; independent rendered UX review remains required.
 
-## S08 — Persistent blob-storage backend decision
+## S08.1 — Persistent blob-storage backend decision
 
 - Dependencies: managed environment, ArcadeDB namespace proof, publication and search-isolation proof and analytical namespace proof before blob selection, plus applicable ingestion-format/storage requirements settled before backend selection. Do not expand the narrow namespace gates into full analytics research. Any justified removal of these dependencies requires an evidence-backed owner-approved roadmap amendment.
 - Scope: before ingestion depends on persistent blob storage, select a proportionate backend behind a stable storage interface. Evaluate a managed filesystem backend on the dedicated host as well as suitable self-hosted object-storage services. Compare required integrity/checksums, streaming and partial upload, immutable publication, cleanup/retention, backup/restore, access isolation, operations/resources, supported versions, licenses and free-edition limits.
@@ -83,7 +87,7 @@ Extend the actual Library and admin Collection access views. Follow safe catalog
 - Acceptance: a supported backend is selected before any ingestion implementation depends on persistent blob storage; the choice meets applicable publication and recovery invariants or identifies a bounded blocked capability. Negative findings and unresolved questions remain explicit.
 - Independent review: Quality Engineer; Principal Reviewer only for consequential unresolved storage/integrity risk. See [model routing](../15-MODEL-ROUTING.md).
 - Resources: managed environment isolated services and synthetic data; no private corpus or production credentials.
-- Integration: reviewed decision commit before the first ingestion goal that needs persistent blobs. No stack baseline/managed environment implementation.
+- Integration: reviewed decision commit before persistent ingestion that needs persistent blobs. No unrelated environment changes.
 
 ## S06–S11 — Durable execution conformance and real Activity UI
 
@@ -94,13 +98,13 @@ Extend the actual Library and admin Collection access views. Follow safe catalog
 - Acceptance: A05/A06 relevant slices. Demonstrate durable progress and confirmed execution state; waiting with reason for shared model capacity; pause only at safe execution boundaries; resume from durable checkpoint; cancellation and retry without duplicated effects; recovery after worker restart and browser disconnect; an old worker resuming after lease loss is rejected by Job Manager/Model Gateway fencing; provider success before checkpoint commit is recovered from Model Gateway's durable receipt without a duplicate effect; concurrent/stale commands rejected or reconciled; honest ETA range or explicit unknown; persistent terminal outcomes and accessible job history; reconnect and authorized event replay. Fake provider must observe capacity and effect IDs. No false success or ETA.
 - Independent review: Quality Engineer, rendered UX Reviewer, Principal Reviewer for critical effect/capacity. See [model routing](../15-MODEL-ROUTING.md).
 - Resources: managed environment real PostgreSQL and the queue/wakeup choice selected from durable dispatch proof evidence, fake provider, fixed isolated test slot for synthetic fault/provider cases; actual collection lifecycle product jobs for owner preview. Never offer a fixture job in the live application.
-- Integration: reviewed vertical extends Job Manager state/command/event contracts and calls Model Gateway; use the queue/wakeup choice durable dispatch proof selected through Job Manager, with no duplicate implementation. No claim of production ingestion or agent acceptance. Provider-bound isolated effect/fence evidence in S06; real S07/S08 job UI grows from actual producers, with remaining actual mixed-workload/agent cases at S11. Record subset statuses; no full execution conformance PASS until applicable original evidence. Final acceptance requires a real supported producer; controls appear only for legal supported operations.
+- Integration: reviewed vertical extends Job Manager state/command/event contracts and calls Model Gateway; use the queue/wakeup mechanism selected by durable dispatch evidence, with no duplicate implementation. No claim of production ingestion or agent acceptance. Provider-bound isolated effect/fence evidence in S06; real S07/S08 job UI grows from actual producers, with remaining actual mixed-workload/agent cases at S11. Record subset statuses; no full execution conformance PASS until applicable original evidence. Final acceptance requires a real supported producer; controls appear only for legal supported operations.
 
 
 ### Live workbench integration
 Use shared Activity/status patterns from board 09 ultrawide and docs 09/13. Verify actual job records and reconnect on the real application. The original prescribed A05/A06 pause/resume/checkpoint/provider receipt/uncertainty/capacity/fencing tests remain mandatory in the isolated technical harness; do not fake those controls on a producer that cannot support them. Add later producer-specific UX only with actual supported commands. Independent engineering, principal and actual rendered UX gates remain; no synthetic UI showcase.
 
-## S10 — Persistent Tool Registry and policy integration
+## S10.1 — Persistent Tool Registry and policy integration
 
 - Dependencies: people administration, PostgreSQL substrate, identity/authorization/egress policy applicable identity/authorization and egress evidence
 - Scope and deliverables: Own persistent tool definitions, versioned schema and policy metadata, authorization and permitted egress context, plus real operator controls as applicable. Coordinate runtime compatibility with R15 before freezing agent engine contracts.

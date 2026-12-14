@@ -2,7 +2,7 @@
 
 **One ordered implementation sequence.** [CURRENT](execution/CURRENT.md) records the only task to activate; [INDEX](execution/INDEX.md) records integrated outcomes. [Product and architecture decisions](DECISIONS.md) and [technical acceptance](execution/PLATFORM-ACCEPTANCE.md) / [knowledge acceptance](execution/KNOWLEDGE-ACCEPTANCE.md) define requirements. The owner has selected DOCX and PDF as the first formats, and full initial retrieval (exact, BM25, dense, sparse, hybrid/fusion and reranking). The existing managed development environment is the technical starting point. Owner confirmation of integration and S00 precede implementation.
 
-Each numbered task is one intended bounded outcome, not a time estimate or an instruction to run all tasks in one session. M = moderate; H = substantial integration; C = correctness-critical, with evidence and the applicable principal gate. H/C tasks may need smaller sequential commits/checkpoints once the actual implementation is known; do not split an atomic security/publication invariant into exposed partial behavior. Complexity is provisional, not token estimates. One current task, one lead, one integrated application, one owner preview. Read the indicated references for their full acceptance and non-scope. Missing evidence is BLOCKED, never an implied PASS. Record exact commands and expected results at activation, not speculative future implementation plans.
+Each numbered task is one intended bounded outcome, not a time estimate or an instruction to run all tasks in one session. M = moderate; H = substantial integration; C = correctness-critical, with evidence and the applicable principal gate. H/C tasks may need smaller sequential commits/checkpoints once the actual implementation is known; do not split an atomic security/publication invariant into exposed partial behavior. Complexity is provisional, not token estimates. One current task, one lead, one integrated application, one owner preview. Read the indicated technical contracts for full acceptance and non-scope. Missing evidence is BLOCKED, never an implied PASS. Record exact commands and expected results at activation, not speculative future implementation plans.
 
 ## S00 — Local engineering readiness
 
@@ -40,7 +40,7 @@ References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); [frontend a
 | S03.2 | H | Team and membership management, disabled-team semantics and actual admin UX; test restart and membership changes. Collection grants are not invented here. |
 | S03.3 | C | Invitation creation/copy/revoke with role/team/expiry, recovery controls and audit. Complete actual admin-to-invitee browser journey and people administration negative/concurrency cases. Owner inspects real admin UI. |
 
-Reference: [people administration](execution/goals/people administration.md), A01 and foundation identity/admin evidence.
+Reference: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), A01 and foundation identity/admin evidence.
 
 ## S04 — Persistent model configuration
 
@@ -74,7 +74,7 @@ References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); R08, A05/R1
 | S06.4 | C | Extend the same Gateway with job-fenced sends and stable logical effect identity. Test atomic order with lease rollover, receipt reuse, uncertainty and shared capacity. Complete provider-bound isolated execution conformance conformance cases feasible here; retain actual producer/UI and cross-workload cases for S08/S11. |
 | S06.5 | H | Actual admin verification/discovery action and operation results through the admitted Gateway. Run authorized real reachability/auth/model identity/chat/dense/configured sparse/rerank and other required operation-specific checks. Separate configured/verified/active, prove persistence and denied/stale/capacity paths. Owner sees actual registry workflow. |
 
-References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), [knowledge acceptance](execution/KNOWLEDGE-ACCEPTANCE.md); . R09/R14, A02/A06, [foundation acceptance](execution/FOUNDATION-ACCEPTANCE.md). Full MS0 only after required live evidence; no blanket inference enablement. If an unavailable endpoint prevents acceptance, record exact blocked operation and obtain explicit owner sequencing decision; do not silently waive or jump. Deterministic library work is technically independent, not a reason to postpone verification by default.
+References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), [knowledge acceptance](execution/KNOWLEDGE-ACCEPTANCE.md); R09/R14, A02/A06, [foundation acceptance](execution/FOUNDATION-ACCEPTANCE.md). Full MS0 only after required live evidence; no blanket inference enablement. If an unavailable endpoint prevents acceptance, record exact blocked operation and obtain explicit owner sequencing decision; do not silently waive or jump. Deterministic library work is technically independent, not a reason to postpone verification by default.
 
 ## S07 — Research heterogeneous graph, storage and retrieval; then implement collections
 

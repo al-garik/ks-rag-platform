@@ -4,7 +4,7 @@ These are technical contracts and acceptance criteria for tasks in the [ordered 
 
 ## S01.1 — PostgreSQL data access and migration tooling decision
 
-- Dependencies: managed environment managed environment
+- Dependencies: managed environment
 - Scope: before persistent control-plane schemas in S01, use the existing existing technical evidence. The leading established candidate is SQLAlchemy Core async with approved asyncpg and Alembic; ORM is optional. Verify actual compatible versions, commercial-use licenses, explicit SQL, transaction/rollback semantics, migration review/upgrade/recovery and testability. Compare asyncpg plus established migration tooling or other proportionate alternatives only if a material requirement fails or remains unresolved. Do not repeat a general technology survey; record the focused evidence and decision before substrate implementation.
 - Excludes: implementing product schemas/migrations, changing the approved managed environment `asyncpg` selection without an engineering reason, and building a custom migration framework absent a demonstrated unmet requirement.
 - Deliverables: reproducible comparison, recommended access/migration approach, licensing/version evidence, minimal proof where documentation is insufficient, and decision/ADR updates.
@@ -22,13 +22,13 @@ These are technical contracts and acceptance criteria for tasks in the [ordered 
 - Independent review: Quality Engineer independently reviews engineering and tests. See [model routing](../15-MODEL-ROUTING.md).
 - Resources and integration: Use managed environment real PostgreSQL. Consumers own domain schema changes and critical SQL within these transaction/migration conventions.
 
-## identity/authorization/egress policy — Early R14 authorization and egress research
+## S01.3 and S06.1 — Early R14 authorization and egress research
 
 - Dependencies: stack baseline transport/auth candidates; managed environment running app and isolated services
 - Scope: denial matrix for safe catalog projection, direct API access, grant revocation, stale session/SSE, external egress and admin without content grant.
 - Research hypothesis: identity, safe-catalog and delivery boundaries can deny unauthorized direct API, stale session/SSE and prohibited egress without granting admins implicit content reads.
 - Reproducible experiments at the owning stages: synthetic identities, direct API calls, revocation during an actual stream, actor/team membership changes, prohibited egress to a controlled local sink, and approved event-field inspection. Before consumer implementation use primitive proofs and denial matrix only; no fake application. Record request/outcome evidence at each consumer.
-- Expected observations / decision criteria: all denial paths fail closed and expose no unauthorized field/content. Any bypass disproves the hypothesis and blocks S02/S07.5–6 acceptance; full restore R14 is not part of this early increment.
+- Expected observations / decision criteria: all denial paths fail closed and expose no unauthorized field/content. Any bypass disproves the hypothesis and blocks S02/catalog and grants acceptance; full restore R14 is not part of this early increment.
 - Excludes: full restore/recovery R14/A13 and implementing authorization.
 - Deliverables: cases, ordering assumptions, isolated verification method and unresolved risks.
 - Acceptance: each denial maps to observable evidence at the implementing consumer. Before S02, agree identity/authorization policy and validate selected primitives; S02/S03 verify actual identity/API/session paths, S05 actual event/replay and actor changes, S06.1 controlled egress, S07 actual safe catalog/grants/revocation. No bypass in any exposed capability. Record separate evidence/status; full early R14 scope cannot PASS before all applicable consumers exist.
@@ -39,13 +39,13 @@ These are technical contracts and acceptance criteria for tasks in the [ordered 
 
 ### Foundation prerequisites
 
-Resolve browser identity mechanism and bootstrap/recovery, invitation identity/binding, token handling, direct API enforcement, current sessions, CSRF/origin, rate limiting and stale authorization. Keep hypothetical event/revocation and safe-catalog cases for S05/S07.5–6. Recommend owner policies with trade-offs and proof before S02. Use established auth primitives and isolated synthetic users.
+The owner selected username/password, optional contact email, admin-issued expiring single-use invitation with assigned role/team and optional login binding, manual delivery without mandatory SMTP. Resolve normalization/uniqueness, exact bootstrap/recovery, token/session handling, CSRF/origin, rate limiting and stale authorization before identity schema. No email verification claim. Keep hypothetical event/revocation and safe-catalog cases for S05/catalog and grants. Recommend owner policies with trade-offs and proof before S02. Use established auth primitives and isolated synthetic users.
 
 At S06.1, before the Gateway consumes it, establish deny-by-default provider egress and explicit local/private-LAN versus external trust. Controlled isolated destinations exercise approved scope, redirect and address-resolution handling, credential audience, TLS verification, timeouts, response bounds and diagnostic redaction. Include current admin authorization at probe submission and send and operation-specific authorization. Do not send real requests in this research. S06.3/S06.5 depend on favorable required evidence. Preserve full restore requirements for the later R14/A13 gate.
 
 ## S02 — Bootstrap, browser identity and invitation redemption
 
-- Dependencies: managed environment, identity/authorization/egress policy identity/session policy and primitive evidence (S01.3), S01.2. Actual consumer-specific denial evidence is required before its exposure.
+- Dependencies: managed environment, identity/session policy and primitive evidence (S01.3), S01.2. Actual consumer-specific denial evidence is required before its exposure.
 - Scope and deliverables: Own identity/account/session, initial team and membership persistence contracts, and invitation lifecycle domain storage and services. Deliver actual browser setup, login/logout, account access and invitation acceptance. Include admin-authorized issuance/revocation service used by S03 and create the first administrator only through an explicit local owner-controlled mechanism. Implement selected password hashing, revocable session, rotation/fixation, expiration, account state, CSRF/origin, rate limiting, enumeration controls and server enforcement.
 - Exclusions: Public self-registration, default passwords, open first-visitor setup, SMTP, routine admin screens, collection grants and arbitrary RBAC.
 - Acceptance: On isolated real PostgreSQL, concurrent bootstrap has one winner, restart and interrupted setup are safe, consumed bootstrap cannot be reused, no permanent bootstrap path. Invite redemption atomically assigns policy-controlled role/team and consumes hashed token once. Link opening never consumes. Verify expiry, revocation, reuse, concurrent redemption, client role tampering, direct API denial, stale sessions and explicit LAN vs secure production profile. Tokens stay out of unnecessary browser, referrer, logs and analytics surfaces. Define audited separate owner recovery and S03 integration.
@@ -53,7 +53,7 @@ At S06.1, before the Gateway consumes it, establish deny-by-default provider egr
 - Resources and integration: Use synthetic accounts/invites. identity/authorization/egress policy must resolve auth evidence and get owner agreement for material identity/binding policy before schema. S03 consumes this authority.
 
 ### First real UI increment
-S02 owns the first real application frame. Implement actual setup/sign-in and authenticated account/preferences using docs 09/13 and boards 01–03. Reuse the managed environment technical app and new visual system; no retired presentation code or simulated auth, health-only design gate or future business destinations. Actual account role from server; account/security operations as supported by identity/authorization/egress policy. Local language/theme is sufficient initially. No generic workspace framework.
+S02 owns the first real application frame. Implement actual setup/sign-in and authenticated account/preferences using docs 09/13 and boards 01–03. Reuse the managed application and new visual system; no simulated auth or fictional business destinations. Actual account role from server; account/security operations as supported by identity/authorization/egress policy. Local language/theme is sufficient initially. No generic workspace framework.
 
 Execute in S02.1 secure identity/service implementation, S02.2 actual setup/login/account Workbench and owner live checkpoint, S02.3 invitation redemption/recovery and remaining acceptance. Preserve all original security/negative tests. An interim preview approval is not full S02 acceptance. S03 uses the same service for admin UI.
 
@@ -64,7 +64,7 @@ Execute in S02.1 secure identity/service implementation, S02.2 actual setup/logi
 - Exclusions: Collection grants/catalog, SMTP, impersonation, password disclosure, irreversible deletion and generalized RBAC.
 - Acceptance: Browser plus direct API tests cover pending/accepted/expired/revoked invitations, copy/share and invited registration, every protected operation denied for ordinary users, persistence after restart, disable/re-enable and existing-session revocation, concurrent last-active-admin protection across demotion/disabling, secure password recovery and audit actor/action/target. Disabled teams convey no access. Preserve provenance references.
 - Independent review: Quality Engineer, rendered UX Reviewer, focused Principal Reviewer for critical auth/recovery rules. See [model routing](../15-MODEL-ROUTING.md).
-- Resources and integration: Synthetic users only. S07.5–6 uses real identities/teams, and S04.1–4 adds registry tasks to this console.
+- Resources and integration: Synthetic users only. catalog and grants uses real identities/teams, and S04.1–4 adds registry tasks to this console.
 
 ### Live workbench integration
 Extend the real S02 shell; add Admin only for actual authorized admin roles. Implement Users/Teams/Invitations with the list/detail and invitation composition from boards 14, contextual actions, actual server data and current authority. No empty future admin sections. Verify actual ordinary/admin sessions, preserve account/preferences and owner review on the fixed preview. Do not conflate admin with content grant.
@@ -102,18 +102,18 @@ Extend actual S03 administration with separately managed Endpoints, Models, Prof
 - Acceptance: fake provider/job survives restart and lost ack; reconnect cannot skip committed visible events; Valkey justified only by material benefit.
 - Independent review: Quality Engineer; Principal Reviewer if durable authority/fencing conflict arises. See [model routing](../15-MODEL-ROUTING.md).
 - Resources: synthetic jobs, fixed isolated test slot.
-- Integration: gates S05 dispatch/realtime and queue/wakeup choice, which S07.3–4/S07.5–6/execution conformance consume through S05; it does not gate independent namespace research or R09 capacity research.
+- Integration: gates S05 dispatch/realtime and queue/wakeup choice, which collection lifecycle/catalog and grants/execution conformance consume through S05; it does not gate independent namespace research or R09 capacity research.
 
 ## S05 — Shared durable Job Manager and event delivery core
 
-- Dependencies: managed environment isolated services, S05.1 accepted R08 evidence, identity/authorization/egress policy identity/event policy and scoped early R14 evidence, S02 identity/session foundation, S01.2 PostgreSQL substrate
+- Dependencies: managed environment isolated services, S05.1 accepted R08 evidence, identity/event policy and scoped early R14 evidence, S02 identity/session foundation, S01.2 PostgreSQL substrate
 - Scope: implement the sole PostgreSQL-authoritative job/attempt records, idempotent enqueue and command receipt, leases/fence issuance and verification, worker restart reconciliation, progress/terminal state, bounded history, transactional event outbox, committed snapshot/watermark, authorized event replay/SSE and resnapshot on expired cursor. Expose transaction-bound enqueue/event append for domain writes and a current execution-fence verification contract for S06.4. S06.4 extends S06.3 to order durable job send authorization atomically with lease rollover using this authority. Support narrow collection-provision jobs and user access notifications through the same mechanisms.
-- Excludes: collection saga semantics (S07.3–4), access request/grant semantics (S07.5–6), model calls/admission/effects (S06.3), workflow-specific handlers, generic workflow DSL, full pause/resume/cancel/checkpoint UX (extended in execution conformance).
-- Deliverables: one shared Job Manager API/schema, one event/SSE implementation and recovery tests used by S07.3–4, S07.5–6 and execution conformance.
+- Excludes: collection saga semantics (collection lifecycle), access request/grant semantics (catalog and grants), model calls/admission/effects (S06.3), workflow-specific handlers, generic workflow DSL, full pause/resume/cancel/checkpoint UX (extended in execution conformance).
+- Deliverables: one shared Job Manager API/schema, one event/SSE implementation and recovery tests used by collection lifecycle, catalog and grants and execution conformance.
 - Acceptance: process restart recovers authoritative job status; lease rollover durably invalidates the previous fence, demonstrated with a deterministic test consumer; concurrent/stale command IDs cannot create false outcomes; domain enqueue/event writes can share the caller's PostgreSQL transaction; commit-ordered replay does not skip visible events; expired cursor yields a current authorized snapshot; authorization is checked at emission and detail fetch; access notifications cannot leak private request details; no consumer implements a competing queue, lifecycle, replay or SSE path. Provider-send rejection using this contract is accepted in S06.4, not required to accept S05.
 - Independent review: Quality Engineer; mandatory Principal Reviewer for durable ordering and authorization invariants. See [model routing](../15-MODEL-ROUTING.md).
 - Resources: managed environment actual PostgreSQL and selected queue/wakeup, isolated test namespace and fixed test slot; synthetic jobs/events only.
-- Integration: S07.3–4 binds lifecycle intent to shared enqueue transaction; S07.5–6 binds grants to shared event append; execution conformance verifies the same central job transitions for pause/resume/cancel/checkpoint in isolated conformance tests, using S06.3 effect receipts and S06.4 fence checks; actual Activity reads real job state. Preserve R08 negative outcome and select mechanism only on evidence.
+- Integration: collection lifecycle binds lifecycle intent to shared enqueue transaction; catalog and grants binds grants to shared event append; execution conformance verifies the same central job transitions for pause/resume/cancel/checkpoint in isolated conformance tests, using S06.3 effect receipts and S06.4 fence checks; actual Activity reads real job state. Preserve R08 negative outcome and select mechanism only on evidence.
 
 ## S06.2 — R09 uncertain-send capacity research
 

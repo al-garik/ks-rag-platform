@@ -57,3 +57,14 @@ Engineering review may inspect bounded actual corpus evidence as authorized in d
 
 ## R15 / A15 — Agent orchestration
 Evaluate LangGraph first, alternatives only if needed; run the explicit selection and conformance gate in [19-AGENT-RUNTIME.md](19-AGENT-RUNTIME.md). Full A15 requires reproducible recovery, replay safety, branching/HITL, global capacity, authorization, scope/egress, budgets, version compatibility and cited numerical results. See doc 19 for the owner-accepted initial/advanced split; this changes sequencing only, and the full later cases remain required. Apply doc 18 to private corpus checks; fake models and synthetic fixtures remain mandatory for deterministic failure tests.
+
+## Cross-contract regression obligations
+
+- Manifest compatibility includes source/layout/semantic/observation/index/edge generations and mutable organization paging; pin input versions and invalidate dependent relations at publication. Test newly relevant candidates, changed candidate profiles, overlapping enrichment and stale-base rejection, not only existing edges.
+- Evidence identity, semantic support and deterministic replay are distinct. Store versioned coordinate conventions, exact typed operation/bindings, input manifests, semantic/engine settings, output and limitations; independent reference values for row mapping, order, fanout, decimals and qualifiers.
+- For typed analytical generations prove deterministic batch digests, key uniqueness, sealed generation predicates, retry without duplication, swapped-row detection, exact query semantics and restore. Sidecar disagreement must not overwrite faithful layout.
+- Verify plugin version lifecycle, in-flight drain or explicit failure, canonical readers independently of producer, old locators, safe schema evolution and licensed reviewed contributions.
+- Prove committed authorized event snapshot/watermark, reversed commit order, actor changes, expiry/resnapshot and offline terminal commit. Test engine checkpoint/effect/job ordering, SDK retry/filesystem/memory/telemetry defaults, current policy and bounded resources.
+- Registry import races with edits, immutable configuration vs current enable/trust, credential versions, alias/capacity identity and actual operation-specific compatibility; no inference from private-looking URL or vector dimension alone.
+- Define safe projections for catalog, job, health, event, errors and deleted/unknown objects; direct API/stream denial and origin/CSRF/revocation. Use owner-origin actual browser flows and shared source/semantic selection identity, version conflicts and accessible list alternatives.
+- Portable fixture IDs, independent expected results, supported-format coverage, private-policy isolation and unrelated domains. A fixture count or source existence is not general correctness or semantic support.

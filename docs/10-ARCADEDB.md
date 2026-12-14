@@ -1,6 +1,6 @@
 # ArcadeDB engineering brief — mandatory reading before adapter work
 
-Documentation reviewed 2026-12-11; do not infer installed capabilities from latest docs. Pin an actual released server version and client/driver protocol; record release notes, image digest, JVM memory settings, schema and exact executable queries. G000 desk research proposes testing 26.12.1 first. Confirm the release, compatibility and server/client pins in R01. The [technical evidence](../research/FOUNDING-TECHNICAL-EVIDENCE.md#arcadedb-and-d23) documents the basis and the upgrade boundary. Check security fixes and actual release availability. The previous PoC's defects may have been fixed; reproduce them rather than assuming old failures or current success.
+Documentation reviewed 2026-12-11; do not infer installed capabilities from latest docs. Pin an actual released server version and client/driver protocol; record release notes, image digest, JVM memory settings, schema and exact executable queries. G000 desk research proposes testing 26.12.1 first. Confirm the release, compatibility and server/client pins in R01. The [technical evidence](../research/TECHNICAL-EVIDENCE.md#arcadedb-and-d23) documents the basis and the upgrade boundary. Check security fixes and actual release availability. The previous PoC's defects may have been fixed; reproduce them rather than assuming old failures or current success.
 
 ## Required design evidence before production schema
 

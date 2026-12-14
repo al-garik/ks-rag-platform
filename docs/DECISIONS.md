@@ -5,10 +5,10 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | ID | Status | Decision |
 |---|---|---|
 | D01 | Accepted | PostgreSQL control plane; ArcadeDB per collection; ClickHouse analytical plane |
-| D02 | Accepted | User-selected collection scopes, independent agent queries, no cross-DB relation layer |
+| D02 | Accepted | User-selected collection scopes, independent agent queries, no persistent cross-collection relation layer; typed cross-store links within a collection |
 | D03 | Accepted | Typed KU with optional folders, compatible formats, composite plugins, empty KU if simple |
 | D04 | Accepted | Immutable source and published representations; simple replacement + optional metadata, no full DMS |
-| D05 | Accepted | Knowledge Access Engine; exact/BM25/dense/sparse as applicable; original unchanged |
+| D05 | Accepted | Knowledge Access Engine with full initial retrieval per D47; original unchanged |
 | D06 | Accepted | Ingestion/enrichment independently runnable; optional intra-document enrichment; hypotheses visible |
 | D07 | Accepted | Plugin packages including agent plugins and UI contributions; data remains readable without plugin |
 | D08 | Accepted | Roles admin/owner/contributor/viewer; admin-only grants, internal request catalog, no reviewer role |
@@ -31,8 +31,9 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | D25 | Open | Retention defaults, resource quotas, backup schedule and measured RPO/RTO. Endpoint-specific exceptions may be proposed under D36. |
 | D26 | Rejected v1 | DuckDB comparison, separate vector DB by default, graph federation, executing uploaded code, arbitrary SQL, global entity auto-merge |
 | D27 | Deferred | Third-party plugin sandbox, generated Python runtime, full release snapshots, distributed HA, advanced evaluation studio |
-| D28 | Accepted | Dedicated development machine, managed owned processes, hot reload and owner preview. Development frontend/backend 5173/8080, isolated test frontend/backend 5174/8081. stack baseline selects direct HTTP over the trusted LAN; product authentication remains an application requirement implemented from S02. |
+| D28 | Accepted | Dedicated development machine, managed owned processes, hot reload and owner preview. Development frontend/backend 5173/8080, isolated test frontend/backend 5174/8081. direct HTTP approved over the trusted LAN; product authentication remains an application requirement implemented from S02. |
 | D29 | Accepted | Local test endpoint bootstrap transitioning to persistent UI-managed registry; separate from Codex provider |
+| D30 | Accepted | Primary Codex session is accountable lead; five focused delegates under model routing; verify actual local setup before implementation. |
 | D31 | Accepted | Owner-provided private real-study corpus under test-corpus/ for applicable testing; never commit corpus or sensitive derivatives |
 | D32 | Accepted | Limited necessary real-corpus inspection by configured Codex engineering models/subagents is permitted, including cloud models; minimize disclosure, prohibit bulk transfer and external search disclosure; Confidential product runtime policy unchanged (doc 18) |
 | D33 | Provisional | Reuse self-hostable agent orchestration; LangGraph leading candidate, selective LangChain/Deep Agents SDK; platform retains authority, validate R15 before freezing runtime (doc 19) |
@@ -40,8 +41,7 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | D35 | Accepted | Current authorization and classification take precedence over execution snapshots. Lineage, bounded retention, non-content-bearing tombstones and honest reproducibility status are required. Quarantine restores until security, deletion, credentials and runnable work are reconciled. Numeric defaults remain open under D25. |
 | D36 | Accepted | Strict fail-closed admission by default for uncertain provider requests, across aliases and configuration revisions. Release after confirmed termination or verified, audited operator reset. Other policies are explicit, endpoint-specific, configurable and subject to owner approval of residual risk. |
 | D37 | Accepted | Platform owns authorization, model gateway, knowledge access, tool registry, job management and working space. Runtime contracts support advanced workflows and recovery. Agent engine selection stays provisional under D33. |
-| D38 | Accepted | stack baseline development stack and service image pins, owner-approved direct HTTP LAN access to Vite ports 5173/5174 for ordinary authenticated/confidential development workflows, backend/stateful ports internal by default, explicit development-only transport settings, production HTTPS/hardening at release, and explicit local endpoint seed/secret loading. See [current decisions](DECISIONS.md). |
-| D30 | Accepted | Primary Codex session is accountable lead; five focused delegates under model routing; verify actual local setup before implementation. |
+| D38 | Accepted | Accepted development stack and service image pins, owner-approved direct HTTP LAN access to Vite ports 5173/5174 for ordinary authenticated/confidential development workflows, backend/stateful ports internal by default, explicit development-only transport settings, production HTTPS/hardening at release, and explicit local endpoint seed/secret loading. See [operating baseline](../decisions/BASELINE.md). |
 | D39 | Accepted direction | React/TypeScript/Vite, Mantine primitives; specialized components selected by real consumer evidence. |
 | D40 | Accepted | Early real identity, administration, registry and admitted provider verification; no real inference outside shared Gateway. |
 | D41 | Accepted | Universal rich typed knowledge contracts; independent organization/ingestion, enrichment and utilization; clinical corpus is validation only. |
@@ -58,4 +58,4 @@ D14-D21 remain provisional implementation choices subject to D34-D37. D23 blocks
 
 Before persistent schemas, S01.1 evaluates established PostgreSQL access and migration tooling, including SQLAlchemy Core/ORM and Alembic. Before ingestion, S08.1 selects a proportionate backend behind a stable interface, including managed filesystem and service options. Selection precedes implementation.
 
-Prefer commercially usable open-source dependencies. LGPL licensing is permitted when applicable obligations are met; do not reject suitable established dependencies or create replacements solely to avoid LGPL. `asyncpg` remains approved for managed environment; revisit PostgreSQL driver choice only when subsequent engineering justifies it, including agent-runtime persistence.
+Prefer commercially usable open-source dependencies. LGPL licensing is permitted when applicable obligations are met; do not reject suitable established dependencies or create replacements solely to avoid LGPL. `asyncpg` remains approved; revisit PostgreSQL driver choice only when subsequent engineering justifies it, including agent-runtime persistence.
