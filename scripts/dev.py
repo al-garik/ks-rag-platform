@@ -278,20 +278,12 @@ def validate_project_ownership(project: str, rows: list[dict[str, Any]]) -> None
     expected_files = ",".join(str(ROOT / name) for name in names)
     for row in rows:
         labels = container_labels(row)
-        folder = Path(labels.get("com.docker.compose.project.working_dir", ""))
-        same_checkout = False
-        if folder.is_absolute():
-            try:
-                same_checkout = folder.resolve(strict=True) == ROOT
-            except (OSError, RuntimeError):
-                pass
-        # Accept the exact expected config list under a verified symlink alias;
-        # keep the list ordered and do not split on commas in a checkout path.
-        alias_files = ",".join(str(folder / name) for name in names)
+        # Labels must record the physical checkout at creation. Resolving a
+        # historical alias now would let a retargeted link transfer ownership.
         if (
             labels.get("com.docker.compose.project") != project
-            or not same_checkout
-            or labels.get("com.docker.compose.project.config_files") not in (expected_files, alias_files)
+            or labels.get("com.docker.compose.project.working_dir") != str(ROOT)
+            or labels.get("com.docker.compose.project.config_files") != expected_files
         ):
             raise LifecycleError(
                 f"refusing to manage container {row.get('Names', row.get('ID', 'unknown'))}: "
@@ -886,6 +878,7 @@ def dev_status(_: argparse.Namespace) -> None:
 
 
 def dev_logs(args: argparse.Namespace) -> None:
+    validate_project_ownership(DEV_PROJECT, compose_snapshot(DEV_PROJECT))
     data = read_ledger()
     if args.follow:
         run(compose(DEV_PROJECT, "logs", "--follow", "--tail", str(args.tail)))

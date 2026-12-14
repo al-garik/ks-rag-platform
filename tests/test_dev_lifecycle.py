@@ -544,12 +544,42 @@ def test_compose_ownership_accepts_only_exact_files_in_same_checkout(tmp_path, m
             "com.docker.compose.project.config_files": ",".join(map(str, files)),
         }}])
 
-    for folder in (checkout, alias):
-        validate(alias, [folder / "compose.yaml", folder / "compose.test.yaml"])
+    validate(checkout, [checkout / "compose.yaml", checkout / "compose.test.yaml"])
     for folder, paths in (
         (foreign, [foreign / "compose.yaml", foreign / "compose.test.yaml"]),
-        (alias, [alias / "compose.test.yaml", alias / "compose.yaml"]),
-        (alias, [checkout / "compose.yaml", foreign / "compose.test.yaml"]),
+        (alias, [alias / "compose.yaml", alias / "compose.test.yaml"]),
+        (alias, [checkout / "compose.yaml", checkout / "compose.test.yaml"]),
+        (checkout, [alias / "compose.yaml", alias / "compose.test.yaml"]),
+        (checkout, [checkout / "compose.test.yaml", checkout / "compose.yaml"]),
+        (checkout, [checkout / "compose.yaml", foreign / "compose.test.yaml"]),
     ):
         with pytest.raises(dev.LifecycleError, match="labels do not prove ownership"):
             validate(folder, paths)
+
+
+@pytest.mark.parametrize("action", [dev.dev_down, dev.dev_logs])
+def test_retargeted_compose_alias_cannot_authorize_operations_from_another_checkout(tmp_path, monkeypatch, action):
+    owner, foreign = tmp_path / "checkout-a", tmp_path / "checkout-b"
+    owner.mkdir()
+    foreign.mkdir()
+    (owner / "compose.yaml").touch()
+    (foreign / "compose.yaml").touch()
+    alias = tmp_path / "entry-point"
+    alias.symlink_to(owner, target_is_directory=True)
+    project = dev.DEV_PROJECT
+    rows = [{"Labels": {
+        "com.docker.compose.project": project,
+        "com.docker.compose.project.working_dir": str(alias),
+        "com.docker.compose.project.config_files": str(alias / "compose.yaml"),
+    }}]
+    alias.unlink()
+    alias.symlink_to(foreign, target_is_directory=True)
+    monkeypatch.setattr(dev, "ROOT", foreign)
+    monkeypatch.setattr(dev, "read_ledger", lambda: {"processes": {}, "projects": {}})
+    monkeypatch.setattr(dev, "compose_snapshot", lambda _: rows)
+    commands = mock.Mock()
+    monkeypatch.setattr(dev, "run", commands)
+    monkeypatch.setattr(dev, "write_ledger", mock.Mock())
+    with pytest.raises(dev.LifecycleError, match="labels do not prove ownership"):
+        action(Namespace(follow=True, tail=20))
+    commands.assert_not_called()
