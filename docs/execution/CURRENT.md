@@ -1,6 +1,6 @@
 # S01.2 — PostgreSQL control-plane substrate
 
-State: activated after the owner accepted S01.1 and ADR-0050 on 2026-12-14. Begin from the integrated `main` commit closing S01.1; verify the SHA, working tree and managed environment at entry. S01.1 evidence and the accepted tooling decision are recorded in [ADR-0050](../../decisions/ADR-0050-postgresql-access-and-migrations.md), [proof](../../research/S01.1-POSTGRESQL-TOOLING.md) and [execution ledger](INDEX.md).
+State: activated after the owner accepted S01.1 and ADR-0050 on 2026-12-14. S01.1 implementation and decision integrated at `d0c4d6a3156fe4362133e058c5fb606415bc1884`. Begin from current `main`; verify the final SHA, working tree and managed environment at entry. S01.1 evidence and the accepted tooling decision are recorded in [ADR-0050](../../decisions/ADR-0050-postgresql-access-and-migrations.md), [proof](../../research/S01.1-POSTGRESQL-TOOLING.md) and [execution ledger](INDEX.md).
 
 ## Outcome and scope
 
