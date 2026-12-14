@@ -52,6 +52,7 @@ Accepted = owner explicitly agreed or requirement carried from original plan and
 | D46 | Accepted 2026-12-14 | DOCX and PDF first; precise format-specific source locators, shared typed knowledge contracts. |
 | D47 | Accepted 2026-12-14 | Full initial exact/BM25/dense/sparse/hybrid/fusion/reranking and graph-assisted retrieval; early pinned ArcadeDB graph/schema/metadata/heterogeneous cross-store and full search-isolation research. No silent reduction. |
 | D48 | Accepted direction | Independently composable user-selected ingestion, enrichment and utilization; no producer or storage dependency for compatible consumers. Prove simple/composite ingestion, independent enrichment and consumer/cross-store interoperability before production knowledge schema; verify actual modular capabilities before first agent acceptance. |
+| D49 | Proposed implementation sequence; confirm on integration | After first DOCX/PDF imports, a limited independent typed-input and exact Data API capability, standalone enrichment and small composite ingestion prove real heterogeneous cross-store interoperability before MS2. Choose actual typed-input format at S07 based on evidence; no mandatory collection type, full analytics or broad SDK. |
 
 D14 remains provisional. Investigate PostgreSQL-first dispatch as the comparison baseline and prefer Valkey where verified benefits justify it. Direct LangGraph leads R15. Neither investigation changes required behavior.
 

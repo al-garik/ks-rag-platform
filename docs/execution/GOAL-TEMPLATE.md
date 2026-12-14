@@ -2,13 +2,14 @@
 
 - State / exact integrated base SHA:
 - Roadmap task and actual intended outcome:
-- Relevant contracts, accepted decisions and reference G/R/A acceptance:
+- Relevant contracts, accepted decisions and applicable R/A and technical acceptance:
+- Required predecessor evidence (integrated SHA/tests and actual service interfaces), resources and configuration:
 - Scope / non-scope; unresolved owner decision or blocker:
-- Small implementation/proof plan (reuse existing evidence):
+- Small implementation/proof plan (reuse existing evidence); expected result and decision consumer before experiments:
 - Runnable verification commands and expected positive/negative outcomes:
 - Actual UI checkpoint, fixed preview and independent reviewers where applicable:
 - Authorized isolated resources / endpoint IDs / corpus policy; no secrets:
-- Stop condition:
+- Stop condition; affected compatibility/regression checks and next consumer:
 
 ## Result
 
