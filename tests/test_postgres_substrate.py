@@ -71,12 +71,13 @@ async def readiness(client, expected):
     assert (await client.get("/api/healthz")).json() == {"status": "ok"}
 
 
-def test_baseline_startup_readiness_restart_and_lifespan_cleanup(isolated_database):
+def test_baseline_startup_readiness_restart_and_lifespan_cleanup(isolated_database, revisions):
     settings, container = isolated_database
+    config, _ = revisions
 
     async def scenario():
-        app = create_app(settings_loader=lambda: settings)
-        dormant_app = create_app(settings_loader=lambda: settings)
+        app = create_app(settings_loader=lambda: settings, config_loader=lambda: config)
+        dormant_app = create_app(settings_loader=lambda: settings, config_loader=lambda: config)
         inspector = settings.engine(migration=True)
         try:
             async with app.router.lifespan_context(app), httpx.AsyncClient(
@@ -87,9 +88,9 @@ def test_baseline_startup_readiness_restart_and_lifespan_cleanup(isolated_databa
                 async with inspector.connect() as connection:
                     assert await connection.scalar(text("SHOW server_version")) == "18.7"
                     assert await connection.scalar(text("SELECT to_regclass('public.alembic_version')")) is None
-                await migrate.upgrade(settings, migration_config())
+                await migrate.upgrade(settings, config)
                 await readiness(client, 200)
-                await migrate.upgrade(settings, migration_config())
+                await migrate.upgrade(settings, config)
                 async with inspector.connect() as connection:
                     tables = await connection.scalars(text(
                         "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = 'public'"
@@ -134,8 +135,9 @@ def test_baseline_startup_readiness_restart_and_lifespan_cleanup(isolated_databa
 @pytest.mark.parametrize("existing", [
     "fresh", "table", "empty_history", "history_only", "function", "extra_schema", "large_object", "publication",
 ])
-def test_initialization_requires_a_fresh_database(isolated_database, existing):
+def test_initialization_requires_a_fresh_database(isolated_database, existing, revisions):
     settings, _ = isolated_database
+    config, _ = revisions
 
     async def scenario():
         engine = settings.engine(migration=True)
@@ -164,15 +166,15 @@ def test_initialization_requires_a_fresh_database(isolated_database, existing):
                     await connection.execute(text("CREATE PUBLICATION legacy_fixture"))
 
             if existing == "fresh":
-                await migrate.upgrade(settings, migration_config())
-                await migrate.upgrade(settings, migration_config())
+                await migrate.upgrade(settings, config)
+                await migrate.upgrade(settings, config)
                 async with engine.connect() as connection:
                     revisions = await connection.scalars(text("SELECT version_num FROM public.alembic_version"))
                     assert revisions.all() == ["s012_base"]
                 return
 
             with pytest.raises(migrate.IncompatibleSchema, match="unversioned"):
-                await migrate.upgrade(settings, migration_config())
+                await migrate.upgrade(settings, config)
             async with engine.connect() as connection:
                 has_history = await connection.scalar(text("SELECT to_regclass('public.alembic_version') IS NOT NULL"))
                 assert has_history == (existing in {"empty_history", "history_only"})

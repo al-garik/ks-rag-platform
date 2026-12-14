@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from types import SimpleNamespace
 from contextlib import asynccontextmanager
 
 import asyncpg
@@ -7,14 +8,19 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from .identity.api import SAFE_HEADERS, router as identity_router
+from .identity.crypto import NativeBudget, Unavailable
+from .identity.service import Identity
+from .identity.transport import load_identity_settings
 from .postgres import PostgresConfigurationError, dispose, load_managed_postgres, transaction
 from .schema import migration_config, schema_head, schema_ready
 
 
-def create_app(*, settings_loader=load_managed_postgres, config_loader=migration_config) -> FastAPI:
+def create_app(*, settings_loader=load_managed_postgres, config_loader=migration_config,
+               identity_loader=load_identity_settings) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        app.state.postgres = None
+        app.state.postgres = app.state.identity = None
         try:
             settings = settings_loader()
         except PostgresConfigurationError as exc:
@@ -24,11 +30,22 @@ def create_app(*, settings_loader=load_managed_postgres, config_loader=migration
         head = schema_head(config_loader())
         engine = settings.engine()
         app.state.postgres = (engine, head)
+        budget = None
         try:
+            try:
+                policy, path, times = identity_loader()
+                budget = NativeBudget(path)
+                app.state.identity = SimpleNamespace(policy=policy, service=Identity(engine, head, budget, times), inflight=0)
+            except (Unavailable, OSError):
+                logging.getLogger(__name__).info("identity unavailable: profile or runtime not enabled")
             yield
         finally:
-            app.state.postgres = None
-            await dispose(engine)
+            app.state.postgres = app.state.identity = None
+            try:
+                if budget is not None:
+                    await budget.close()
+            finally:
+                await dispose(engine)
 
     app = FastAPI(
         title="Knowledge & Research Platform — development environment",
@@ -36,7 +53,16 @@ def create_app(*, settings_loader=load_managed_postgres, config_loader=migration
         redoc_url=None,
         openapi_url=None,
         lifespan=lifespan,
+        redirect_slashes=False,
     )
+    app.include_router(identity_router)
+
+    @app.middleware("http")
+    async def redact_identity_cache(request: Request, call_next):
+        response = await call_next(request)
+        if request.scope["path"].startswith("/api/identity/"):
+            response.headers.update(SAFE_HEADERS)
+        return response
 
     @app.get("/api/healthz")
     async def healthz() -> dict[str, str]:

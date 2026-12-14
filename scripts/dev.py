@@ -641,13 +641,33 @@ def postgres_environment(test: bool, target: tuple[str, str], profile: str | Non
     return env
 
 
+def identity_environment(test: bool) -> dict[str, str]:
+    enabled = os.environ.get("KS_RAG_ENABLE_MANAGED_IDENTITY", "0")
+    if enabled == "0":
+        return {}
+    if enabled != "1":
+        raise LifecycleError("invalid managed identity opt-in")
+    host = frontend_host()
+    host = host if host == "127.0.0.1" else local_origin_ip()
+    port = PORTS["test_frontend" if test else "frontend"]
+    return {
+        "RAG_IDENTITY_PROFILE": "managed-test" if test else "managed-dev",
+        "RAG_IDENTITY_ORIGIN": f"http://{host}:{port}",
+        "RAG_IDENTITY_QUARANTINE": "0",
+    }
+
+
 def start_backend(name: str, target: tuple[str, str], profile: str | None = None) -> dict[str, Any]:
     api_command = [
         "uv", "run", "--locked", "--directory", "backend", "uvicorn", "app.main:app",
         "--host", "127.0.0.1", "--port", str(PORTS[name]), "--reload",
+        "--no-proxy-headers", "--no-access-log",
     ]
-    record = start_process(name, api_command, postgres_environment(name == "test_backend", target, profile), ROOT)
+    test = name == "test_backend"
+    identity = identity_environment(test)
+    record = start_process(name, api_command, {**postgres_environment(test, target, profile), **identity}, ROOT)
     record["postgres_target"] = list(target)
+    record["identity_origin"] = identity.get("RAG_IDENTITY_ORIGIN")
     return record
 
 
@@ -793,8 +813,10 @@ def dev_up(args: argparse.Namespace) -> None:
             )
         target = managed_postgres(DEV_PROJECT)
         backend = data["processes"].get("backend")
-        if backend is None or backend.get("postgres_target") != list(target):
-            print("Refreshing the owned development backend for its verified PostgreSQL target.")
+        desired_identity = identity_environment(False).get("RAG_IDENTITY_ORIGIN")
+        if (backend is None or backend.get("postgres_target") != list(target)
+                or backend.get("identity_origin") != desired_identity):
+            print("Refreshing the owned development backend for its PostgreSQL target or identity profile.")
             if backend is not None:
                 stop_process(backend)
             check_port(PORTS["backend"], "127.0.0.1")
@@ -1050,6 +1072,19 @@ def db_upgrade(_: argparse.Namespace) -> None:
     run(["uv", "run", "--locked", "python", "-m", "backend.app.migrate"], env=env)
 
 
+def identity_operator(args: argparse.Namespace) -> None:
+    identity = identity_environment(False)
+    if not identity:
+        raise LifecycleError("set KS_RAG_ENABLE_MANAGED_IDENTITY=1 for the verified development installation")
+    target = managed_postgres(DEV_PROJECT)
+    command = ["uv", "run", "--locked", "python", "-m", "backend.app.identity.operator", args.operation_action]
+    for key in ("operation", "installation", "reason"):
+        value = getattr(args, key, None)
+        if value is not None:
+            command.extend((f"--{key}", value))
+    run(command, env={**postgres_environment(False, target), **identity})
+
+
 def test_s011(args: argparse.Namespace) -> None:
     command = ["uv", "run", "--locked", "python", "scripts/s01_1_postgres_probe.py"]
     run_test_slot(command, browser=False, lock_fd=args.lifecycle_fd)
@@ -1074,6 +1109,13 @@ def main() -> int:
     commands.add_parser("test-s011")
     commands.add_parser("test-e2e")
     commands.add_parser("db-upgrade")
+    operator = commands.add_parser("identity").add_subparsers(dest="operation_action", required=True)
+    operator.add_parser("status").add_argument("--operation")
+    arm = operator.add_parser("arm")
+    arm.add_argument("--installation", required=True)
+    arm.add_argument("--operation", required=True)
+    arm.add_argument("--reason", choices=("initial-setup", "replace-proof"), required=True)
+    operator.add_parser("prune").add_argument("--installation", required=True)
     args = parser.parse_args()
     action = {
         "up": dev_up,
@@ -1084,6 +1126,7 @@ def main() -> int:
         "test-s011": test_s011,
         "test-e2e": test_e2e,
         "db-upgrade": db_upgrade,
+        "identity": identity_operator,
     }[args.action]
     def interrupt_on_term(_signum, _frame):
         signal.signal(signal.SIGTERM, signal.SIG_IGN)

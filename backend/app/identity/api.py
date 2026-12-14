@@ -1,0 +1,171 @@
+"""Small browser identity API; no invitation, recovery or administration routes."""
+
+import asyncio
+import json
+import logging
+import uuid
+
+from fastapi import APIRouter, Request
+from starlette.requests import ClientDisconnect
+from starlette.responses import JSONResponse, Response
+
+from . import crypto
+from .service import Denied, NotAuthenticated, Session, Throttled
+from .transport import BadTransport, header
+
+router = APIRouter(prefix="/api/identity")
+MAX_BODY_BYTES = 4096
+MAX_INFLIGHT = 64
+SAFE_HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff"}
+
+
+def failure(status, code, *, retry=None):
+    headers = dict(SAFE_HEADERS)
+    if retry:
+        headers["Retry-After"] = str(retry)
+    return JSONResponse({"status": code}, status_code=status, headers=headers)
+
+
+def projection(session: Session):
+    return {"account": {"id": str(session.actor), "login": session.login, "role": session.role},
+            "session": {"fresh": session.fresh, "csrf": session.csrf}}
+
+
+def fields(items):
+    result = {}
+    for key, value in items:
+        if key in result:
+            raise ValueError
+        result[key] = value
+    return result
+
+
+async def read_json(request: Request, names: set[str]):
+    body = bytearray()
+    size = header(request, b"content-length", limit=8)
+    if size is not None and (not size.isdecimal() or int(size) > MAX_BODY_BYTES):
+        raise crypto.Invalid
+    try:
+        async with asyncio.timeout(2):
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > MAX_BODY_BYTES:
+                    raise crypto.Invalid
+                body.extend(chunk)
+        result = json.loads(body.decode("utf-8"), object_pairs_hook=fields)
+    except (ValueError, RecursionError, TimeoutError, ClientDisconnect):
+        raise crypto.Invalid from None
+    if not isinstance(result, dict) or result.keys() != names or any(not isinstance(value, str) for value in result.values()):
+        raise crypto.Invalid
+    return result
+
+
+def snapshot(policy, issued):
+    response = JSONResponse(projection(issued.session), headers=SAFE_HEADERS)
+    response.set_cookie(policy.cookie, issued.cookie, secure=policy.secure, httponly=True, samesite="lax", path="/")
+    return response
+
+
+async def dispatch(request: Request, action: str) -> Response:
+    identity = getattr(request.app.state, "identity", None)
+    if identity is None:
+        return failure(503, "temporarily-unavailable")
+    policy, service = identity.policy, identity.service
+    if identity.inflight >= MAX_INFLIGHT:
+        return failure(429, "try-again", retry=1)
+    identity.inflight += 1
+    try:
+        source = policy.request_source(request)
+        key = policy.session_key(request)
+        if action == "setup":
+            payload = await read_json(request, {"login", "password", "proof", "operation_id"})
+            login = crypto.canonical_login(payload["login"])
+            password = crypto.password_bytes(payload["password"], setting=True)
+            try:
+                operation = uuid.UUID(payload["operation_id"])
+                if operation.version != 4 or str(operation) != payload["operation_id"]:
+                    raise ValueError
+            except ValueError:
+                raise crypto.Invalid from None
+            await service.setup(source, login, password, payload["proof"], operation)
+            return Response(status_code=204, headers=SAFE_HEADERS)
+        if action == "login":
+            payload = await read_json(request, {"login", "password"})
+            try:
+                login = crypto.canonical_login(payload["login"])
+            except crypto.Invalid:
+                login = "!"
+            try:
+                password = crypto.password_bytes(payload["password"], setting=False)
+            except crypto.Invalid:
+                password = None
+            return snapshot(policy, await service.login(source, login, password, key))
+        if key is None:
+            raise NotAuthenticated
+        if action == "account":
+            return JSONResponse(projection(await service.observe(key)), headers=SAFE_HEADERS)
+        csrf = header(request, b"x-ksrag-csrf", limit=128)
+        if not crypto.valid_token(csrf):
+            raise Denied
+        if action == "reauthenticate":
+            payload = await read_json(request, {"password"})
+            try:
+                password = crypto.password_bytes(payload["password"], setting=False)
+            except crypto.Invalid:
+                password = None
+            return snapshot(policy, await service.reauthenticate(source, key, csrf, password))
+        await read_json(request, set())
+        response = Response(status_code=204, headers=SAFE_HEADERS)
+        if action == "logout":
+            await service.logout(key, csrf)
+            response.delete_cookie(policy.cookie, secure=policy.secure, httponly=True, samesite="lax", path="/")
+        else:
+            await service.touch(key, csrf)
+        return response
+    except BadTransport:
+        return failure(403, "invalid-request")
+    except crypto.Invalid:
+        return failure(400 if action != "login" else 401, "invalid-request" if action != "login" else "invalid-credentials")
+    except NotAuthenticated:
+        return failure(401, "invalid-credentials" if action in {"login", "reauthenticate"} else "not-authenticated")
+    except Denied:
+        return failure(400 if action == "setup" else 403, "invalid-request")
+    except Throttled as exc:
+        return failure(429, "try-again", retry=exc.retry)
+    except crypto.Unavailable:
+        return failure(503, "temporarily-unavailable")
+    except Exception:
+        # Request or native/driver exception context can contain protected values.
+        logging.getLogger(__name__).error("identity request failed unexpectedly")
+        return failure(503, "temporarily-unavailable")
+    finally:
+        identity.inflight -= 1
+
+
+@router.post("/setup")
+async def setup(request: Request):
+    return await dispatch(request, "setup")
+
+
+@router.post("/login")
+async def login(request: Request):
+    return await dispatch(request, "login")
+
+
+@router.get("/account")
+async def account(request: Request):
+    return await dispatch(request, "account")
+
+
+@router.post("/activity")
+async def activity(request: Request):
+    return await dispatch(request, "activity")
+
+
+@router.post("/logout")
+async def logout(request: Request):
+    return await dispatch(request, "logout")
+
+
+@router.post("/reauthenticate")
+async def reauthenticate(request: Request):
+    return await dispatch(request, "reauthenticate")

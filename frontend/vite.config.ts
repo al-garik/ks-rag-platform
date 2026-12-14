@@ -1,12 +1,53 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+
+const identityRoutes = new Set(
+  ['setup', 'login', 'account', 'activity', 'logout', 'reauthenticate'].map((route) => `/api/identity/${route}`),
+)
+const singularIdentityHeaders = new Set([
+  'host', 'origin', 'cookie', 'content-type', 'content-length', 'sec-fetch-site', 'x-ksrag-request', 'x-ksrag-csrf',
+])
+
+// Validate before Node coalesces headers or Vite can include a URL in proxy-error diagnostics.
+function guardIdentityRequests(): Plugin {
+  return {
+    name: 'identity-ingress-guard',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const raw = request as typeof request & { url?: string; rawHeaders: string[] }
+        const url = raw.url ?? ''
+        let path: string
+        try {
+          path = decodeURIComponent(new URL(url, 'http://localhost').pathname)
+        } catch {
+          path = url.split('?', 1)[0]
+        }
+        if (path !== '/api/identity' && !path.startsWith('/api/identity/')) return next()
+        const seen = new Set<string>()
+        let duplicate = false
+        for (let i = 0; i < raw.rawHeaders.length; i += 2) {
+          const name = raw.rawHeaders[i].toLowerCase()
+          if (!singularIdentityHeaders.has(name)) continue
+          if (seen.has(name)) duplicate = true
+          seen.add(name)
+        }
+        if (!duplicate && identityRoutes.has(url)) return next()
+        response.writeHead(403, {
+          'Cache-Control': 'no-store',
+          'Referrer-Policy': 'no-referrer',
+          'Content-Type': 'application/json',
+        }).end('{"status":"invalid-request"}')
+      })
+    },
+  }
+}
 
 export default defineConfig(({ mode }) => {
   const isTest = mode === 'test'
   const frontendPort = isTest ? 5174 : 5173
   const backendPort = isTest ? 8081 : 8080
   return {
-    plugins: [react()],
+    plugins: [guardIdentityRequests(), react()],
     server: {
       host: '0.0.0.0',
       port: frontendPort,
