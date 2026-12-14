@@ -1,16 +1,19 @@
-# S02.2 — First authenticated Workbench (completed)
+# S02.3 — Invitation entry, recovery and password change (completed)
 
-**No task is active.** The owner accepted S02.2 on the live preview on 2026-12-14. The reviewed implementation is integrated locally at `391fa7a37ca00b1cd0db815af378c93d275a086c`. See the [S02.2 execution record](S02.2-WORKBENCH.md) and [INDEX](INDEX.md).
+**No task is active.** The owner accepted S02.3 on 2026-12-15 after confirming successful password change and two-browser session behavior on the live preview. The reviewed implementation is integrated locally at `71036f9de8bea2b1ee05650dd0ea33c0dea618c6`. See the [S02.3 execution record](S02.3-ACCOUNT-ENTRY.md) and [INDEX](INDEX.md).
 
-- **Pre-S02.3 follow-ups completed:** [measured concurrent dev/test memory and updated future account requirements](PRE-S02.3-FOLLOW-UPS.md). The summed Compose ceiling is now advisory; individual limits and the existing lifecycle remain unchanged. No password/profile features were implemented.
-- **Next ordered roadmap task (inactive):** S02.3, invitation redemption, recovery and authenticated password change. Activate separately.
+- **Next ordered roadmap task (inactive):** S03.1, user/account administration and self-service profiles. Activate separately.
+
+## S02.2 — Accepted predecessor
+
+The owner accepted the live Workbench on 2026-12-14; implementation integrated at `391fa7a37ca00b1cd0db815af378c93d275a086c`. See the [execution record](S02.2-WORKBENCH.md), [pre-S02.3 follow-ups](PRE-S02.3-FOLLOW-UPS.md) and [INDEX](INDEX.md).
 
 ## S02.1 — Secure identity service (accepted predecessor)
 
 The owner accepted S02.1 on 2026-12-14 at reviewed implementation commit `77df5fa185c7222c88db402dae0c02b35b739973`. See the [acceptance record and integration scope](S02.1-IDENTITY-REVIEW-HANDOFF.md#owner-acceptance-and-integration) and [INDEX](INDEX.md).
 
 - **Accepted:** Installation-local bootstrap, canonical accounts and team-membership persistence, Argon2id credentials, sign-in/sign-out, revocable sessions, CSRF activity and password freshness rotation. The [D51 owner amendment](../../decisions/ADR-0051-identity-credentials-and-account-entry.md#passwords) removed password screening; historical research is not a product requirement.
-- **Verified evidence:** Final lead run: 132 integration and 3 E2E smoke tests passed. The focused run including the suspended-send regression passed 69 tests. Independent Quality and Principal follow-ups found no blocking defect in their reviewed corrections. The forward migration preserved the existing development installation; the development schema is `s021_clock`, with identity disabled by default.
+- **Verified evidence:** Final lead run: 132 integration and 3 E2E smoke tests passed. The focused run including the suspended-send regression passed 69 tests. Independent Quality and Principal follow-ups found no blocking defect in their reviewed corrections. The forward migration preserved the existing development installation; the development schema at S02.1 acceptance was `s021_clock`, with identity disabled by default.
 - S02.3, production release and restore reconciliation remain outside the accepted S02.1 scope.
 
 ## S01.3 — Accepted predecessor
