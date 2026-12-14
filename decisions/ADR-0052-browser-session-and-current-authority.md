@@ -1,6 +1,6 @@
 # ADR-0052: Browser sessions and current authorization
 
-Status: **Owner-approved direction (2026-12-14); independent verification and upstream integration pending.** S01.3, D08/D21/D28/D35/D37/D38/D45/D52, R12/early R14. See [ADR-0051](ADR-0051-identity-credentials-and-account-entry.md), [primitives](../research/S01.3-IDENTITY-PRIMITIVES.md) and the [R14 denial matrix](../docs/execution/S01.3-R14-DENIAL-MATRIX.md).
+Status: **Owner-approved direction (2026-12-14); S01.3 owner-accepted complete on 2026-12-14; integrated upstream at `1cd6429dfd8b1695d9b315fbeaa92eafc5a7039c`. The owner accepted same-session reviewer role passes as a substitute for separate independent attestations.** S01.3, D08/D21/D28/D35/D37/D38/D45/D52, R12/early R14. See [ADR-0051](ADR-0051-identity-credentials-and-account-entry.md), [primitives](../research/S01.3-IDENTITY-PRIMITIVES.md) and the [R14 denial matrix](../docs/execution/S01.3-R14-DENIAL-MATRIX.md).
 
 ## Opaque authority and token handling
 

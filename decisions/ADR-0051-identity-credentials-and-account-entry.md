@@ -1,6 +1,6 @@
 # ADR-0051: Canonical login, credentials and account entry
 
-Status: **Owner-approved direction (2026-12-14); independent verification and upstream integration pending.** S01.3, D08/D13/D22/D35/D45/D51, R12/early R14. See [evidence](../research/S01.3-IDENTITY-PRIMITIVES.md), [platform acceptance](../docs/execution/PLATFORM-ACCEPTANCE.md) and [security](../docs/08-SECURITY-AGENTS.md). No schema is specified or authorized by this ADR.
+Status: **Owner-approved direction (2026-12-14); S01.3 owner-accepted complete on 2026-12-14; integrated upstream at `1cd6429dfd8b1695d9b315fbeaa92eafc5a7039c`. The owner accepted same-session reviewer role passes as a substitute for separate independent attestations.** S01.3, D08/D13/D22/D35/D45/D51, R12/early R14. See [evidence](../research/S01.3-IDENTITY-PRIMITIVES.md), [platform acceptance](../docs/execution/PLATFORM-ACCEPTANCE.md) and [security](../docs/08-SECURITY-AGENTS.md). No schema is specified or authorized by this ADR.
 
 ## Login identity
 

@@ -1,5 +1,13 @@
 # Engineering agents and local setup
 
+## Harness-neutral lead, unchanged Codex routing
+
+Either Codex or Freehand may host the one accountable primary lead. The same task cycle and acceptance gates apply in both; record actual work and evidence across a switch, and never run concurrent writers. Codex remains the configured model/delegate route below, including its project files under `.codex/`; harness interchange does not rename, replace or imply that Freehand can invoke those aliases. Use the existing Codex delegate setup when focused independent delegation is required. A Freehand session is not an independent reviewer of its own work, and mandatory independent reviews remain mandatory regardless of harness.
+
+Freehand 0.1.5 in the current environment has no sandbox or command-approval gate. It runs local commands with the user's permissions. Review commands and targets before execution, preserve global config/credentials, and do not infer safety from absent prompts. The installed CLI offers no project settings/configuration convention needed here; root `AGENTS.md` remains the shared project instruction source. No Freehand-specific config file or global setting is introduced. Codex settings and model routing remain unchanged.
+
+Freehand does not inherit D32's limited Codex/configured-subagent permission to inspect selected private-corpus content. Access to `test-corpus/` and derived data remains prohibited from Freehand unless the owner explicitly authorizes it for that task; see [corpus policy](18-PRIVATE-TEST-CORPUS.md).
+
 One primary Lead Engineer owns the entire current increment: product understanding, architecture, coding, integration and evidence. Proposed starting primary: `gpt-6.2-sol` medium; high only for genuinely complex work after explicit selection. This is a trial configuration, not evidence that a specific model fixes prior failures. Measure actual quality, latency, tokens and rework. Product agents are unrelated.
 
 | Delegate | Alias / effort | Use |

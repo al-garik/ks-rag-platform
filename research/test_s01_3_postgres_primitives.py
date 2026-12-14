@@ -103,6 +103,11 @@ def test_conditional_claim_order(settings, first, expected):
 
 @pytest.mark.parametrize("first,expected_owner", [("commit", "first"), ("rollback", "waiter")])
 def test_concurrent_canonical_key_inserts(settings, first, expected_owner):
+    raw_first, raw_waiter = "RACE-01", "Race-01"
+    first_key, waiter_key = raw_first.lower(), raw_waiter.lower()
+    assert raw_first != raw_waiter
+    assert first_key == waiter_key == "race-01"
+
     async def probe():
         engine = settings.engine()
         entered = asyncio.get_running_loop().create_future()
@@ -112,7 +117,7 @@ def test_concurrent_canonical_key_inserts(settings, first, expected_owner):
             try:
                 async with transaction(engine) as conn:
                     entered.set_result(await conn.scalar(text("SELECT pg_backend_pid()")))
-                    await conn.execute(insert, {"key": "Race-01".lower(), "marker": "waiter"})
+                    await conn.execute(insert, {"key": waiter_key, "marker": "waiter"})
             except IntegrityError as error:
                 return error.orig.sqlstate
             return "committed"
@@ -122,7 +127,7 @@ def test_concurrent_canonical_key_inserts(settings, first, expected_owner):
                 await conn.execute(text('CREATE TABLE scratch_keys (k text COLLATE "C" PRIMARY KEY, marker text)'))
             async with engine.connect() as conn:
                 async with conn.begin() as writer:
-                    await conn.execute(insert, {"key": "RACE-01".lower(), "marker": "first"})
+                    await conn.execute(insert, {"key": first_key, "marker": "first"})
                     pid = await conn.scalar(text("SELECT pg_backend_pid()"))
                     task = asyncio.create_task(waiter())
                     try:
