@@ -12,7 +12,7 @@ Functional checkpoints 1–2 are delivered on main at `b8f61e09de5d5a13e45048ead
 
 Checkpoint 4a implemented locally on `main` at `6815c1dbb00b331b2a655c84c002013bf5107206`: shared shell, layout controls, theme, overlays, help and feedback with actual Users list/detail. Applicable W01–W07 passed in the isolated browser suite; build, 4 configuration checks and 180 integration tests passed. See the [4a record](S03.1-USERS.md#checkpoint-4a--live-workbench-and-users-exemplar) for scope, matrix, evidence and limitations. No push.
 
-**Next: live owner inspection of 4a only.** Managed preview: [http://127.0.0.1:5173](http://127.0.0.1:5173), loopback on the project machine. The existing installation has no accounts, so authenticated inspection awaits [first-administrator setup](S03.1-USERS.md#checkpoint-4a--live-workbench-and-users-exemplar); no preview account or proof was created. W09 approval and independent review remain outstanding. Keep 4b (other existing screens), checkpoint 5 and S03.2 inactive. S03.1 remains active and unaccepted.
+**Next: live owner inspection of 4a only.** The managed preview is running on the approved trusted LAN (port 5173; exact origin in `make dev-status`). Chromium verified the setup page and readiness at that origin from the project machine. The existing installation has no accounts, so authenticated inspection awaits [first-administrator setup](S03.1-USERS.md#checkpoint-4a--live-workbench-and-users-exemplar); no preview account or proof was created. W09 approval and independent review remain outstanding. Keep 4b (other existing screens), checkpoint 5 and S03.2 inactive. S03.1 remains active and unaccepted.
 
 ## S02.3 — Accepted predecessor
 
