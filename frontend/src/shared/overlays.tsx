@@ -1,16 +1,26 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode } from 'react'
-import { Popover, Portal, Tooltip } from '@mantine/core'
+import { Modal, Popover, Portal, Tooltip, type ModalProps } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Icon, type IconName } from './ui'
 import type { Message } from './locale'
 
-export const overlayPortal = { className: 'workbench-portal' }
+import { overlayPortal } from './controls'
+
+export { overlayPortal } from './controls'
 export const menuClasses = { dropdown: 'workbench-menu', item: 'menu-item', divider: 'menu-divider' }
 
-export function IconButton({ icon, label, className = '', ...props }: Omit<ComponentPropsWithRef<'button'>, 'children' | 'aria-label'> & {
-  icon: IconName; label: string
+export function WorkbenchDialog({ busy = false, ...props }: ModalProps & { busy?: boolean }) {
+  const { t } = useTranslation()
+  return <Modal {...props} centered portalProps={overlayPortal} zIndex={600} transitionProps={{ duration: 0 }}
+    closeOnEscape={!busy} closeOnClickOutside={!busy} withCloseButton={!busy}
+    closeButtonProps={{ 'aria-label': t('closeDialog') }}
+    classNames={{ content: 'task-dialog', overlay: 'task-dialog-backdrop' }} />
+}
+
+export function IconButton({ icon, label, className = '', tooltipDisabled, ...props }: Omit<ComponentPropsWithRef<'button'>, 'children' | 'aria-label'> & {
+  icon: IconName; label: string; tooltipDisabled?: boolean
 }) {
-  return <Tooltip label={label} events={{ hover: true, focus: true, touch: false }} portalProps={overlayPortal} classNames={{ tooltip: 'workbench-tooltip' }} transitionProps={{ duration: 0 }} zIndex={450}>
+  return <Tooltip label={label} disabled={tooltipDisabled} events={{ hover: true, focus: true, touch: false }} portalProps={overlayPortal} classNames={{ tooltip: 'workbench-tooltip' }} transitionProps={{ duration: 0 }} zIndex={450}>
     <button {...props} type="button" className={`icon-button ${className}`} aria-label={label}><Icon name={icon} /></button>
   </Tooltip>
 }

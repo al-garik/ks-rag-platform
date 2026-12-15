@@ -1,3 +1,4 @@
+import { choose } from './controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { verifyUsersWorkbench } from './users-workbench.mjs'
@@ -41,7 +42,7 @@ export async function verifyAdminUsers({ origin, context, page, peer, adminLogin
   await page.goto(`${origin}/sign-in`)
   await signIn(page, adminLogin, adminPassword, 200)
   await preferences.click()
-  await page.getByLabel('Appearance').selectOption('light')
+  await choose(page, 'Appearance', 'Light')
   await adminRail.click()
   await page.getByRole('heading', { name: 'Users', exact: true }).waitFor()
   await page.getByRole('link', { name: new RegExp(display) }).waitFor()
@@ -128,11 +129,13 @@ export async function verifyAdminUsers({ origin, context, page, peer, adminLogin
   await live(peer, 401)
   await refreshPeer()
   await signIn(peer, username, userPassword, 200)
+  stage('promoted peer sees ambient administrator authority')
   await peer.getByRole('link', { name: 'Admin', exact: true }).waitFor()
   await peer.goto(route)
   await peer.getByRole('heading', { name: 'Users', exact: true }).waitFor()
   await peer.getByRole('button', { name: `Actions for ${username}` }).click()
   await peer.getByRole('menuitem', { name: 'Make user' }).waitFor()
+  stage('hold an authorized detail read across task hiding and demotion')
   const peerTarget = peer.getByRole('link', { name: new RegExp(display) })
   const peerDetailApi = `${origin}/api/identity${await peerTarget.getAttribute('href')}`
   const captured = Promise.withResolvers()
@@ -149,6 +152,7 @@ export async function verifyAdminUsers({ origin, context, page, peer, adminLogin
   }, { times: 1 })
   try {
     const sent = peer.waitForRequest(peerDetailApi)
+    await peer.keyboard.press('Escape')
     await peerTarget.click()
     await sent
     assert.equal(await captured.promise, 200)
@@ -180,8 +184,8 @@ export async function verifyAdminUsers({ origin, context, page, peer, adminLogin
   stage('4a dark and Russian viewport matrix and actual Chromium 200% zoom')
   await account.click()
   await preferences.click()
-  await page.getByLabel('Appearance').selectOption('dark')
-  await page.getByLabel('Language').selectOption('ru')
+  await choose(page, 'Appearance', 'Dark')
+  await choose(page, 'Language', 'Русский')
   await page.goto(detail)
   const restoreLocalized = page.locator('.title-actions').getByRole('button', { name: /Show user details|Показать сведения о пользователе/ })
   await page.locator('.title-actions').getByRole('button', { name: /^(Скрыть|Показать) сведения о пользователе$/ }).waitFor()

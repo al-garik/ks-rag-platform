@@ -7,6 +7,7 @@ import '@mantine/core/styles.css'
 import './styles.css'
 import './workbench/workbench.css'
 import './people/users.css'
+import './identity/identity.css'
 
 export function mount() {
   const router = createRouter()

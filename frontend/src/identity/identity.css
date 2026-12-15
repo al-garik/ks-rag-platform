@@ -1,0 +1,57 @@
+/* Identity offers a focused entry surface and simple, bounded settings, not extra panes. */
+.entry-frame {
+  min-height: 100%; display: grid; grid-template-rows: auto 1fr auto; background: var(--surface);
+}
+.entry-frame .language-select { flex: 0 0 112px; --editable-height: var(--button-height); }
+.entry-main { padding: clamp(24px, 8vh, 80px) var(--sp-4) var(--sp-8); }
+.entry-content { width: min(100%, 380px); margin-inline: auto; }
+.entry-content h1 { font-size: 1.25rem; }
+.entry-footer {
+  display: flex; align-items: center; min-height: var(--status-height); padding-inline: var(--sp-3);
+  border-top: 1px solid var(--divider); background: var(--chrome); color: var(--muted); font-size: .75rem;
+}
+.entry-form, .settings-form { display: grid; gap: var(--sp-3); margin-top: var(--sp-3); }
+.entry-form > .button { justify-self: start; }
+.entry-note {
+  display: grid; gap: var(--sp-1); justify-items: start; color: var(--muted); font-size: .75rem;
+  border-top: 1px solid var(--divider); margin-top: var(--sp-4); padding-top: var(--sp-2);
+}
+.entry-result { display: grid; justify-items: start; gap: var(--sp-3); }
+.receipt { display: block; margin-top: var(--sp-1); overflow-wrap: anywhere; }
+.entry-content > .callout { margin-top: var(--sp-3); }
+.settings-workspace { max-width: 560px; padding: var(--sp-3) var(--sp-4) var(--sp-6); }
+.settings-workspace > .task-heading { margin-bottom: var(--sp-2); }
+.account-identity { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-6); }
+.account-identity div { min-width: 0; }
+.account-identity dt { font-size: .75rem; color: var(--muted); }
+.account-identity dd { overflow-wrap: anywhere; }
+.settings-section, .security-form {
+  margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--divider);
+}
+.settings-section > p { margin-block: var(--sp-1) var(--sp-2); }
+.security-form { max-width: 420px; }
+.profile-form { max-width: 440px; margin-top: var(--sp-2); }
+.avatar-settings { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.avatar-settings legend { padding: 0; font-weight: 650; }
+.avatar-controls { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-2); }
+.avatar-emblem { display: flex; align-items: center; gap: var(--sp-1); }
+.avatar-controls .mantine-Select-root { flex: 1 1 93px; min-width: 0; }
+.avatar-preview .avatar { width: 36px; height: 36px; font-size: .875rem; }
+.preference-grid { border-top: 1px solid var(--divider); margin-top: var(--sp-3); }
+.preference-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 128px); align-items: center;
+  gap: var(--sp-2); border-bottom: 1px solid var(--divider); padding: var(--sp-2) 0;
+}
+.preference-row label { font-weight: 650; }
+.preference-row p { font-size: .75rem; }
+@media (max-width: 470px) {
+  .settings-workspace { padding-inline: var(--sp-3); }
+  .preference-row { grid-template-columns: minmax(0, 1fr) minmax(0, 108px); }
+}
+@media (pointer: coarse) {
+  .entry-note a, .entry-result > a:not(.button) { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (max-width: 470px) and (pointer: coarse) {
+  .avatar-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .avatar-emblem { grid-column: 1 / -1; }
+}

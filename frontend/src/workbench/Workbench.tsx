@@ -1,25 +1,23 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Button, Menu, Tooltip } from '@mantine/core'
+import { Menu, Tooltip } from '@mantine/core'
 import { Link, NavLink } from 'react-router'
 import { useMediaQuery } from '@mantine/hooks'
 import { useTranslation } from 'react-i18next'
-import type { Account, Profile } from '../identity/api'
+import type { Account } from '../identity/api'
 import { Avatar, accountName } from './Avatar'
-import { ProfileForm } from './ProfileForm'
-import { Brand, Heading, Icon, LanguageSelect, useAppearance, type IconName } from '../shared/ui'
+import { Brand, Icon, type IconName } from '../shared/ui'
 import { FeedbackProvider, IconButton, menuClasses, overlayPortal } from '../shared/overlays'
 import { OptionalSplit } from './OptionalSplit'
 import { usePanelPreference } from './geometry'
 import type { Message } from '../shared/locale'
 
-export type AccountContext = { account: Account; signOut: () => void; saveProfile: (profile: Profile) => Promise<void> }
 type ActivityLink = { href: string; label: Message; icon: IconName; active: boolean }
 type ExplorerLink = { href: string; label: Message; icon?: IconName; end?: boolean }
 type Explorer = { label: Message; heading: Message; links: ExplorerLink[] }
 const explorerBounds = { min: 160, max: 400, initial: 200 }
 
-export function Workbench({ account, signOut, activity, activeLinks, explorer, focused, setFocused, titleActions, resetTaskLayout, children }: {
-  account: Account; signOut: () => void; activity: (trusted: boolean) => void
+export function Workbench({ account, signOut, profileSaving, activity, activeLinks, explorer, focused, setFocused, titleActions, resetTaskLayout, children }: {
+  account: Account; signOut: () => void; profileSaving: boolean; activity: (trusted: boolean) => void
   activeLinks: ActivityLink[]; explorer: Explorer; focused: boolean; setFocused: (focused: boolean) => void
   titleActions?: ReactNode; resetTaskLayout?: () => void; children: ReactNode
 }) {
@@ -88,7 +86,7 @@ export function Workbench({ account, signOut, activity, activeLinks, explorer, f
           <Menu.Item component={Link} to="/account/security">{t('security')}</Menu.Item>
           <Menu.Item component={Link} to="/account/preferences">{t('preferences')}</Menu.Item>
           <Menu.Divider />
-          <Menu.Item leftSection={<Icon name="exit" />} onClick={signOut}>{t('signOut')}</Menu.Item>
+          <Menu.Item leftSection={<Icon name="exit" />} disabled={profileSaving} onClick={signOut}>{t('signOut')}</Menu.Item>
         </Menu.Dropdown>
       </Menu>
     </header>
@@ -124,44 +122,4 @@ export function Workbench({ account, signOut, activity, activeLinks, explorer, f
       {import.meta.env.DEV && <span>{t(import.meta.env.MODE === 'test' ? 'isolated' : 'development')}</span>}
     </footer>
   </div></FeedbackProvider>
-}
-
-export function AccountPage({ account, signOut, saveProfile }: AccountContext) {
-  const { t } = useTranslation()
-  return <>
-    <header className="task-heading"><Heading focus>{t('myAccount')}</Heading><p>{t('accountIntro')}</p></header>
-    <section className="task-section" aria-labelledby="account-details">
-      <h2 id="account-details">{t('details')}</h2>
-      <dl className="detail-grid">
-        <dt>{t('username')}</dt><dd className="canonical-login">{account.login}</dd>
-        <dt>{t('role')}</dt><dd>{t(account.role === 'admin' ? 'adminRole' : 'userRole')}</dd>
-      </dl>
-    </section>
-    <ProfileForm account={account} save={saveProfile} />
-    <section className="task-section" aria-labelledby="account-session">
-      <h2 id="account-session">{t('session')}</h2><p>{t('sessionHelp')}</p>
-      <Button className="button secondary" leftSection={<Icon name="exit" />} onClick={signOut}>{t('signOut')}</Button>
-    </section>
-  </>
-}
-
-export function PreferencesPage() {
-  const { t } = useTranslation()
-  const { appearance, setAppearance } = useAppearance()
-  return <>
-    <header className="task-heading"><Heading focus>{t('preferences')}</Heading><p>{t('prefsIntro')}</p></header>
-    <div className="preference-grid">
-      <div className="preference-row">
-        <div><label htmlFor="account-language">{t('language')}</label><p>{t('languageHelp')}</p></div>
-        <LanguageSelect id="account-language" />
-      </div>
-      <div className="preference-row">
-        <div><label htmlFor="account-appearance">{t('appearance')}</label><p>{t('themeHelp')}</p></div>
-        <select className="select" id="account-appearance" value={appearance} onChange={(event) => setAppearance(event.currentTarget.value === 'dark' ? 'dark' : 'light')}>
-          <option value="light">{t('light')}</option><option value="dark">{t('dark')}</option>
-        </select>
-      </div>
-    </div>
-    <p className="local-note">{t('localPreferences')}</p>
-  </>
 }

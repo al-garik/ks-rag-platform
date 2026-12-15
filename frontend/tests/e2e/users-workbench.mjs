@@ -50,7 +50,7 @@ export async function verifyUsersWorkbench({ page, context, origin, detail, disp
   assert.equal(await status.evaluate((node) => node.offsetHeight), 22)
   assert.equal(await page.locator('.activity-rail').evaluate((node) => node.offsetWidth), 46)
   assert.equal(await page.locator('.users-toolbar select').count(), 0)
-  const roleFilter = list.getByLabel('Platform role')
+  const roleFilter = list.getByRole('combobox', { name: 'Platform role' })
   await roleFilter.focus()
   await page.keyboard.press('ArrowDown')
   await page.getByRole('option', { name: 'All roles' }).waitFor()

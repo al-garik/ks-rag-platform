@@ -4,19 +4,14 @@
 .users-heading { padding: var(--sp-2) var(--sp-3) var(--sp-1); }
 .users-heading h1 { font-size: 1rem; letter-spacing: 0; }
 .users-toolbar {
-  --routine-input-height: var(--button-height);
+  --editable-height: var(--button-height);
   display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3) var(--sp-2);
 }
 .users-toolbar .users-search { flex: 1 1 205px; max-width: 380px; }
 .users-toolbar .users-role { flex: 0 1 9.5rem; }
-.users-toolbar .users-state { flex: 0 1 7.5rem; }
+.users-toolbar .users-state { flex: 0 1 9rem; }
 .users-toolbar > * { min-width: 0; }
 .users-toolbar .field-label { display: block; font-size: .75rem; margin-bottom: 2px; color: var(--muted); }
-.users-workspace .field-input { --input-height: var(--routine-input-height); border-radius: var(--control-radius); }
-.users-workspace .button, .users-command-dialog .button {
-  min-height: var(--button-height); height: auto; padding: var(--sp-1) var(--sp-2); font-size: .8125rem; border-radius: var(--control-radius);
-}
-.users-workspace .button:disabled, .users-command-dialog .button:disabled { border-color: var(--divider); }
 .users-table { container-type: inline-size; min-height: 0; flex: 1; overflow: auto; border-top: 1px solid var(--divider); }
 .users-table:focus-visible { outline-offset: -2px; }
 .users-table table { width: 100%; border-spacing: 0; table-layout: fixed; }
@@ -78,21 +73,15 @@
 .user-audit ul { list-style: none; padding: 0; margin: 0; }
 .user-audit li { display: grid; gap: 1px; border-bottom: 1px solid var(--divider); padding: var(--sp-2) 0; }
 .user-audit li span { color: var(--muted); font-size: .75rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.users-command-dialog { --button-height: 28px; --mantine-radius-default: var(--dialog-radius); font-size: .8125rem; }
-.users-command-dialog .task-dialog, .users-command-dialog .task-dialog header { background: var(--raised); }
-.users-command-dialog .mantine-Modal-overlay { background: var(--backdrop); }
-.users-command-dialog .mantine-Modal-title { font-size: 1rem; font-weight: 650; }
-.users-command-dialog .field-input { --input-height: 30px; }
-.users-command-dialog .form-actions { margin-top: var(--sp-2); }
-.users-command-dialog .button .mantine-Button-label { white-space: normal; }
 .command-form { margin-top: var(--sp-3); }
 .command-form > :first-child:not(.form-actions) { justify-self: stretch; }
 .command-target { font-weight: 650; color: var(--text); overflow-wrap: anywhere; margin-bottom: var(--sp-2); }
 .self-effect { color: var(--error); font-weight: 600; margin-top: var(--sp-2); }
 .users-workspace[data-narrow=true] .user-detail { border-inline-start: none; }
+.users-workspace[data-narrow=true] .detail-grid { grid-template-columns: minmax(0, 57%) minmax(0, 1fr); }
 @media (max-width: 500px) {
   .users-toolbar .users-search { max-width: none; flex-basis: 100%; }
-  .users-toolbar .users-role, .users-toolbar .users-state { flex: 1 1 116px; }
+  .users-toolbar .users-role, .users-toolbar .users-state { flex: 1 1 9rem; }
 }
 /* At short narrow sizes the sticky header could consume the entire row
    viewport. Let the whole list scroll so every control remains reachable. */
@@ -103,6 +92,4 @@
 @media (pointer: coarse) {
   .users-workspace .user-link, .users-workspace td { min-height: 44px; height: 44px; }
   .users-table th:last-child { width: 60px; }
-  .users-command-dialog { --button-height: 44px; }
-  .users-command-dialog .field-input { --input-height: 44px; }
 }

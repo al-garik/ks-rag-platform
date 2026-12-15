@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { useMergedRef } from '@mantine/hooks'
-import { Button, Menu, Modal, PasswordInput, Select, TextInput } from '@mantine/core'
+import { Button, Menu, PasswordInput, TextInput } from '@mantine/core'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { identity, IdentityError, type AdminCommand, type AdminDetail, type AdminSearch, type AdminUser, type Role, type Snapshot } from '../identity/api'
 import { useSecretForm } from '../identity/AccountEntry'
-import { passwordClasses, textClasses, useAttempt } from '../identity/Entry'
+import { useAttempt } from '../identity/Entry'
+import { fieldSize, passwordClasses, textClasses, WorkbenchSelect } from '../shared/controls'
 import type { Message } from '../shared/locale'
 import { Callout, Icon, type IconName } from '../shared/ui'
-import { Help, IconButton, menuClasses, overlayPortal, useFeedback } from '../shared/overlays'
+import { Help, IconButton, menuClasses, overlayPortal, useFeedback, WorkbenchDialog } from '../shared/overlays'
 import { accountName, Avatar } from '../workbench/Avatar'
 import { OptionalSplit } from '../workbench/OptionalSplit'
 import { detailBounds, listMinimum, usersRoute as URL, type UsersLayout } from './users-layout'
@@ -59,11 +60,8 @@ function useRead<T>(load: (signal: AbortSignal) => Promise<T>, verify: () => Pro
   }
 }
 
-const compactInput = () => ({ wrapper: { '--input-height': 'var(--routine-input-height)', '--input-fz': '.8125rem' } })
-const filterPortal = { portalProps: overlayPortal, zIndex: 480, transitionProps: { duration: 0 } }
-const filterClasses = { ...textClasses, dropdown: 'workbench-menu', option: 'workbench-option' }
-
 type CommandTarget = { id: string; selected: AdminCommand; source: HTMLElement }
+type CommandConfirmation = CommandTarget & { user: AdminDetail['user'] }
 export function AdminUsers({ active, id, layout, snapshot, verify, reauthenticate, command }: AdminProps & { active: boolean; id?: string; layout: UsersLayout }) {
   const { t } = useTranslation()
   const toast = useFeedback()
@@ -76,7 +74,8 @@ export function AdminUsers({ active, id, layout, snapshot, verify, reauthenticat
   const list = useRead(load, verify, revision, applied, active)
   const [issue, setIssue] = useState<{ id: string; key: Message }>()
   const [checking, setChecking] = useState<CommandTarget>()
-  const [confirm, setConfirm] = useState<(CommandTarget & { user: AdminDetail['user'] })>()
+  const [confirm, setConfirm] = useState<CommandConfirmation>()
+  const confirmation = useRef<CommandConfirmation | undefined>(undefined)
   const [menu, setMenu] = useState<string>()
   const [filterMenu, setFilterMenu] = useState<'role' | 'state'>()
   const awaiting = useRef<AbortController | null>(null)
@@ -101,12 +100,17 @@ export function AdminUsers({ active, id, layout, snapshot, verify, reauthenticat
       awaiting.current?.abort()
       awaiting.current = null
       setChecking(undefined)
+      confirmation.current = undefined
+      restoreFocus.current = null
       setConfirm(undefined)
       setMenu(undefined)
     }
     originRoute.current = id
   }, [active, id])
-  useEffect(() => () => awaiting.current?.abort(), [])
+  useLayoutEffect(() => () => {
+    awaiting.current?.abort()
+    confirmation.current = undefined
+  }, [])
   useLayoutEffect(() => {
     if (!active || !listShown) { setMenu(undefined); setFilterMenu(undefined) }
     if (active && ((!detailShown && wasDetail.current) || (!wasActive.current && !detailShown))) focusList()
@@ -146,7 +150,7 @@ export function AdminUsers({ active, id, layout, snapshot, verify, reauthenticat
     if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) layout.show(true)
   }
   async function prepare(target: CommandTarget) {
-    if (!active || awaiting.current || confirm) return
+    if (!active || awaiting.current || confirmation.current) return
     const controller = new AbortController()
     awaiting.current = controller
     setChecking(target)
@@ -158,7 +162,10 @@ export function AdminUsers({ active, id, layout, snapshot, verify, reauthenticat
         setIssue({ id: target.id, key: 'adminTargetChanged' })
         restoreFocus.current = target.source
         refresh()
-      } else setConfirm({ ...target, user })
+      } else {
+        confirmation.current = { ...target, user }
+        setConfirm(confirmation.current)
+      }
     } catch (error) {
       if (controller.signal.aborted) return
       const key = readFailure(error)
@@ -173,14 +180,17 @@ export function AdminUsers({ active, id, layout, snapshot, verify, reauthenticat
       }
     }
   }
-  function closeCommand() {
-    if (confirm) restoreFocus.current = confirm.source
+  function closeCommand(origin: CommandConfirmation) {
+    if (confirmation.current !== origin) return
+    restoreFocus.current = origin.source
+    confirmation.current = undefined
     setConfirm(undefined)
   }
-  function completeCommand(kind: 'notice' | 'error', key: Message) {
+  function completeCommand(origin: CommandConfirmation, kind: 'notice' | 'error', key: Message) {
+    if (confirmation.current !== origin) return
     if (kind === 'notice') toast(key)
-    else if (confirm) setIssue({ id: confirm.id, key })
-    closeCommand()
+    else setIssue({ id: origin.id, key })
+    closeCommand(origin)
     refresh()
   }
 
@@ -193,14 +203,14 @@ export function AdminUsers({ active, id, layout, snapshot, verify, reauthenticat
   const listContent = <section className="users-list" aria-label={t('users')} hidden={!listShown}>
       <header className="users-heading"><h1 ref={listHeading} tabIndex={-1}>{t('users')}</h1></header>
       <form className="users-toolbar" onSubmit={search}>
-        <TextInput vars={compactInput} className="users-search" classNames={textClasses} label={t('searchUsers')} placeholder={t('searchUsersHint')} leftSection={<Icon name="search" />} value={filters.search} maxLength={254}
+        <TextInput size={fieldSize} className="users-search" classNames={textClasses} label={t('searchUsers')} placeholder={t('searchUsersHint')} leftSection={<Icon name="search" />} value={filters.search} maxLength={254}
           onChange={(event) => setFilters({ ...filters, search: event.currentTarget.value })} />
-        <Select vars={compactInput} classNames={filterClasses} comboboxProps={filterPortal} className="users-role" label={t('role')}
-          dropdownOpened={active && listShown && filterMenu === 'role'} onDropdownOpen={() => setFilterMenu('role')} onDropdownClose={() => setFilterMenu(undefined)} allowDeselect={false}
+        <WorkbenchSelect className="users-role" label={t('role')}
+          dropdownOpened={active && listShown && filterMenu === 'role'} onDropdownOpen={() => setFilterMenu('role')} onDropdownClose={() => setFilterMenu(undefined)}
           value={filters.role || 'all'} data={[{ value: 'all', label: t('allRoles') }, { value: 'admin', label: t('adminRole') }, { value: 'user', label: t('userRole') }]}
           onChange={(value) => setFilters({ ...filters, role: value === 'admin' || value === 'user' ? value : '' })} />
-        <Select vars={compactInput} classNames={filterClasses} comboboxProps={filterPortal} className="users-state" label={t('accountState')}
-          dropdownOpened={active && listShown && filterMenu === 'state'} onDropdownOpen={() => setFilterMenu('state')} onDropdownClose={() => setFilterMenu(undefined)} allowDeselect={false}
+        <WorkbenchSelect className="users-state" label={t('accountState')}
+          dropdownOpened={active && listShown && filterMenu === 'state'} onDropdownOpen={() => setFilterMenu('state')} onDropdownClose={() => setFilterMenu(undefined)}
           value={filters.state || 'all'} data={[{ value: 'all', label: t('allStates') }, { value: 'active', label: t('accountActive') }, { value: 'disabled', label: t('accountDisabled') }]}
           onChange={(value) => setFilters({ ...filters, state: value === 'active' || value === 'disabled' ? value : '' })} />
         <Button type="submit" className="button secondary">{t('search')}</Button>
@@ -234,7 +244,7 @@ export function AdminUsers({ active, id, layout, snapshot, verify, reauthenticat
     <OptionalSplit id="users-regions" label="resizeUserDetails" side="end" mode={!detailShown ? 'primary' : layout.narrow ? 'secondary' : 'split'}
       bounds={detailBounds} primaryMin={listMinimum} preferred={layout.width} onResize={layout.resize} primary={listContent} secondary={detailContent} />
     {active && confirm && <ConfirmCommand selected={confirm.selected} user={confirm.user} snapshot={snapshot} reauthenticate={reauthenticate}
-      command={command} close={closeCommand} complete={completeCommand} />}
+      command={command} close={() => closeCommand(confirm)} complete={(kind, key) => completeCommand(confirm, kind, key)} />}
   </div>
 }
 
@@ -274,7 +284,7 @@ function UserMenu({ user, opened, open, trigger, prepare, onDetails }: {
   const { t } = useTranslation()
   return <Menu opened={opened} onChange={open} width="max-content" position="bottom-end" portalProps={overlayPortal}
     classNames={menuClasses} transitionProps={{ duration: 0 }} withInitialFocusPlaceholder={false} menuItemTabIndex={0} floatingStrategy="fixed" zIndex={500}>
-    <Menu.Target><IconButton ref={trigger} icon="more" label={t('userActions', { login: user.login })} /></Menu.Target>
+    <Menu.Target><IconButton ref={trigger} icon="more" tooltipDisabled={opened} label={t('userActions', { login: user.login })} /></Menu.Target>
     <Menu.Dropdown>
       {onDetails && <><Menu.Item component={Link} to={`${URL}/${user.id}`} onClick={onDetails} leftSection={<Icon name="detail" />}>
         {t('openUserDetails')}</Menu.Item><Menu.Divider /></>}
@@ -379,13 +389,12 @@ function ConfirmCommand({ selected, user, snapshot, reauthenticate, command, clo
     })
   }
 
-  return <Modal closeButtonProps={{ 'aria-label': t('closeDialog') }} closeOnEscape={!attempt.busy} closeOnClickOutside={!attempt.busy} withCloseButton={!attempt.busy}
-    opened onClose={close} returnFocus={false} portalProps={overlayPortal} zIndex={600} title={t(commandLabel[selected])} centered className="users-command-dialog" transitionProps={{ duration: 0 }} classNames={{ content: 'task-dialog' }}>
+  return <WorkbenchDialog busy={attempt.busy} opened onClose={close} returnFocus={false} title={t(commandLabel[selected])}>
     <p className="command-target"><bdi>{accountName(user)}</bdi>{user.profile.display_name && <small>{user.login}</small>}</p>
     <p>{t(help)}</p>
     {self && selected !== 'enable' && <p className="self-effect">{t('adminSelfEffect')}</p>}
     <form method="post" ref={form} onSubmit={(event) => { void submit(event) }} className="command-form" aria-busy={attempt.busy}>
-      {verifyPassword && <PasswordInput classNames={passwordClasses} name="password" label={t('currentPassword')}
+      {verifyPassword && <PasswordInput size={fieldSize} classNames={passwordClasses} name="password" label={t('currentPassword')}
         description={t('adminFreshPasswordHelp')} autoComplete="current-password" required readOnly={attempt.busy}
         visibilityToggleFocusable visibilityToggleButtonProps={{ 'aria-label': t('toggleCurrentPassword') }} />}
       {attempt.failure && <Callout>{t(attempt.failure.key, { seconds: attempt.failure.seconds })}</Callout>}
@@ -396,5 +405,5 @@ function ConfirmCommand({ selected, user, snapshot, reauthenticate, command, clo
         </Button>
       </div>
     </form>
-  </Modal>
+  </WorkbenchDialog>
 }

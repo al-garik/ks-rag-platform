@@ -83,6 +83,7 @@
 .menu-item:hover, .menu-item[data-hovered], .workbench-option:hover, .workbench-option[data-combobox-selected] { background: var(--hover); }
 .menu-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .menu-item.danger-command { color: var(--error); }
+.workbench-option[data-checked] { color: var(--selection-text); background: var(--selection); }
 .menu-item svg { width: 16px; height: 16px; }
 .menu-divider { border-color: var(--divider); }
 .workbench-tooltip {
@@ -91,6 +92,15 @@
 }
 .workbench-help { padding: var(--sp-2) var(--sp-3) var(--sp-3); font-size: .8125rem; }
 .help-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-1); }
+.task-dialog, .task-dialog .mantine-Modal-header { background: var(--raised); color: var(--text); }
+.task-dialog { border-radius: var(--dialog-radius); }
+.task-dialog .mantine-Modal-title { font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
+.task-dialog .mantine-Modal-close {
+  color: var(--muted); min-width: var(--icon-size); min-height: var(--icon-size);
+}
+.task-dialog .mantine-Modal-close:hover { background: var(--hover); color: var(--text); }
+.task-dialog-backdrop { background: var(--backdrop); }
+.task-dialog .form-actions { margin-top: var(--sp-2); }
 .toast-stack {
   position: fixed; inset-inline-end: var(--sp-3); bottom: calc(var(--status-height) + var(--sp-2)); z-index: 550;
   display: grid; gap: var(--sp-2); max-width: calc(100vw - 24px); pointer-events: none;
@@ -112,7 +122,6 @@
   .trigger-name { display: none; }
 }
 @media (pointer: coarse) {
-  .workbench { --title-height: 46px; --icon-size: 44px; --button-height: 44px; --input-height: 44px; }
   .workbench .title-actions, .workbench .detail-tools { gap: 0; }
   .workbench .account-trigger, .workbench .rail-link, .workbench .explorer-items a { min-height: 44px; }
   .workbench-menu :is(.menu-item, .workbench-option), .workbench-help .icon-button, .workbench-toast .icon-button { min-height: 44px; min-width: 44px; }

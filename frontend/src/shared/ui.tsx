@@ -3,6 +3,7 @@ import { Button, MantineProvider, createTheme, defaultVariantColorsResolver } fr
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { readPreference, savePreference } from './locale'
+import { WorkbenchSelect } from './controls'
 
 const theme = createTheme({
   focusRing: 'auto',
@@ -81,15 +82,16 @@ export function Brand() {
   </svg><span className="brand-label">{t('product')}</span></span>
 }
 
-export function LanguageSelect({ id }: { id: string }) {
+export function LanguageSelect({ id, descriptionId }: { id: string; descriptionId?: string }) {
   const { t, i18n } = useTranslation()
-  return <select className="select" id={id} aria-label={t('language')} value={i18n.language} onChange={(event) => {
-    const value = event.currentTarget.value === 'ru' ? 'ru' : 'en'
-    savePreference('language', value)
-    void i18n.changeLanguage(value)
-  }}>
-    <option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option>
-  </select>
+  return <WorkbenchSelect className="language-select" id={id} aria-label={t('language')} aria-describedby={descriptionId} value={i18n.language}
+    data={[{ value: 'en', label: 'English' }, { value: 'ru', label: 'Русский' }]}
+    renderOption={({ option }) => <span lang={option.value}>{option.label}</span>}
+    onChange={(selected) => {
+      const value = selected === 'ru' ? 'ru' : 'en'
+      savePreference('language', value)
+      void i18n.changeLanguage(value)
+    }} />
 }
 
 export function Callout({ kind = 'error', children }: { kind?: 'error' | 'notice'; children: ReactNode }) {
@@ -104,11 +106,21 @@ export function Heading({ children, focus = false }: { children: ReactNode; focu
   return <h1 ref={element} tabIndex={-1}>{children}</h1>
 }
 
+export function TaskHeading({ title, description }: { title: string; description?: string }) {
+  return <header className="task-heading"><Heading focus>{title}</Heading>{description && <p>{description}</p>}</header>
+}
+
 export function EntryFrame({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
+  const main = useRef<HTMLElement>(null)
   return <div className="entry-frame">
+    <a className="skip-link" href="#entry-task" onClick={(event) => {
+      // A new fragment would invalidate the one-time proof captured for this route.
+      event.preventDefault()
+      main.current?.focus()
+    }}>{t('skip')}</a>
     <header className="topbar"><Brand /><LanguageSelect id="entry-language" /></header>
-    <main className="entry-main"><div className="entry-panel">{children}</div></main>
+    <main ref={main} className="entry-main" id="entry-task" tabIndex={-1}><div className="entry-content">{children}</div></main>
     <footer className="entry-footer">{t('selfHosted')}</footer>
   </div>
 }

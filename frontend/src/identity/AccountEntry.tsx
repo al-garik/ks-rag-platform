@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } fro
 import { Button, PasswordInput, TextInput } from '@mantine/core'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { Callout, Heading, NavButton } from '../shared/ui'
+import { Callout, Heading, NavButton, TaskHeading } from '../shared/ui'
 import type { Message } from '../shared/locale'
 import { identity, IdentityError, validLogin, type PasswordChange } from './api'
 import { clearProof, readProof, subscribeProof, validProof } from './bootstrap'
-import { passwordClasses, textClasses, useAttempt } from './Entry'
+import { fieldSize, passwordClasses, textClasses } from '../shared/controls'
+import { useAttempt } from './Entry'
 
 export function useSecretForm() {
   const form = useRef<HTMLFormElement>(null)
@@ -41,10 +42,10 @@ function clearFields(form: HTMLFormElement, ...names: string[]) {
 function NewPasswordFields({ errors, busy }: { errors: Record<string, Message>; busy: boolean }) {
   const { t } = useTranslation()
   return <>
-    <PasswordInput classNames={passwordClasses} label={t('newPassword')} name="password" autoComplete="new-password" required
+    <PasswordInput size={fieldSize} classNames={passwordClasses} label={t('newPassword')} name="password" autoComplete="new-password" required
       description={t('passwordHelp')} error={errors.password && t(errors.password)} readOnly={busy}
       visibilityToggleFocusable visibilityToggleButtonProps={{ 'aria-label': t('toggleNewPassword') }} />
-    <PasswordInput classNames={passwordClasses} label={t('confirmPassword')} name="confirm" autoComplete="new-password" required
+    <PasswordInput size={fieldSize} classNames={passwordClasses} label={t('confirmPassword')} name="confirm" autoComplete="new-password" required
       error={errors.confirm && t(errors.confirm)} readOnly={busy}
       visibilityToggleFocusable visibilityToggleButtonProps={{ 'aria-label': t('toggleConfirm') }} />
   </>
@@ -94,12 +95,12 @@ export function RedeemForm({ action }: { action: 'register' | 'recover' }) {
     <NavButton to="/sign-in">{t('signIn')}</NavButton>
   </div>
   return <>
-    <header className="task-heading"><Heading focus>{t(invite ? 'registration' : 'recovery')}</Heading><p>{t(invite ? 'registrationIntro' : 'recoveryIntro')}</p></header>
+    <TaskHeading title={t(invite ? 'registration' : 'recovery')} description={t(invite ? 'registrationIntro' : 'recoveryIntro')} />
     <form ref={form} method="post" className="entry-form" aria-busy={attempt.busy} onSubmit={(event) => { void submit(event) }}>
       {linkProof ? <Callout kind="notice">{t('entryProofReceived')}</Callout> :
-        <TextInput classNames={textClasses} type="password" autoComplete="off" label={t('entryProof')} name="proof"
+        <TextInput size={fieldSize} classNames={textClasses} type="password" autoComplete="off" label={t('entryProof')} name="proof"
           description={t('entryProofHelp')} error={errors.proof && t(errors.proof)} required readOnly={attempt.busy} />}
-      <TextInput classNames={textClasses} label={t('username')} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}
+      <TextInput size={fieldSize} classNames={textClasses} label={t('username')} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}
         description={t(invite ? 'invitationUsernameHelp' : 'recoveryUsernameHelp')} error={errors.username && t(errors.username)} required readOnly={attempt.busy} />
       <NewPasswordFields errors={errors} busy={attempt.busy} />
       {attempt.failure && <Callout>{t(attempt.failure.key, { seconds: attempt.failure.seconds })}</Callout>}
@@ -142,18 +143,19 @@ export function ChangePasswordForm({ changePassword }: { changePassword: (body: 
     })
   }
   return <>
-    <header className="task-heading"><Heading focus>{t('changePassword')}</Heading><p>{t('changePasswordIntro')}</p></header>
-    <form ref={form} method="post" className="entry-form security-form" aria-busy={attempt.busy} onSubmit={(event) => { void submit(event) }}>
-      <PasswordInput classNames={passwordClasses} label={t('currentPassword')} name="current" autoComplete="current-password" required
+    <TaskHeading title={t('security')} description={t('changePasswordIntro')} />
+    <form ref={form} method="post" className="settings-form security-form" aria-labelledby="change-password-title" aria-busy={attempt.busy} onSubmit={(event) => { void submit(event) }}>
+      <h2 id="change-password-title">{t('changePassword')}</h2>
+      <PasswordInput size={fieldSize} classNames={passwordClasses} label={t('currentPassword')} name="current" autoComplete="current-password" required
         error={errors.current && t(errors.current)} readOnly={attempt.busy} visibilityToggleFocusable
         visibilityToggleButtonProps={{ 'aria-label': t('toggleCurrentPassword') }} />
       <NewPasswordFields errors={errors} busy={attempt.busy} />
       {attempt.failure && <Callout>{t(attempt.failure.key, { seconds: attempt.failure.seconds })}</Callout>}
-      <div className="security-actions">
+      <div className="form-actions">
         <Button className="button primary" type="submit" disabled={attempt.busy || attempt.backoff}>
           {t(attempt.busy ? 'submittingPassword' : 'changePassword')}
         </Button>
-        <Link to="/account">{t('cancel')}</Link>
+        <Button component={Link} to="/account" className="button secondary">{t('cancel')}</Button>
       </div>
     </form>
   </>

@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState } from 'react'
 import { createBrowserRouter, Navigate, Outlet, useLocation, useOutletContext } from 'react-router'
 import { Button } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
@@ -10,8 +10,9 @@ import { AdminUsers } from './people/AdminUsers'
 import { useUsersLayout, useUsersTask } from './people/users-layout'
 import type { Snapshot } from './identity/api'
 import { IconButton } from './shared/overlays'
-import { AccountPage, PreferencesPage, Workbench, type AccountContext } from './workbench/Workbench'
-import { Callout, EntryFrame, Heading, Icon, NavButton, PreferencesProvider } from './shared/ui'
+import { Workbench } from './workbench/Workbench'
+import { AccountPage, PreferencesPage, type AccountContext } from './identity/AccountSettings'
+import { Callout, EntryFrame, Heading, NavButton, PreferencesProvider } from './shared/ui'
 
 const Session = createContext<ReturnType<typeof useSession> | null>(null)
 function useIdentity() {
@@ -49,16 +50,24 @@ function Protected() {
 
 // Built-in feature composition belongs at the route/session boundary, not in the shell or the split engine.
 function SignedIn({ snapshot }: { snapshot: Snapshot }) {
-  const { signOut, activity, saveProfile, verify, reauthenticate, adminCommand } = useIdentity()
+  const { signOut, activity, saveProfile, profileSaving, verify, reauthenticate, adminCommand } = useIdentity()
   const { pathname } = useLocation()
   const { t } = useTranslation()
   const [focused, setFocused] = useState(false)
   const canAdmin = snapshot.account.role === 'admin'
   const users = useUsersTask(canAdmin)
   const layout = useUsersLayout(users.active && !!users.id, focused, () => setFocused(false))
-  const context = { account: snapshot.account, signOut: () => { void signOut() }, saveProfile } satisfies AccountContext
-  const accountTitle = pathname === '/account/preferences' ? 'preferences' : pathname === '/account/security' ? 'security' : 'myAccount'
-  return <Workbench account={context.account} signOut={context.signOut} activity={activity} focused={focused} setFocused={setFocused}
+  const signOutGuard = useRef<(() => void) | null>(null)
+  const registerSignOutGuard = useCallback((guard: () => void) => {
+    signOutGuard.current = guard
+    return () => { if (signOutGuard.current === guard) signOutGuard.current = null }
+  }, [])
+  const requestSignOut = () => {
+    if (signOutGuard.current) signOutGuard.current()
+    else void signOut()
+  }
+  const context = { account: snapshot.account, requestSignOut, signOut, registerSignOutGuard, saveProfile, profileSaving } satisfies AccountContext
+  return <Workbench account={context.account} signOut={requestSignOut} profileSaving={profileSaving} activity={activity} focused={focused} setFocused={setFocused}
     activeLinks={[
       { href: '/account', label: 'account', icon: 'account', active: pathname.startsWith('/account') },
       ...(canAdmin ? [{ href: users.href, label: 'adminNav', icon: 'users', active: users.active } as const] : []),
@@ -74,10 +83,7 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
     resetTaskLayout={users.active ? layout.reset : undefined}>
     {users.mounted && <div hidden={!users.active} className="users-task"><AdminUsers active={users.active} id={users.id} layout={layout}
       snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} command={adminCommand} /></div>}
-    {!users.active && <>
-      <div className="task-path"><span>{t('account')}</span><Icon name="chevronRight" /><span>{t(pathname.startsWith('/admin') ? 'users' : accountTitle)}</span></div>
-      <div className="task-content" key={pathname}><Outlet context={context} /></div>
-    </>}
+    {!users.active && <div className="settings-workspace" key={pathname}><Outlet context={context} /></div>}
   </Workbench>
 }
 
