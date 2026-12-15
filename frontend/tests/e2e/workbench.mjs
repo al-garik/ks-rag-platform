@@ -282,8 +282,11 @@ try {
   await winner.getByRole('button', { name: 'Вход', exact: true }).click()
   await winner.getByRole('heading', { name: 'Моя учётная запись' }).waitFor()
   assert.equal(await page.evaluate(() => window.seenChange), true)
+  // Prove reconciliation while still in the background without depending on its paint scheduler.
+  const reconciled = page.waitForResponse((response) => response.url() === `${origin}/api/identity/account`
+    && response.request().method() === 'GET', { timeout: 15_000 })
   releaseRoute()
-  await page.locator('.canonical-login').waitFor({ state: 'attached' })
+  assert.equal((await reconciled).status(), 200)
   await page.bringToFront()
   await page.getByRole('heading', { name: 'Моя учётная запись' }).waitFor()
   await winner.close()
