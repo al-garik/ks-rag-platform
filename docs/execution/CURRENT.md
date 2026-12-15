@@ -1,8 +1,14 @@
-# S02.3 — Invitation entry, recovery and password change (completed)
+# S03.1 — Self-service profiles and user administration (active)
 
-**No task is active.** The owner accepted S02.3 on 2026-12-15 after confirming successful password change and two-browser session behavior on the live preview. The reviewed implementation is integrated locally at `71036f9de8bea2b1ee05650dd0ea33c0dea618c6`. See the [S02.3 execution record](S02.3-ACCOUNT-ENTRY.md) and [INDEX](INDEX.md).
+Activated by the owner from clean `main` at `80d4fa7ec2a8cdc923522791766b4fc4022e3514` (S02.3 accepted). Work proceeds in order: persistent self-service profile in the Workbench, then Admin Users list/detail, role/state commands, session revocation and target audit. See [execution record](S03.1-USERS.md).
 
-- **Next ordered roadmap task (inactive):** S03.1, user/account administration and self-service profiles. Activate separately.
+Stop for owner inspection on the running managed preview; owner acceptance has not been given. S03.2 (Teams) and S03.3 (invitation/recovery administration) remain inactive.
+
+2026-12-15 resume: the blocking Admin Users browser failure was diagnosed and fixed (modal portal containing-block defect), plus E2E login-throttle handling and a dark-mode avatar contrast fix. Full browser E2E passed twice and integration passed 180 tests; the managed preview is healthy. The owner directed single-session completion without subagents, so no new independent UX/Principal review was run. Owner preview inspection and acceptance remain outstanding. See the [execution record](S03.1-USERS.md#resume--2026-12-15-primary-codex-session).
+
+## S02.3 — Accepted predecessor
+
+The owner accepted S02.3 on 2026-12-15 after verifying password change and two-browser session behavior. Integrated implementation: `71036f9de8bea2b1ee05650dd0ea33c0dea618c6`. See the [execution record](S02.3-ACCOUNT-ENTRY.md) and [INDEX](INDEX.md).
 
 ## S02.2 — Accepted predecessor
 

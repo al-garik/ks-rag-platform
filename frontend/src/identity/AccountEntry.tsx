@@ -8,7 +8,7 @@ import { identity, IdentityError, validLogin, type PasswordChange } from './api'
 import { clearProof, readProof, subscribeProof, validProof } from './bootstrap'
 import { passwordClasses, textClasses, useAttempt } from './Entry'
 
-function useSecretForm() {
+export function useSecretForm() {
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => {
     const reset = () => form.current?.reset()

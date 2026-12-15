@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from .identity.admin import AdminUsers
 from .identity.api import IdentityHeaders, router as identity_router
 from .identity.crypto import NativeBudget, Unavailable
 from .identity.entry import AccountEntry
@@ -37,7 +38,8 @@ def create_app(*, settings_loader=load_managed_postgres, config_loader=migration
                 policy, path, times = identity_loader()
                 budget = NativeBudget(path, browser=True)
                 service = Identity(engine, head, budget, times)
-                app.state.identity = SimpleNamespace(policy=policy, service=service, entry=AccountEntry(service), inflight=0)
+                entry = AccountEntry(service)
+                app.state.identity = SimpleNamespace(policy=policy, service=service, entry=entry, admin=AdminUsers(entry), inflight=0)
             except (Unavailable, OSError):
                 logging.getLogger(__name__).info("identity unavailable: profile or runtime not enabled")
             yield

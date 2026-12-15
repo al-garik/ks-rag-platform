@@ -29,3 +29,25 @@ test('preview also refuses port fallback', () => {
     assert.equal(config.preview.port, config.server.port)
   }
 })
+
+test('identity ingress allows only exact profile and admin route shapes and singular headers', () => {
+  let guard
+  resolve('development').plugins[0].configureServer({ middlewares: { use: (fn) => { guard = fn } } })
+  const admin = '/api/identity/admin/users'
+  const profile = '/api/identity/profile'
+  const detail = `${admin}/12345678-1234-1234-1234-123456789abc`
+  function result(url, rawHeaders = []) {
+    let status
+    const response = { writeHead(code) { status = code; return this }, end() {} }
+    guard({ url, rawHeaders }, response, () => { status = 'forwarded' })
+    return status
+  }
+  for (const route of [profile, admin, detail]) {
+    assert.equal(result(route), 'forwarded')
+    assert.equal(result(`${route}?do-not-forward=1`), 403)
+    assert.equal(result(route, ['Cookie', 'one=synthetic', 'cookie', 'two=synthetic']), 403)
+  }
+  for (const route of [`${admin}/unknown`, `${detail}/audit`, `${admin}/%31${detail.slice(admin.length + 2)}`]) {
+    assert.equal(result(route), 403)
+  }
+})

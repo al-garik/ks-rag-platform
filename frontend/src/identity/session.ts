@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { identity, IdentityError, type Credentials, type PasswordChange, type Snapshot } from './api'
+import { identity, IdentityError, type AdminCommand, type Credentials, type PasswordChange, type Profile, type Snapshot } from './api'
 
 export type Notice = 'sessionEnded' | 'signedOut' | 'sessionNotEstablished' | 'passwordChanged' | 'passwordChangeUnconfirmed'
 type State =
@@ -37,7 +37,7 @@ export function useSession() {
     check.current = touch.current = null
   }, [])
 
-  const verify = useCallback(async (conceal = false) => {
+  const verify = useCallback(async (conceal = false, rotation?: string) => {
     if (!stillMounted.current) return
     if (mutation.current) {
       if (conceal) invalidated.current = true
@@ -52,8 +52,9 @@ export function useSession() {
     try {
       const value = await identity.account(controller.signal)
       if (controller.signal.aborted) return
-      if (current.current.kind !== 'ready' || current.current.snapshot.csrf !== value.csrf
-          || current.current.snapshot.account.login !== value.account.login) {
+      if (current.current.kind !== 'ready' || (current.current.snapshot.csrf !== value.csrf && rotation !== value.csrf)
+          || current.current.snapshot.account.id !== value.account.id
+          || current.current.snapshot.account.role !== value.account.role) {
         lastTouch.current = -Infinity
         generation.current++
       }
@@ -88,7 +89,7 @@ export function useSession() {
     let bus: BroadcastChannel | null = null
     try { bus = new BroadcastChannel('ks-workbench-session') } catch { /* focus/poll fallback */ }
     channel.current = bus
-    if (bus) bus.onmessage = () => { void verify(true) }
+    if (bus) bus.onmessage = (event) => { void verify(event.data !== 'profile-changed') }
     const hide = () => {
       document.documentElement.dataset.sessionHidden = ''
       stopReads()
@@ -165,6 +166,67 @@ export function useSession() {
     }
   }, [apply, stopReads, verify])
 
+  const saveProfile = useCallback(async (body: Profile) => {
+    if (mutation.current || current.current.kind !== 'ready') throw new IdentityError('unavailable')
+    const { csrf } = current.current.snapshot
+    mutation.current = true
+    stopReads()
+    let reconcile = false
+    try {
+      await identity.saveProfile(body, csrf)
+      reconcile = true
+      channel.current?.postMessage('profile-changed')
+    } catch (error) {
+      reconcile = error instanceof IdentityError && error.kind === 'unauthenticated'
+      throw error
+    } finally {
+      mutation.current = false
+      const conceal = invalidated.current
+      invalidated.current = false
+      if (reconcile || conceal) await verify(conceal)
+    }
+  }, [stopReads, verify])
+
+  const reauthenticate = useCallback(async (password: string) => {
+    const previous = current.current
+    if (mutation.current || previous.kind !== 'ready') throw new IdentityError('unavailable')
+    mutation.current = true
+    stopReads()
+    let rotation: string | undefined
+    try {
+      rotation = await identity.reauthenticate(password, previous.snapshot.csrf)
+      channel.current?.postMessage('changed')
+    } finally {
+      mutation.current = false
+      const conceal = invalidated.current && !rotation
+      invalidated.current = false
+      // Only a guarded read of the cookie actually retained may supply profile
+      // and current role. Preserve this modal only for the expected rotation.
+      await verify(conceal, rotation)
+    }
+  }, [stopReads, verify])
+
+  const adminCommand = useCallback(async (id: string, command: AdminCommand, version: string) => {
+    if (mutation.current || current.current.kind !== 'ready') throw new IdentityError('unavailable')
+    const { account, csrf } = current.current.snapshot
+    mutation.current = true
+    stopReads()
+    let reconcile = false
+    try {
+      await identity.adminCommand(id, command, version, csrf)
+      reconcile = id === account.id
+      if (reconcile) channel.current?.postMessage('changed')
+    } catch (error) {
+      reconcile = id === account.id || (error instanceof IdentityError && (error.kind === 'unauthenticated' || error.kind === 'invalid'))
+      throw error
+    } finally {
+      mutation.current = false
+      const conceal = invalidated.current
+      invalidated.current = false
+      if (reconcile || conceal) await verify(conceal)
+    }
+  }, [stopReads, verify])
+
   const changePassword = useCallback(async (body: PasswordChange) => {
     if (mutation.current || current.current.kind !== 'ready') throw new IdentityError('unavailable')
     const { csrf } = current.current.snapshot
@@ -205,5 +267,5 @@ export function useSession() {
     }).finally(() => { if (touch.current === controller) touch.current = null })
   }, [verify])
 
-  return { state, verify, signIn, signOut, changePassword, activity }
+  return { state, verify, signIn, signOut, changePassword, saveProfile, reauthenticate, adminCommand, activity }
 }

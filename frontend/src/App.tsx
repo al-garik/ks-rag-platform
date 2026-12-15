@@ -6,6 +6,7 @@ import { clearProof, clearProofUnless } from './identity/bootstrap'
 import { useSession } from './identity/session'
 import { SetupForm, SignIn } from './identity/Entry'
 import { ChangePasswordForm, RedeemForm } from './identity/AccountEntry'
+import { AdminUsers } from './people/AdminUsers'
 import { AccountPage, PreferencesPage, Workbench, type AccountContext } from './workbench/Workbench'
 import { Callout, EntryFrame, Heading, NavButton, PreferencesProvider } from './shared/ui'
 
@@ -37,14 +38,25 @@ function Waiting() {
 }
 
 function Protected() {
-  const { state, signOut, activity } = useIdentity()
+  const { state, signOut, activity, saveProfile } = useIdentity()
   if (state.kind === 'anonymous') return <Navigate to="/sign-in" replace />
   if (state.kind !== 'ready') return <Waiting />
-  return <Workbench key={state.generation} account={state.snapshot.account} signOut={() => { void signOut() }} activity={activity} />
+  return <Workbench key={state.generation} account={state.snapshot.account} signOut={() => { void signOut() }} activity={activity} saveProfile={saveProfile} />
 }
 
 function AccountRoute() {
   return <AccountPage {...useOutletContext<AccountContext>()} />
+}
+
+function AdminRoute() {
+  const { state, verify, reauthenticate, adminCommand } = useIdentity()
+  const { t } = useTranslation()
+  if (state.kind !== 'ready') return null
+  if (state.snapshot.account.role !== 'admin') return <div className="entry-result">
+    <Heading focus>{t('adminUnavailable')}</Heading><Callout>{t('adminDenied')}</Callout>
+    <NavButton to="/account">{t('myAccount')}</NavButton>
+  </div>
+  return <AdminUsers snapshot={state.snapshot} verify={verify} reauthenticate={reauthenticate} command={adminCommand} />
 }
 
 function Entry({ action }: { action?: 'setup' | 'register' | 'recover' }) {
@@ -79,10 +91,13 @@ export function createRouter() {
       { path: 'setup', element: <Entry action="setup" /> },
       { path: 'register', element: <Entry action="register" /> },
       { path: 'recover', element: <Entry action="recover" /> },
-      { path: 'account', element: <Protected />, children: [
-        { index: true, element: <AccountRoute /> },
-        { path: 'preferences', element: <PreferencesPage /> },
-        { path: 'security', element: <PasswordRoute /> },
+      { element: <Protected />, children: [
+        { path: 'account', children: [
+          { index: true, element: <AccountRoute /> },
+          { path: 'preferences', element: <PreferencesPage /> },
+          { path: 'security', element: <PasswordRoute /> },
+        ] },
+        { path: 'admin/users/:id?', element: <AdminRoute /> },
       ] },
       { path: '*', element: <Missing /> },
     ],

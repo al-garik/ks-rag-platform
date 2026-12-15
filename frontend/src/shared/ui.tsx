@@ -35,7 +35,12 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
 const iconPaths = {
   account: <><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/></>,
+  star: <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z"/>,
+  book: <path d="M4 5h5a3 3 0 0 1 3 3 3 3 0 0 1 3-3h5v13h-5a3 3 0 0 0-3 3 3 3 0 0 0-3-3H4V5Zm8 3v13"/>,
+  leaf: <path d="M5 19c-3-6 2-13 14-14 1 11-5 17-11 14m-3 2 9-10"/>,
   chevron: <path d="m7 10 5 5 5-5"/>,
+  users: <><circle cx="9" cy="8" r="3"/><path d="M3 19v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1M16 5a3 3 0 0 1 0 6m2 3a4 4 0 0 1 3 4v1"/></>,
+  chevronLeft: <path d="m15 6-6 6 6 6"/>,
   chevronRight: <path d="m9 6 6 6-6 6"/>,
   alert: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5m0 4h.01"/></>,
   check: <><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></>,

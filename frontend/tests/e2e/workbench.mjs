@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createInterface } from 'node:readline'
 import { chromium } from 'playwright-core'
 import axe from 'axe-core'
+import { verifyProfile } from './profile.mjs'
 import { verifyAccountEntry } from './account-entry.mjs'
 import { assertInfrastructure } from './environment.smoke.test.mjs'
 
@@ -148,7 +149,12 @@ try {
   await page.screenshot({ path: `${visual}/account-en-light-1440x900.png` })
   console.error('PASS protected deep link, non-consuming fragment, validation, setup, sign-in and current account')
 
+  await verifyProfile({ page, checkLayout, checkA11y, admin: true, reportStage: (name) => { stage = name } })
+
   stage = 'keyboard navigation, persistence and activity'
+  const touchesBeforeKeyboard = posts.filter((url) => url.endsWith('/activity')).length
+  await page.reload()
+  await page.getByRole('heading', { name: 'My account' }).waitFor()
   await page.keyboard.press('Shift+Tab')
   const menu = page.getByRole('button', { name: /Account menu/ })
   const touch = page.waitForResponse((response) => response.url().endsWith('/identity/activity') && response.status() === 204)
@@ -164,7 +170,7 @@ try {
   await page.getByLabel('Appearance').selectOption('dark')
   await page.getByLabel('Language').selectOption('ru')
   await page.getByRole('heading', { name: 'Настройки интерфейса' }).waitFor()
-  assert.equal(posts.filter((url) => url.endsWith('/activity')).length, 1)
+  assert.equal(posts.filter((url) => url.endsWith('/activity')).length, touchesBeforeKeyboard + 1)
   await page.reload()
   await page.getByRole('heading', { name: 'Настройки интерфейса' }).waitFor()
   assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, document.documentElement.dataset.mantineColorScheme]), ['ru', 'dark'])
@@ -290,7 +296,7 @@ try {
   assert.equal(leaks.length + errors, 0)
   console.error('PASS durable logout, failed logout recovery, cross-tab denial, expired session and protected deep links')
   await verifyAccountEntry({ origin, context, page, chromium: input.chromium, checkLayout, checkA11y,
-    viewports, reportStage: (name) => { stage = name }, requestFixture: async (method) => {
+    viewports, adminLogin: user, adminPassword: input.password, reportStage: (name) => { stage = name }, requestFixture: async (method) => {
       process.stdout.write(method + '\n')
       return JSON.parse((await messages.next()).value)
     } })

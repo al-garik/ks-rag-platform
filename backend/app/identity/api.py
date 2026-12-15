@@ -1,9 +1,11 @@
-"""Browser identity API; issuance and administrative management are service-only."""
+"""Browser identity and account administration API."""
 
 import asyncio
 import json
 import logging
 import uuid
+from dataclasses import asdict
+from functools import partial
 from time import monotonic
 
 from fastapi import APIRouter, Request
@@ -11,8 +13,8 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
-from . import crypto
-from .service import Denied, IncorrectPassword, NotAuthenticated, Session, Throttled
+from . import admin, crypto, profile
+from .service import Denied, ExpiredFreshness, IncorrectPassword, NotAuthenticated, Session, Throttled
 from .transport import BadTransport, header
 
 router = APIRouter(prefix="/api/identity")
@@ -43,15 +45,16 @@ class IdentityHeaders:
 class AccountResponse(Response):
     """Authorize through the final, small ASGI response handoff, not route return."""
 
-    def __init__(self, identity, key):
+    def __init__(self, identity, key, *, read=None):
         super().__init__()
         self.identity = identity
         self.key = key
+        self.read = read
 
     async def __call__(self, scope, receive, send):
         started = complete = False
 
-        async def handoff(session, deadline):
+        async def handoff(value, deadline):
             async def guarded_send(message):
                 nonlocal started, complete
                 # The timeout covers suspended sends; this synchronous guard
@@ -65,15 +68,22 @@ class AccountResponse(Response):
                     complete = True
 
             async with asyncio.timeout(max(0, deadline - monotonic())):
-                await JSONResponse(projection(session), headers=SAFE_HEADERS)(scope, receive, guarded_send)
+                await JSONResponse(value if self.read else projection(value), headers=SAFE_HEADERS)(scope, receive, guarded_send)
 
         if self.identity.inflight >= MAX_INFLIGHT:
             return await failure(429, "try-again", retry=1)(scope, receive, send)
         self.identity.inflight += 1
         try:
-            await self.identity.service.observe(self.key, handoff)
+            if self.read is None:
+                await self.identity.service.observe(self.key, handoff)
+            else:
+                await self.identity.service.observe(self.key, handoff, read=self.read)
         except NotAuthenticated:
             await failure(401, "not-authenticated")(scope, receive, send)
+        except Denied:
+            await failure(403, "invalid-request")(scope, receive, send)
+        except admin.UnknownAccount:
+            await failure(404, "user-not-found")(scope, receive, send)
         except (crypto.Unavailable, OSError):
             if complete:
                 # Already handed to the server under ordered authority. A
@@ -94,9 +104,11 @@ def failure(status, code, *, retry=None):
     return JSONResponse({"status": code}, status_code=status, headers=headers)
 
 
-def projection(session: Session):
-    return {"account": {"id": str(session.actor), "login": session.login, "role": session.role},
-            "session": {"fresh": session.fresh, "csrf": session.csrf}}
+def projection(session: Session, *, include_profile: bool = True):
+    account = {"id": str(session.actor), "login": session.login, "role": session.role}
+    if include_profile:
+        account["profile"] = asdict(session.profile)
+    return {"account": account, "session": {"fresh": session.fresh, "csrf": session.csrf}}
 
 
 def fields(items):
@@ -108,7 +120,7 @@ def fields(items):
     return result
 
 
-async def read_json(request: Request, names: set[str]):
+async def read_json(request: Request, names: set[str], *, nullable: frozenset[str] = frozenset()):
     body = bytearray()
     size = header(request, b"content-length", limit=8)
     if size is not None and (not size.isdecimal() or int(size) > MAX_BODY_BYTES):
@@ -122,18 +134,30 @@ async def read_json(request: Request, names: set[str]):
         result = json.loads(body.decode("utf-8"), object_pairs_hook=fields)
     except (ValueError, RecursionError, TimeoutError, ClientDisconnect):
         raise crypto.Invalid from None
-    if not isinstance(result, dict) or result.keys() != names or any(not isinstance(value, str) for value in result.values()):
+    if (not isinstance(result, dict) or result.keys() != names
+            or any(not isinstance(value, str) and not (key in nullable and value is None) for key, value in result.items())):
         raise crypto.Invalid
     return result
 
 
 def snapshot(policy, issued):
-    response = JSONResponse(projection(issued.session), headers=SAFE_HEADERS)
+    # Only the guarded account observation hands off profile data.
+    response = JSONResponse(projection(issued.session, include_profile=False), headers=SAFE_HEADERS)
     response.set_cookie(policy.cookie, issued.cookie, secure=policy.secure, httponly=True, samesite="lax", path="/")
     return response
 
 
-async def dispatch(request: Request, action: str) -> Response:
+def account_id(value: str) -> uuid.UUID:
+    try:
+        target = uuid.UUID(value)
+        if str(target) != value:
+            raise ValueError
+        return target
+    except ValueError:
+        raise crypto.Invalid from None
+
+
+async def dispatch(request: Request, action: str, *, user_id: str | None = None) -> Response:
     identity = getattr(request.app.state, "identity", None)
     if identity is None:
         return failure(503, "temporarily-unavailable")
@@ -178,6 +202,8 @@ async def dispatch(request: Request, action: str) -> Response:
             raise NotAuthenticated
         if action == "account":
             return AccountResponse(identity, key)
+        if action == "admin-detail":
+            return AccountResponse(identity, key, read=partial(identity.admin.detail, target=account_id(user_id)))
         csrf = header(request, b"x-ksrag-csrf", limit=128)
         if not crypto.valid_token(csrf):
             raise Denied
@@ -189,7 +215,20 @@ async def dispatch(request: Request, action: str) -> Response:
                 password = None
             return snapshot(policy, await service.reauthenticate(source, key, csrf, password))
         response = Response(status_code=204, headers=SAFE_HEADERS)
-        if action == "change-password":
+        if action == "admin-search":
+            values = await read_json(request, {"search", "after", "role", "state"})
+            spec = admin.search_spec(values)
+            return AccountResponse(identity, key, read=partial(identity.admin.list_users, spec=spec, csrf=csrf))
+        if action == "admin-command":
+            payload = await read_json(request, {"command", "version"})
+            version = payload["version"]
+            if not (0 < len(version) <= 19 and version.isascii() and version.isdecimal() and str(int(version)) == version):
+                raise crypto.Invalid
+            await identity.admin.command(key, csrf, account_id(user_id), payload["command"], version)
+        elif action == "profile":
+            payload = await read_json(request, profile.FIELDS, nullable=frozenset({"contact_email"}))
+            await service.update_profile(key, csrf, payload)
+        elif action == "change-password":
             payload = await read_json(request, {"current_password", "new_password"})
             try:
                 current = crypto.password_bytes(payload["current_password"], setting=False)
@@ -207,6 +246,8 @@ async def dispatch(request: Request, action: str) -> Response:
         return response
     except BadTransport:
         return failure(403, "invalid-request")
+    except profile.InvalidProfile as exc:
+        return failure(400, "invalid-profile-" + exc.field_name)
     except crypto.Invalid:
         if action in ENTRY_ACTIONS:
             return failure(400, "entry-unavailable")
@@ -215,6 +256,14 @@ async def dispatch(request: Request, action: str) -> Response:
         return failure(401, "invalid-credentials" if action in {"login", "reauthenticate"} else "not-authenticated")
     except IncorrectPassword:
         return failure(400, "incorrect-current-password")
+    except ExpiredFreshness:
+        return failure(403, "fresh-password-required")
+    except admin.UnknownAccount:
+        return failure(404, "user-not-found")
+    except admin.AccountChanged:
+        return failure(409, "account-changed")
+    except admin.LastAdministrator:
+        return failure(409, "last-administrator")
     except Denied:
         if action in ENTRY_ACTIONS:
             return failure(400, "entry-unavailable")
@@ -274,3 +323,23 @@ async def recover(request: Request):
 @router.post("/change-password")
 async def change_password(request: Request):
     return await dispatch(request, "change-password")
+
+
+@router.post("/profile")
+async def update_profile(request: Request):
+    return await dispatch(request, "profile")
+
+
+@router.post("/admin/users")
+async def admin_search(request: Request):
+    return await dispatch(request, "admin-search")
+
+
+@router.get("/admin/users/{user_id}")
+async def admin_detail(request: Request, user_id: str):
+    return await dispatch(request, "admin-detail", user_id=user_id)
+
+
+@router.post("/admin/users/{user_id}")
+async def admin_command(request: Request, user_id: str):
+    return await dispatch(request, "admin-command", user_id=user_id)

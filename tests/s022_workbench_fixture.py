@@ -58,6 +58,17 @@ async def run():
                             raise RuntimeError("expected one session to expire")
                     child.stdin.write(b"expired\n")
                     await child.stdin.drain()
+                elif line == b"expire-admin-freshness\n":
+                    # Test-only fault; the real password and reauthentication service are used in the browser.
+                    async with engine.begin() as conn:
+                        result = await conn.execute(text("""
+                            UPDATE identity_session s SET fresh_until=clock_timestamp()-interval '1 second'
+                            FROM identity_account a WHERE a.id=s.account_id AND a.login='review-operator-01'
+                        """))
+                        if result.rowcount < 1:
+                            raise RuntimeError("expected an administrator session to expire freshness")
+                    child.stdin.write(b"{\"expired\":true}\n")
+                    await child.stdin.drain()
                 elif line in {b"invite-ordinary\n", b"invite-other\n", b"recover-ordinary\n"}:
                     if admin is None:
                         admin = await identity.login("192.0.2.21", "review-operator-01", password_bytes(password, setting=False), None)

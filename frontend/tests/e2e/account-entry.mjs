@@ -2,13 +2,16 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium as playwright } from 'playwright-core'
 
+import { verifyAdminUsers } from './admin-users.mjs'
+import { verifyProfile } from './profile.mjs'
+
 const mainUser = 'review-member-01'
 const otherUser = 'review-member-02'
 const newPass = 'Synthetic change e\u0301 пароль 15+   '
 const wrongPass = 'An intentionally incorrect password 15+'
 const visual = '.runtime/s023-visual'
 
-export async function verifyAccountEntry({ origin, context, page, chromium, checkLayout, checkA11y, viewports, reportStage, requestFixture }) {
+export async function verifyAccountEntry({ origin, context, page, chromium, checkLayout, checkA11y, viewports, reportStage, requestFixture, adminLogin, adminPassword }) {
   const invite = await requestFixture('invite-ordinary')
   const otherInvite = await requestFixture('invite-other')
   const protectedValues = [invite.proof, otherInvite.proof, invite.password, otherInvite.password, newPass]
@@ -34,7 +37,7 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
       } else seenProofs.add(value)
     }
     if (protectedValues.some((value) => !proofRoutes.has(value) && data.includes(value)) &&
-        !['/api/identity/register', '/api/identity/recover', '/api/identity/login', '/api/identity/change-password'].includes(url.pathname)) {
+        !['/api/identity/register', '/api/identity/recover', '/api/identity/login', '/api/identity/change-password', '/api/identity/reauthenticate'].includes(url.pathname)) {
       leaks.push('password body')
     }
   }
@@ -48,9 +51,21 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
     async function signIn(tab, username, password, expected) {
       await tab.locator('input[name=username]').fill(username)
       await tab.locator('input[name=password]').fill(password)
-      const completion = tab.waitForResponse((response) => response.url().endsWith('/api/identity/login') && response.request().method() === 'POST')
-      await tab.getByRole('button', { name: 'Sign in', exact: true }).click()
-      assert.equal((await completion).status(), expected)
+      // The journey legitimately exceeds the per-account login burst; honor the real throttle.
+      for (let attempt = 0; ; attempt++) {
+        const completion = tab.waitForResponse((response) => response.url().endsWith('/api/identity/login') && response.request().method() === 'POST')
+        await tab.getByRole('button', { name: 'Sign in', exact: true }).click()
+        const response = await completion
+        if (response.status() !== 429) {
+          assert.equal(response.status(), expected)
+          break
+        }
+        assert.ok(attempt < 4, 'login stayed throttled across retries')
+        const retry = Number(response.headers()['retry-after'] ?? 1)
+        assert.ok(Number.isInteger(retry) && retry >= 1 && retry <= 300)
+        await tab.waitForTimeout((retry + 1) * 1000)
+        await tab.locator('input[name=password]').fill(password)
+      }
       if (expected === 200) await tab.getByRole('heading', { name: 'My account', exact: true }).waitFor()
       else await tab.getByRole('alert').getByText('The username or password was not accepted.').waitFor()
     }
@@ -96,6 +111,7 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
     await page.getByRole('link', { name: 'Sign in', exact: true }).click()
     await signIn(page, mainUser, invite.password, 200)
     await page.getByText('User', { exact: true }).waitFor()
+    const display = await verifyProfile({ page, checkLayout, checkA11y, reportStage })
 
     reportStage('second invitation commits despite lost browser acknowledgement')
     await peer.goto(`${origin}/register#proof=${otherInvite.proof}`)
@@ -127,9 +143,13 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
     for (const name of ['current', 'password', 'confirm']) assert.equal(await page.locator(`input[name=${name}]`).inputValue(), '')
     await context.addCookies([cookie])
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-    await page.getByRole('button', { name: `Account menu: ${mainUser}` }).waitFor()
+    await page.getByRole('button', { name: `Account menu: ${display}` }).waitFor()
     await logout(peer)
     await signIn(peer, mainUser, invite.password, 200)
+    await peer.getByRole('button', { name: `Account menu: ${display}` }).waitFor()
+    assert.equal(await peer.getByLabel('Contact email (optional)').inputValue(), '')
+    assert.equal(await peer.locator('.account-trigger .avatar').textContent(), 'ЕИ')
+    assert.deepEqual(await peer.evaluate(() => [document.documentElement.lang, document.documentElement.dataset.mantineColorScheme]), ['en', 'light'])
 
     reportStage('password security render, validations and all-session sign-out')
     await page.getByRole('heading', { name: 'Change password', exact: true }).waitFor()
@@ -219,6 +239,8 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
     assert.equal(leaks.length, 0)
     assert.equal(seenProofs.size, proofRoutes.size)
     console.error('PASS invitation, lost acknowledgement, protected form reset, all-session password change and browser recovery')
+    await verifyAdminUsers({ origin, context, page, peer, adminLogin, adminPassword, username: mainUser, display,
+      userPassword: recovery.password, signIn, checkLayout, checkA11y, viewports, reportStage, requestFixture })
   } finally {
     context.off('request', listen)
     context.off('console', consoleCheck)

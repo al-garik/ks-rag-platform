@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from ..postgres import transaction
 from ..schema import SCHEMA_LOCK, database_revisions
 from . import crypto, pressure
+from .profile import Profile
 
 
 class Denied(Exception):
@@ -74,6 +75,7 @@ class Session:
     role: str
     fresh: bool
     csrf: str = field(repr=False)
+    profile: Profile = Profile()
 
 
 @dataclass(frozen=True)
@@ -95,8 +97,10 @@ READ_CREDENTIAL = """
 """
 READ_SESSION = """
     SELECT a.id, a.login, a.platform_role, a.auth_epoch, s.csrf,
-           s.idle_until, s.absolute_until, s.fresh_until
+           s.idle_until, s.absolute_until, s.fresh_until,
+           p.display_name, p.contact_email, p.avatar_icon, p.avatar_color
     FROM identity_session s JOIN identity_account a ON a.id = s.account_id
+    LEFT JOIN identity_profile p ON p.account_id = a.id
     WHERE s.digest = :digest AND a.active AND a.auth_epoch = s.auth_epoch
 """
 PRISTINE = text("""
@@ -377,7 +381,7 @@ class Identity:
 
     @staticmethod
     def projection(row, now):
-        return Session(row.id, row.login, row.platform_role, row.fresh_until > now, row.csrf)
+        return Session(row.id, row.login, row.platform_role, row.fresh_until > now, row.csrf, Profile.from_row(row))
 
     @staticmethod
     def synchronize(row, csrf):
@@ -434,16 +438,17 @@ class Identity:
             await self.audit(connection, install.id, "login", "account", "password-verified", actor=current.id)
         return response
 
-    async def observe(self, key: bytes, handoff) -> None:
+    async def observe(self, key: bytes, handoff, *, read=None) -> None:
         for _ in range(2):
             async with self.db() as connection:
-                await self.installation(connection, initialized=True)
+                install = await self.installation(connection, initialized=True)
                 started = time.monotonic()
                 row, tick = await self.current(connection, key)
                 # Commit a newly observed freshness expiry before exposing it.
                 # On retry, lock and recheck all authority again before sending.
                 if tick.previous < row.fresh_until <= tick.now:
                     continue
+                value = self.projection(row, tick.now) if read is None else await read(connection, install, row)
                 deadline = min(row.idle_until, row.absolute_until)
                 if row.fresh_until > tick.now:
                     deadline = min(deadline, row.fresh_until)
@@ -451,9 +456,18 @@ class Identity:
                 cutoff = min(started + (deadline - tick.now).total_seconds(), now + 0.05)
                 if cutoff <= now:
                     continue
-                await handoff(self.projection(row, tick.now), cutoff)
+                await handoff(value, cutoff)
                 return
         raise crypto.Unavailable
+
+    async def update_profile(self, key: bytes, csrf: str, values):
+        async with self.db() as connection:
+            await self.installation(connection, initialized=True)
+            row, _ = await self.current(connection, key)
+            self.synchronize(row, csrf)
+            profile = Profile.parse(values)
+            async with self.finish_before(connection, (min(row.idle_until, row.absolute_until), ExpiredSession)):
+                await profile.store(connection, row.id)
 
     async def touch(self, key: bytes, csrf: str) -> None:
         async with self.db() as connection:

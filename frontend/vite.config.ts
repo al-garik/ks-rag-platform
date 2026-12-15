@@ -2,8 +2,9 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
 const identityRoutes = new Set(
-  ['setup', 'login', 'account', 'activity', 'logout', 'reauthenticate', 'register', 'recover', 'change-password'].map((route) => `/api/identity/${route}`),
+  ['setup', 'login', 'account', 'activity', 'logout', 'reauthenticate', 'register', 'recover', 'change-password', 'profile', 'admin/users'].map((route) => `/api/identity/${route}`),
 )
+const userDetailRoute = /^\/api\/identity\/admin\/users\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 const singularIdentityHeaders = new Set([
   'host', 'origin', 'cookie', 'content-type', 'content-length', 'sec-fetch-site', 'x-ksrag-request', 'x-ksrag-csrf',
 ])
@@ -31,7 +32,7 @@ function guardIdentityRequests(): Plugin {
           if (seen.has(name)) duplicate = true
           seen.add(name)
         }
-        if (!duplicate && identityRoutes.has(url)) return next()
+        if (!duplicate && (identityRoutes.has(url) || userDetailRoute.test(url))) return next()
         response.writeHead(403, {
           'Cache-Control': 'no-store',
           'Referrer-Policy': 'no-referrer',
