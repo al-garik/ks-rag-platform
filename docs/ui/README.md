@@ -1,10 +1,17 @@
 # Knowledge Workbench — static design specification
 
-These static boards define the visual direction under current decisions and [interaction specification](../09-UX.md). The editable SVG sources are authoritative illustrations. PNG previews are supplied only for unchanged boards. No executable prototype, fake service, test route or synthetic production state is supplied. Inspect the boards as visual instructions, then build real functionality in the existing managed application. Owner acceptance is on the actual live application, not this gallery. 
+The boards are illustrative workflow/composition references under [interaction specification](../09-UX.md). D53 supersedes the older visual treatment and fixed geometry: follow [UI standard](../13-UI-STANDARD.md), [Workbench patterns](WORKBENCH-PATTERNS.md) and [UI acceptance](../execution/UI-ACCEPTANCE.md) first. The new S03.1 SVGs illustrate the compact direction; older SVG/PNG boards retain scenario/semantic value but are not pixel targets or permission/API contracts. No executable mock. Owner accepts the actual managed application, not this gallery. 
 
 ## Design intent
 
-A calm, compact professional workbench. Persistent shared chrome, clear labeled activity navigation, contextual explorer, resumable open work, task-owned main area, optional companion/inspector, and truthful status. No compulsory sidebar or inspector for every task. Search content is distinct from finding and opening an object. Open contexts retain their own scope; tabs do not confer access. Ordinary reading is simple, comparison is opt-in. The ultrawide board illustrates user-opened complementary work, not an automatic breakpoint that fills the screen. Administration is a real tool with resource-specific list/detail forms, not a document viewer.
+A calm, compact professional workbench. Persistent shared chrome, compact accessible activity icons, resizable/hideable explorer and contextual detail, resumable open work when supported, task-owned main area, optional companion/inspector, and truthful status. Overlay feedback and contextual commands preserve geometry and work. No compulsory sidebar or inspector for every task. Search content is distinct from finding and opening an object. Open contexts retain their own scope; tabs do not confer access. Ordinary reading is simple, comparison is opt-in. The ultrawide board illustrates user-opened complementary work, not an automatic breakpoint that fills the screen. Administration is a real tool with resource-specific list/detail forms, not a document viewer.
+
+## S03.1 current visual direction
+
+- [Users — compact list/detail, dark](boards/18-workbench-users-dark-1440.svg): real feature composition, resizable regions, contextual toolbar and target detail; illustrative example, not product data.
+- [Account — compact settings, light](boards/18-workbench-account-light-1440.svg): labels and controls, meaningful help, non-reflow notification, shared chrome.
+
+Both boards use the initial semantic palette and geometry defaults; implementation must demonstrate actual resize, collapse, keyboard, overlays, localized states and real API behavior. The owner approves the real Users exemplar before reuse; later changes to the common design update these references only as necessary. Do not copy sample rows or visible actions as implementation authority.
 
 ## Implementation map
 
@@ -43,4 +50,4 @@ The filename stem identifies the SVG in `boards/`, and a PNG preview where prese
 
 See 09-UX for the property/authority model and proposed choices requiring confirmation at identity/authorization policy/S07.9–10/S07.11–12/MS1. Illustrative field values, defaults, role operations, policy switches and reader availability are not approved API/DDL or permissions. Do not expose unsupported actions, unverified model capabilities or real credentials in production. Each implementing task resolves its exact field contract, security, error states, EN/RU and accessibility. Standard readers and specialized plugins remain independent. Actual admin grants, jobs, publication, provider calls, evidence, current authorization and persistence require their existing technical gates. Complete initial graph and retrieval capabilities before the first agent; full advanced analytics and public plugin SDK follow their owning stages.
 
-Use the first three boards at S02; extend the same live application incrementally. Never implement all boards in advance. No separate visual goal or review of a mock is required.
+Boards 01–03 describe the S02 workflows; from the S03.1 correction onward use the updated visual/interaction contract and new reference boards. Extend the same live application incrementally; never implement all boards in advance or accept a mock.

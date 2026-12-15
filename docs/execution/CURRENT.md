@@ -1,10 +1,16 @@
-# S03.1 — Self-service profiles and user administration (active)
+# S03.1 — Self-service profiles, user administration and Workbench correction (active)
 
 Activated by the owner from clean `main` at `80d4fa7ec2a8cdc923522791766b4fc4022e3514` (S02.3 accepted). Work proceeds in order: persistent self-service profile in the Workbench, then Admin Users list/detail, role/state commands, session revocation and target audit. See [execution record](S03.1-USERS.md).
 
 Stop for owner inspection on the running managed preview; owner acceptance has not been given. S03.2 (Teams) and S03.3 (invitation/recovery administration) remain inactive.
 
 2026-12-15 resume: the blocking Admin Users browser failure was diagnosed and fixed (modal portal containing-block defect), plus E2E login-throttle handling and a dark-mode avatar contrast fix. Full browser E2E passed twice and integration passed 180 tests; the managed preview is healthy. The owner directed single-session completion without subagents, so no new independent UX/Principal review was run. Owner preview inspection and acceptance remain outstanding. See the [execution record](S03.1-USERS.md#resume--2026-12-15-primary-codex-session).
+
+## Owner-directed continuation — Workbench design correction (2026-12-15)
+
+Functional checkpoints 1–2 are delivered on main at `b8f61e09de5d5a13e45048ead62b78386885fe77`; owner feedback rejected the fixed, page-like visual/interaction direction, not the working identity services. Keep S03.1 active and unaccepted. D53 and the revised [UI standard](../13-UI-STANDARD.md), [Workbench patterns](../ui/WORKBENCH-PATTERNS.md), [frontend architecture](../ui/FRONTEND-ARCHITECTURE.md) and [UI acceptance](UI-ACCEPTANCE.md) govern remaining work.
+
+Next checkpoint: implement the shared foundation and actual Users list/detail with user-controlled regions, compact theme/controls, accessible contextual commands/help and overlay feedback. Use a proportionate library choice, preserve all functional behavior and real data. Stop for owner inspection of the live exemplar before restyling remaining screens. Then apply the accepted system to all exposed identity/account/admin screens, run applicable regression and UI gates, obtain actual review and final owner acceptance. No new task/branch required, no S03.2, no mock or backend redesign. Prior backend evidence is retained; new UI evidence is not yet run.
 
 ## S02.3 — Accepted predecessor
 

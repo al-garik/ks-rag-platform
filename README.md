@@ -4,7 +4,7 @@ A self-hosted, domain-independent environment for organizing, enriching and usin
 
 ## Start here
 
-The first Workbench increment covers initial setup, sign-in, the current account and browser-local preferences. See [the owner preview runbook](docs/execution/S02.2-WORKBENCH.md#owner-preview-and-first-administrator).
+The accepted S02 Workbench covers initial setup, sign-in, account/preferences, registration, recovery and password change. S03.1 extends profiles and user administration and corrects the shared Workbench interaction/visual foundation; see [CURRENT](docs/execution/CURRENT.md) for actual status and [the owner preview runbook](docs/execution/S02.2-WORKBENCH.md#owner-preview-and-first-administrator).
 
 | Document | Responsibility |
 |---|---|
@@ -13,7 +13,7 @@ The first Workbench increment covers initial setup, sign-in, the current account
 | [Roadmap](docs/12-ROADMAP.md), [CURRENT](docs/execution/CURRENT.md), [ledger](docs/execution/INDEX.md) | Ordered work, only current task, actual evidence |
 | [Decisions](docs/DECISIONS.md), [stack and operating baseline](decisions/BASELINE.md) | Current accepted and unresolved decisions |
 | [Workflow](docs/14-DELIVERY-WORKFLOW.md), [model routing](docs/15-MODEL-ROUTING.md) | Work and review process |
-| [UX](docs/09-UX.md), [visual boards](docs/ui/README.md), [frontend architecture](docs/ui/FRONTEND-ARCHITECTURE.md), [UI standard](docs/13-UI-STANDARD.md) | Actual live application |
+| [UX](docs/09-UX.md), [visual boards](docs/ui/README.md), [frontend architecture](docs/ui/FRONTEND-ARCHITECTURE.md), [UI standard](docs/13-UI-STANDARD.md), [Workbench patterns](docs/ui/WORKBENCH-PATTERNS.md), [UI acceptance](docs/execution/UI-ACCEPTANCE.md) | Actual live application |
 
 ## Technical contracts — read as needed
 

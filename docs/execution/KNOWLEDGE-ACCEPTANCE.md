@@ -65,6 +65,8 @@ Use the five executable probes in [graph engineering](../10-ARCADEDB.md), agains
 
 
 ### Live workbench integration
+All knowledge UI extends the accepted real Workbench under [UI acceptance](UI-ACCEPTANCE.md) and [Workbench patterns](../ui/WORKBENCH-PATTERNS.md). Specialized knowledge views may compose their own appropriate panels and controls; never use geometry, hidden state or a layout kind as an access/type constraint.
+
 Deliver actual create/provision/retry/readiness in the existing application; add Library and collection settings only as real services become available. Follow boards 04/06 and docs 09/13; confirm creation fields, defaults, ordinary edit authority and policy transitions before implementation. No fake KUs, grant workflow or placeholder viewer. Both namespaces and Job Manager authority remain mandatory. Owner review of the real workflow and independent rendered ks_ux_architect review are required.
 
 ## S07.11–12 — Safe catalog and collection access workflow

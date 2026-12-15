@@ -1,53 +1,67 @@
 # Production visual and interaction standard
 
-Use [09-UX](09-UX.md), the [new static design boards](ui/README.md) and [current decisions](DECISIONS.md). The boards specify the visual target; owner approval occurs against the **actual running application**. Build only the actual managed application. Existing licensed React/Mantine primitives may be used for implementation, not as visual design decisions. Use pinned compatible versions; verify dependencies and commercial-use licenses for actual components. No new library survey or blanket wrapper framework.
+This is the visual contract for the real Workbench. [UX](09-UX.md) defines workflows; [Workbench patterns](ui/WORKBENCH-PATTERNS.md) defines region and interaction behavior; [frontend architecture](ui/FRONTEND-ARCHITECTURE.md) defines implementation; [UI acceptance](execution/UI-ACCEPTANCE.md) defines evidence. [Boards](ui/README.md) illustrate these rules, not a fixed set of permitted screens.
 
-The [frontend architecture](ui/FRONTEND-ARCHITECTURE.md) defines implementation boundaries for the persistent SPA; the [ordered roadmap](12-ROADMAP.md) governs feature sequence. Old G IDs denote retained technical scope only.
+## Visual language
 
-## Visual system
+A compact desktop knowledge instrument, not a website/dashboard or a clone of VS Code. Continuous working surfaces, subtle region separation, restrained accents, clear selected/active/focused states and contextual commands. Favor information hierarchy over decorative cards, oversized headings, nested borders, giant gutters, uniform full-width forms and repeated introductory paragraphs. Preserve readable spacing and intentional quiet space; density is not miniaturization. Make the actual user task prominent.
 
-Professional, compact, desktop-first, familiar to a non-programmer. One flat coherent surface with clear region separators and deliberate hierarchy. White/dark working area, slightly differentiated explorer/chrome, restrained active accents. Tables, toolbars, forms and inspectors are operational tools, not dashboard cards. Avoid gratuitous gradients, glass, huge headings, oversized gutters, decorative badges, redundant icons, nested cards, empty panels or ornamental charts. Do not show raw internal identifiers as ordinary navigation. Use actual affordances, labels and content rather than page descriptions explaining what a missing feature might do.
+Use one semantic token system, mapped into every component library. Establish these initial light/dark palettes in the real Users checkpoint; owner may refine them centrally before replication. No screen-local palette, unrelated accent or unthemed widget.
 
-| Token | Light | Dark |
+| Semantic role | Light | Dark |
 |---|---|---|
-| Canvas | #F5F7FA | #151B24 |
-| Primary surface | #FFFFFF | #1C2430 |
-| Chrome | #EEF2F6 | #212B38 |
-| Explorer | #F0F3F7 | #1B2531 |
-| Activity rail | #E5EBF2 | #17212C |
-| Divider | #D3DCE7 | #38495D |
-| Text | #182334 | #E9EFF6 |
-| Muted text | #536479 | #ACBBCB |
-| Action/link | #2459A6 | #8AB4F8 |
-| Filled primary button | #2459A6 | #3973C5 |
-| Selection | #E1EBFA | #2D486A |
-| Success text | #237455 | #7DD3AB |
-| Warning text | #94621B | #EAC27B |
-| Error text | #B23B40 | #F29CA4 |
+| Workspace | #FFFFFF | #181A20 |
+| Sidebar / rail | #F3F4F6 | #20232A |
+| Chrome | #E9ECF0 | #252930 |
+| Raised / overlay | #FFFFFF | #292D36 |
+| Subtle separator | #D6DAE1 | #3C424D |
+| Text | #242A33 | #E1E5ED |
+| Muted text | #596575 | #A6B0BE |
+| Accent / link / focus | #245EA8 | #83B2F0 |
+| Selection surface | #E1EBF9 | #293D56 |
+| Selection text | #204D88 | #D9E8FC |
+| Hover | #E9EDF3 | #2B3039 |
+| Filled primary / text | #245EA8 / #FFFFFF | #82B1EE / #17212D |
+| Success text | #28714D | #8BD4A8 |
+| Warning text | #94621B | #E1B87A |
+| Error text | #A33136 | #F29CA4 |
 
-Use semantic tokens for focus, disabled, hover, statuses and surfaces; test actual contrast combinations, not just hex values. Warning/error/hypothesis always text plus icon/line encoding; color alone is not meaning. Board font is Inter (locally licensed if adopted) or a comparable Cyrillic-capable sans; no network font dependency. Use monospace for code and tabular digits for numeric columns. Body 13–14 px, muted metadata 11.5–12.5 px, task title 20–22 px, section 14–16 px. Main text line-height 1.45–1.6. Maintain readable text at zoom, not shrink it to fit. Spacing 4/8/12/16/20/24/32 px. Routine control 32–36 px, forms 36–40 px, table row 34–42 px or 44–58 px for two-line rows. Radius 4–6 px, 8 px dialog/composer. Shadows only overlays. Icons consistent 16–20 px, labeled/tooltip and accessible names. Min target 24 CSS px or WCAG spacing exception; prefer 44 px on touch.
+Define remaining semantic tokens (control borders, disabled, danger, backgrounds, focus ring, overlay backdrop, shadow, icon and status variants) centrally. Subtle separators are not necessarily control boundaries; check actual combinations for contrast. Do not rely on color alone. Use a locally available, Cyrillic-capable sans (Inter or comparable); monospace for technical content and tabular digits where useful. Use one coherent icon family; exceptions for meaningful domain symbols, not decorative mixtures.
 
-## Shared desktop composition
+## Compact desktop defaults (CSS px at 100% zoom)
 
-At 1440 × 900: top bar 46 px, labeled activity rail ~68 px, explorer ~246 px (user-adjustable/collapsible when justified), open-work strip 36 px, status 26 px, task canvas flexible, typical inspector ~300–360 px. These are starting dimensions from the boards, not a fixed global grid. Task-owned layout controls actual region sizes. Use semantic state and shared CSS tokens, no separate hardcoded theme implementations. When only one real tool is available, omit unnecessary regions. Do not show inaccessible or unsupported tools as permanent placeholders. Compact task headers with scope, actions adjacent to affected content, no duplicated giant page titles and toolbar buttons. Open-work overflow for many contexts; meaningful active indication and close/focus behavior. A user may claim more room for the main task without losing it.
+These are shared defaults by role, not a limit on all component sizes. Larger/specialized components, touch, accessibility, content and narrow modes may depart where needed. Keep shared tokens and justify deviations from the interaction/density system, not every content-specific dimension.
 
-On normal desktop keep working regions independently scrollable where useful; sticky grid header and bottom composer, bounded readable text and forms. Optional inspector/companion closes or resizes with appropriate minimum size. Extra width is **user-chosen useful working capacity**, not automatic columns, widened forms or giant empty cards. At 3440×1440, the agent comparison board illustrates independently opened readers and optional jobs drawer. Admin forms remain bounded beside their selected record; do not fill all width unnecessarily. At narrow widths hide/collapse explorer and present a single active surface or accessible overlay for evidence; maintain return/focus and status. No horizontal scroll of entire application; wide data/report/code canvases own scrolling. Do not claim full desktop parity for complex graph/table editing on mobile.
+| Element | Default |
+|---|---:|
+| Title bar / status bar | 34 / 22 |
+| Icon activity rail / icon | 46 / 22 |
+| Explorer width (min–max) | 200 (160–400) |
+| Inspector width (min–max) | 320 (240–600) |
+| Users selected-record detail (min–max) | 360 (280–600) |
+| Tabs / panel toolbar | 30 / 30 |
+| Routine button, filter, select | 28 |
+| Editable form input | 30 |
+| Icon button | 26 × 26 |
+| Tree / ordinary table row | 24 / 28 |
+| Two-line table row | 40 |
+| Main text / metadata | 13 / 12 |
+| Workspace / section / panel title | 16 / 14 / 12 |
+| Spacing scale | 4, 8, 12, 16, 24, 32 |
+| Control radius / dialog radius | 4 / 8 |
 
-## Reusable interaction patterns
+Use normal readable line heights (about 1.4–1.5 for prose); controls may use tighter centered line-height. Desktop rail is icon-first with accessible names and tooltips; optional labels must not force a wide permanent rail. Prefer a single compact task header/toolbar, contextual inspector headers and small status indicators. Keep long text/forms readable rather than stretching with the viewport. Dense tables exploit usable width; numeric units/precision align. Reserve space for changing status when needed.
 
-- Table/list: semantic heading, one filter/search toolbar, selection and contextual details, sortable/filterable/paginated where supported, visible counts scoped to actual results, sticky header, aligned numeric precision/units. No fake counts or inactive sample rows. A current publication and pending replacement are separate states.
-- Tree/explorer: meaningful type icons, labels, explicit expansion, keyboard focus, accessible selection, filter, long-name tooltip. Collections/KUs/folders retain distinct semantics. Don't render thousands of artifacts in navigation.
-- Forms: clear labels, helpful `?` or inline guidance for unfamiliar controls, validation near field and useful summary, field dependencies and progressive advanced settings; save/discard/stay for unsaved changes; preserve authorized edits after recoverable failure. Actual server-derived legal actions and mutation consequences. Write-only secret replacement, no secret echo.
-- Menus/dialogs: primary action explicit, secondary contextual; destructive actions separate with consequence/confirmation, no generic all-purpose settings panel. Keyboard focus trap/return for modal, Escape where safe, accessible name. No duplicate controls merely to fill a toolbar.
-- Feedback: loading/empty/ready/unauthorized/missing/stale/offline/degraded/error/partial as applicable. Pending command is not confirmed action. Plain-language reason and recovery, optional technical detail. Shared notifications do not replace persistent actionable state. Never invent completion, capacity, coverage or connectivity.
-- Readers and specialized applications: follow shared shell/tokens/policy, not compulsory uniform layout. Match 09's reader identity, evidence, graph/list, data and report patterns. Source-faithful layout/interpretation/exact operations separate. User-owned working results separate from published knowledge.
+## Components and states
 
-## Actual UI acceptance, not prototype acceptance
+Reuse actual shared primitives for ordinary controls, overlays, focus, feedback and forms. New widgets or libraries are welcome when they better serve the task. Theme them through the same tokens, do not force everything into one generic form/table. Default desktop selects and menus use themed in-app overlays; native controls may be appropriate on mobile or for a documented accessibility/behavior reason. Do not blanket-restyle native content readers where fidelity matters.
 
-WCAG 2.2 AA target: normal text 4.5:1, large 3:1, relevant non-text controls 3:1; semantic HTML, keyboard/focus, accessible labels/help, reduced motion and meaningful live announcements. EN/RU fully translated for exposed functionality, dates/numbers localized; include long Cyrillic labels. Automated checks supplement actual keyboard/browser review.
+One clear visible keyboard focus indication (typically 2 px accent, not stacked outlines); hover/active/disabled must not change geometry. Do not remove focus for keyboard users. Use accessible hit areas even for narrow visual separators, consistent alignment, and pointer/keyboard/touch equivalents. Distinguish selected object, active pane and focus. Use restrained motion and respect reduced motion.
 
-For every UI increment: (1) read relevant board and real API/state contract, briefly resolve only material contradictions; (2) implement real workflow on managed application at the owner URL; (3) inspect actual rendered result, both themes, relevant EN/RU, normal and narrow sizes, actual 200% zoom where applicable; (4) for consequential shared composition compare 1440×900, 1920×1080, 2560×1440, 3440×1440 and representative 1280×800 / 1024×768 / 768×1024 / 390×844; (5) obtain owner feedback on live UI before expanding/reusing consequential patterns; (6) independent UX reviewer inspects actual interaction and screenshots, independent engineering reviewer checks service, security and failure behavior. Fix material findings, record exact commands, role, viewport, evidence and PASS/FAIL/BLOCKED/NOT RUN. Do not require exhaustive viewport matrix for a local change unrelated to layout. Owner aesthetic/product decision and technical PASS are separate.
+Use compact labels, progressive help, clear field errors and stable save/discard affordances. Help icons and tooltips follow [interaction patterns](ui/WORKBENCH-PATTERNS.md#commands-help-and-feedback). Use actual allowed actions; no duplicate buttons to fill a toolbar. Toasts are non-layout-changing, not inline success banners. Use persistent inline state for validation or a condition requiring action, not transient toast alone. Scope technical details to explicit reveal; don't display sensitive diagnostics.
 
-Never create a mock route, simulated login, fictitious job, client-side registry, standalone prototype or demo app. Isolated unit/integration test fixtures and deterministic provider doubles remain appropriate for technical negative tests; seed test records only through actual supported test/service paths and never misrepresent them as live product functionality. No private data/secrets in screenshots, Git or browser bundles. No test-only components reachable in production. No acceptance based on static board rendering.
+## Accessibility and evidence
 
-Use [17-DEV-ENVIRONMENT](17-DEV-ENVIRONMENT.md): same managed owner preview, fixed 5173/8080, isolated 5174/8081 tests, ownership verification and HMR. Keep the actual preview running. Initial UI review is the real S02 identity/account/workbench flow, not a health screen. Each later feature expands that application, using the current accepted live shell and this design specification. No separate design/foundation goal before useful work.
+WCAG 2.2 AA target: ordinary text contrast 4.5:1, large 3:1, relevant non-text controls 3:1; minimum targets 24 CSS px or applicable spacing exception, prefer 44 px on touch. Semantic HTML, keyboard/focus, accessible labels/help, meaningful live announcements, reduced motion. EN/RU fully translated for exposed functionality, including overlays, keyboard hints and long Cyrillic text. Respect zoom and localization rather than shrinking text. The [UI acceptance contract](execution/UI-ACCEPTANCE.md) owns actual rendered checks, applicability and owner approval.
+
+One managed preview and real authorized flows; no static board, mock route, separate demo or automated screenshot alone establishes UI acceptance.

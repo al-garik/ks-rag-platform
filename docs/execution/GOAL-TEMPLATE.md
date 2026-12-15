@@ -7,7 +7,7 @@
 - Scope / non-scope; unresolved owner decision or blocker:
 - Small implementation/proof plan (reuse existing evidence); expected result and decision consumer before experiments:
 - Runnable verification commands and expected positive/negative outcomes:
-- Actual UI checkpoint, fixed preview and independent reviewers where applicable:
+- Actual UI composition/shared primitives, applicable [UI acceptance](UI-ACCEPTANCE.md) gates, early live owner checkpoint for consequential shared changes, fixed preview and independent reviewers where applicable:
 - Authorized isolated resources / endpoint IDs / corpus policy; no secrets:
 - Stop condition; affected compatibility/regression checks and next consumer:
 

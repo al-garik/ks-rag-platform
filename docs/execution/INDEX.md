@@ -15,6 +15,8 @@
 | S02.2 | Owner accepted the live Workbench on 2026-12-14 after independent Quality, rendered UX and focused Principal review. Reviewed implementation `391fa7a37ca00b1cd0db815af378c93d275a086c`. [Acceptance and evidence](S02.2-WORKBENCH.md). |
 | S02.3 | Owner accepted on 2026-12-15 after verifying password change and two-browser session behavior on the live preview. Independent Quality, UX and Principal reviews passed. Implementation `71036f9de8bea2b1ee05650dd0ea33c0dea618c6`. [Acceptance and evidence](S02.3-ACCOUNT-ENTRY.md). |
 
+S03.1 is active and not accepted; functional implementation pushed at `b8f61e09de5d5a13e45048ead62b78386885fe77`, shared Workbench correction required by D53 before owner acceptance. See [CURRENT](CURRENT.md), [S03.1 record](S03.1-USERS.md) and [UI acceptance](UI-ACCEPTANCE.md). No additional accepted outcome is claimed.
+
 ## Carried-forward prerequisites
 
 - **VM memory budget:** the [pre-S02.3 measurements](PRE-S02.3-FOLLOW-UPS.md#compose-memory-observation) supported the current concurrent workflow; the summed ceiling now produces an advisory warning. Preserve individual limits and reassess measured capacity for larger workloads or a different host.

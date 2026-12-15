@@ -72,7 +72,7 @@ Execute in S02.1 secure identity/service implementation, S02.2 actual setup/logi
 - Resources and integration: Synthetic users only. catalog and grants uses real identities/teams, and S04.1–4 adds registry tasks to this console.
 
 ### Live workbench integration
-Extend the real S02 shell; add Admin only for actual authorized admin roles. Implement Users/Teams/Invitations with the list/detail and invitation composition from boards 14, contextual actions, actual server data and current authority. No empty future admin sections. Verify actual ordinary/admin sessions, preserve account/preferences and owner review on the fixed preview. Do not conflate admin with content grant.
+Extend the real S02 shell; add Admin only for actual authorized admin roles. D53 adds the shared Workbench correction to S03.1 (not a separate stage). Follow [UI acceptance](UI-ACCEPTANCE.md): real Users exemplar and owner checkpoint before replication; apply accepted shell/theme/interaction primitives to all existing screens and complete final rendered acceptance. No reimplementation of accepted identity backend solely for UI. Implement Users/Teams/Invitations with the list/detail and invitation composition from boards 14, contextual actions, actual server data and current authority. No empty future admin sections. Verify actual ordinary/admin sessions, preserve account/preferences and owner review on the fixed preview. Do not conflate admin with content grant.
 
 ## S04.1–4 — Persistent model registry and credentials
 
