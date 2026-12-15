@@ -15,7 +15,7 @@
 | S02.2 | Owner accepted the live Workbench on 2026-12-14 after independent Quality, rendered UX and focused Principal review. Reviewed implementation `391fa7a37ca00b1cd0db815af378c93d275a086c`. [Acceptance and evidence](S02.2-WORKBENCH.md). |
 | S02.3 | Owner accepted on 2026-12-15 after verifying password change and two-browser session behavior on the live preview. Independent Quality, UX and Principal reviews passed. Implementation `71036f9de8bea2b1ee05650dd0ea33c0dea618c6`. [Acceptance and evidence](S02.3-ACCOUNT-ENTRY.md). |
 
-S03.1 is active and not accepted; functional implementation pushed at `b8f61e09de5d5a13e45048ead62b78386885fe77`, shared Workbench correction required by D53 before owner acceptance. See [CURRENT](CURRENT.md), [S03.1 record](S03.1-USERS.md) and [UI acceptance](UI-ACCEPTANCE.md). No additional accepted outcome is claimed.
+S03.1 remains active and is not finally accepted. On 2026-12-15 the owner accepted [checkpoint 4a](S03.1-USERS.md#owner-acceptance-of-checkpoint-4a): the shared Workbench foundation, hybrid layout architecture and general visual direction. This is not final S03.1 visual acceptance. [CURRENT](CURRENT.md) records the stop before checkpoint 4b; S03.2 remains inactive.
 
 ## Carried-forward prerequisites
 
