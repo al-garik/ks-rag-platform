@@ -1,8 +1,5 @@
 /* Users owns the list/detail composition, not the Workbench chrome. */
-.workspace-users { overflow: clip; }
-.users-task, .users-workspace { height: 100%; min-width: 0; min-height: 0; }
-.users-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 0; }
-.users-workspace[data-detail=true][data-narrow=false] { grid-template-columns: minmax(0, 1fr) var(--region-width); }
+.users-task, .users-workspace, .detail-slot { height: 100%; min-width: 0; min-height: 0; }
 .users-list, .user-detail { min-height: 0; min-width: 0; height: 100%; display: flex; flex-direction: column; }
 .users-heading { padding: var(--sp-2) var(--sp-3) var(--sp-1); }
 .users-heading h1 { font-size: 1rem; letter-spacing: 0; }
@@ -63,7 +60,6 @@
 .users-empty, .users-feedback { padding: var(--sp-3); }
 .users-feedback, .command-form { display: grid; justify-items: start; gap: var(--sp-2); }
 .users-command-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); }
-.detail-slot { grid-column: 2; }
 .user-detail { border-inline-start: 1px solid var(--divider); }
 .user-detail .panel-heading { background: var(--explorer); }
 .user-detail-scroll { min-height: 0; overflow: auto; padding: var(--sp-3); }
@@ -93,11 +89,7 @@
 .command-form > :first-child:not(.form-actions) { justify-self: stretch; }
 .command-target { font-weight: 650; color: var(--text); overflow-wrap: anywhere; margin-bottom: var(--sp-2); }
 .self-effect { color: var(--error); font-weight: 600; margin-top: var(--sp-2); }
-@media (max-width: 899px) {
-  .users-workspace { grid-template-columns: minmax(0, 1fr); }
-  .detail-slot { grid-column: 1; }
-  .user-detail { border-inline-start: none; }
-}
+.users-workspace[data-narrow=true] .user-detail { border-inline-start: none; }
 @media (max-width: 500px) {
   .users-toolbar .users-search { max-width: none; flex-basis: 100%; }
   .users-toolbar .users-role, .users-toolbar .users-state { flex: 1 1 116px; }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useMergedRef } from '@mantine/hooks'
 import { Button, Menu, Modal, PasswordInput, Select, TextInput } from '@mantine/core'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -9,8 +10,8 @@ import type { Message } from '../shared/locale'
 import { Callout, Icon, type IconName } from '../shared/ui'
 import { Help, IconButton, menuClasses, overlayPortal, useFeedback } from '../shared/overlays'
 import { accountName, Avatar } from '../workbench/Avatar'
-import { ResizeHandle, regionSize, useWorkbenchLayout } from '../workbench/layout'
-import { usersRoute as URL } from '../workbench/Workbench'
+import { OptionalSplit } from '../workbench/OptionalSplit'
+import { detailBounds, listMinimum, usersRoute as URL, type UsersLayout } from './users-layout'
 
 const defaultSearch: AdminSearch = { search: '', role: '', state: '', after: '' }
 const roleLabel = (role: Role) => role === 'admin' ? 'adminRole' : 'userRole'
@@ -63,9 +64,8 @@ const filterPortal = { portalProps: overlayPortal, zIndex: 480, transitionProps:
 const filterClasses = { ...textClasses, dropdown: 'workbench-menu', option: 'workbench-option' }
 
 type CommandTarget = { id: string; selected: AdminCommand; source: HTMLElement }
-export function AdminUsers({ active, id, snapshot, verify, reauthenticate, command }: AdminProps & { active: boolean; id?: string }) {
+export function AdminUsers({ active, id, layout, snapshot, verify, reauthenticate, command }: AdminProps & { active: boolean; id?: string; layout: UsersLayout }) {
   const { t } = useTranslation()
-  const layout = useWorkbenchLayout()
   const toast = useFeedback()
   const [filters, setFilters] = useState<AdminSearch>(defaultSearch)
   const [applied, setApplied] = useState<AdminSearch>(defaultSearch)
@@ -85,6 +85,7 @@ export function AdminUsers({ active, id, snapshot, verify, reauthenticate, comma
   const detailShown = active && !!id && layout.detailOpen
   const listShown = !layout.narrow || !detailShown
   const top = useRef<HTMLDivElement>(null)
+  const workspaceRef = useMergedRef(top, layout.ref)
   const table = useRef<HTMLDivElement>(null)
   const focusList = useCallback(() => {
     const link = table.current?.querySelector<HTMLElement>('.user-link[aria-current]')
@@ -142,7 +143,7 @@ export function AdminUsers({ active, id, snapshot, verify, reauthenticate, comma
     if (table.current) table.current.scrollTop = 0
   }
   function selectRecord(event: MouseEvent) {
-    if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) layout.setDetail(true)
+    if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) layout.show(true)
   }
   async function prepare(target: CommandTarget) {
     if (!active || awaiting.current || confirm) return
@@ -189,8 +190,7 @@ export function AdminUsers({ active, id, snapshot, verify, reauthenticate, comma
       className="button secondary">{t('openUserDetails')}</Button>}
   </div>
 
-  return <div ref={top} className="users-workspace" data-detail={detailShown} data-narrow={layout.narrow} style={regionSize(layout.detailWidth)}>
-    <section className="users-list" aria-label={t('users')} hidden={!listShown}>
+  const listContent = <section className="users-list" aria-label={t('users')} hidden={!listShown}>
       <header className="users-heading"><h1 ref={listHeading} tabIndex={-1}>{t('users')}</h1></header>
       <form className="users-toolbar" onSubmit={search}>
         <TextInput vars={compactInput} className="users-search" classNames={textClasses} label={t('searchUsers')} placeholder={t('searchUsersHint')} leftSection={<Icon name="search" />} value={filters.search} maxLength={254}
@@ -223,14 +223,16 @@ export function AdminUsers({ active, id, snapshot, verify, reauthenticate, comma
         </div>}
       </div>
     </section>
-    {id && <div className="detail-slot" hidden={!detailShown}>
-      {detailShown && !layout.narrow && <ResizeHandle region="detail" controls="users-detail" label="resizeUserDetails" />}
+  const detailContent = id && <div className="detail-slot" hidden={!detailShown}>
       <UserDetail key={id} id={id} revision={revision + reveal} checkOnReveal={detailShown} narrow={layout.narrow}
-        refresh={refresh} verify={verify} hide={() => layout.narrow ? layout.backToList() : layout.setDetail(false)} prepare={prepare}>
+        refresh={refresh} verify={verify} hide={() => layout.narrow ? layout.backToList() : layout.show(false)} prepare={prepare}>
         {!listShown && checking && <span className="sr-only" role="status">{t('checkingTarget')}</span>}
         {!listShown && feedback}
       </UserDetail>
-    </div>}
+    </div>
+  return <div ref={workspaceRef} className="users-workspace" data-narrow={layout.narrow}>
+    <OptionalSplit id="users-regions" label="resizeUserDetails" side="end" mode={!detailShown ? 'primary' : layout.narrow ? 'secondary' : 'split'}
+      bounds={detailBounds} primaryMin={listMinimum} preferred={layout.width} onResize={layout.resize} primary={listContent} secondary={detailContent} />
     {active && confirm && <ConfirmCommand selected={confirm.selected} user={confirm.user} snapshot={snapshot} reauthenticate={reauthenticate}
       command={command} close={closeCommand} complete={completeCommand} />}
   </div>

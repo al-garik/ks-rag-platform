@@ -133,12 +133,36 @@ export async function verifyAdminUsers({ origin, context, page, peer, adminLogin
   await peer.getByRole('heading', { name: 'Users', exact: true }).waitFor()
   await peer.getByRole('button', { name: `Actions for ${username}` }).click()
   await peer.getByRole('menuitem', { name: 'Make user' }).waitFor()
-  await page.bringToFront()
-  await openAction('Make user')
-  await confirm('Make user')
-  await page.getByText('Role changed to User', { exact: true }).waitFor()
-  await live(peer, 401)
-  await refreshPeer()
+  const peerTarget = peer.getByRole('link', { name: new RegExp(display) })
+  const peerDetailApi = `${origin}/api/identity${await peerTarget.getAttribute('href')}`
+  const captured = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const late = Promise.withResolvers()
+  await peer.route(peerDetailApi, async (intercepted) => {
+    try {
+      const response = await intercepted.fetch({ timeout: 7500 })
+      captured.resolve(response.status())
+      await release.promise
+      // Hiding the task may have aborted the request before the older response arrived.
+      await intercepted.fulfill({ response }).catch(() => {})
+    } catch (error) { captured.reject(error) } finally { late.resolve() }
+  }, { times: 1 })
+  try {
+    const sent = peer.waitForRequest(peerDetailApi)
+    await peerTarget.click()
+    await sent
+    assert.equal(await captured.promise, 200)
+    await peer.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Account', exact: true }).click()
+    await peer.getByRole('heading', { name: 'My account', exact: true }).waitFor()
+    assert.equal(await peer.locator('.users-task[hidden]').count(), 1)
+    await page.bringToFront()
+    await openAction('Make user')
+    await confirm('Make user')
+    await page.getByText('Role changed to User', { exact: true }).waitFor()
+    await live(peer, 401)
+    await refreshPeer()
+  } finally { release.resolve() }
+  await late.promise
   assert.equal(await peer.locator('.users-task, .workbench-portal [role=menu], .workbench-portal [role=dialog], .workbench-toast').count(), 0)
   await signIn(peer, username, userPassword, 200)
   assert.equal(await peer.getByRole('link', { name: 'Admin', exact: true }).count(), 0)

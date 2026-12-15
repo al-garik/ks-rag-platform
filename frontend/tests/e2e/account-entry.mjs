@@ -51,10 +51,12 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
     async function signIn(tab, username, password, expected) {
       await tab.locator('input[name=username]').fill(username)
       await tab.locator('input[name=password]').fill(password)
-      // The journey legitimately exceeds the per-account login burst; honor the real throttle.
+      const submit = tab.getByRole('button', { name: 'Sign in', exact: true })
+      // Do not start the response deadline until the real login control is usable.
       for (let attempt = 0; ; attempt++) {
+        await submit.and(tab.locator(':enabled')).waitFor()
         const completion = tab.waitForResponse((response) => response.url().endsWith('/api/identity/login') && response.request().method() === 'POST')
-        await tab.getByRole('button', { name: 'Sign in', exact: true }).click()
+        await submit.click()
         const response = await completion
         if (response.status() !== 429) {
           assert.equal(response.status(), expected)
@@ -63,7 +65,8 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
         assert.ok(attempt < 4, 'login stayed throttled across retries')
         const retry = Number(response.headers()['retry-after'] ?? 1)
         assert.ok(Number.isInteger(retry) && retry >= 1 && retry <= 300)
-        await tab.waitForTimeout((retry + 1) * 1000)
+        await tab.bringToFront()
+        await submit.and(tab.locator(':enabled')).waitFor({ timeout: (retry + 8) * 1000 })
         await tab.locator('input[name=password]').fill(password)
       }
       if (expected === 200) await tab.getByRole('heading', { name: 'My account', exact: true }).waitFor()

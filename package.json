@@ -12,7 +12,8 @@
     "build": "tsc -p frontend/tsconfig.json && vite build --config frontend/vite.config.ts",
     "preview": "vite preview --config frontend/vite.config.ts",
     "test:config": "node --test frontend/vite.config.test.mjs",
-    "test:e2e": "python3 scripts/dev.py test-e2e"
+    "test:e2e": "python3 scripts/dev.py test-e2e",
+    "test:layout": "node frontend/tests/layout/layout.mjs"
   },
   "dependencies": {
     "@mantine/core": "9.9.1",
@@ -21,6 +22,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-i18next": "18.0.3",
+    "react-resizable-panels": "4.27.3",
     "react-router": "7.18.7"
   },
   "devDependencies": {

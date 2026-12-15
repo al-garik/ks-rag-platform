@@ -29,11 +29,13 @@
 .icon-button[aria-expanded=true], .icon-button[aria-pressed=true] { color: var(--selection-text); background: var(--selection); }
 .icon-button:focus-visible, .back-to-list:focus-visible, .account-trigger:focus-visible { outline-offset: -2px; }
 .workbench-body {
-  --explorer-track: 0px;
-  display: grid; grid-template-columns: var(--rail-width) var(--explorer-track) minmax(0, 1fr);
+  display: grid; grid-template-columns: var(--rail-width) minmax(0, 1fr);
   min-width: 0; min-height: 0; position: relative; isolation: isolate;
 }
-.workbench-body[data-explorer=true] { --explorer-track: var(--region-width); }
+.optional-split, .split-content, .explorer-slot { height: 100%; min-width: 0; min-height: 0; }
+.split-divider { width: 0; position: relative; z-index: 2; }
+.split-divider::after { content: ''; position: absolute; inset-block: 0; inset-inline-start: -1px; width: 3px; }
+.split-divider:is(:hover, :focus-visible, [data-separator=hover], [data-separator=active])::after { background: var(--action); }
 .activity-rail {
   background: var(--rail); border-inline-end: 1px solid var(--divider); grid-column: 1;
   display: flex; flex-direction: column; align-items: center; padding: var(--sp-1) 0; gap: var(--sp-1);
@@ -47,8 +49,6 @@
 .rail-link.active { background: var(--selection); color: var(--selection-text); }
 .rail-link.active::before { content: ''; position: absolute; inset: 5px auto 5px 0; width: 2px; background: var(--action); }
 .rail-link:focus-visible { outline-offset: -2px; }
-.explorer-slot, .detail-slot { min-width: 0; min-height: 0; position: relative; }
-.explorer-slot { grid-column: 2; }
 .account-explorer { background: var(--explorer); border-inline-end: 1px solid var(--divider); height: 100%; display: flex; flex-direction: column; }
 .panel-heading {
   display: flex; flex: 0 0 auto; min-width: 0; min-height: var(--panel-height); justify-content: space-between;
@@ -64,15 +64,8 @@
 .explorer-items a:hover { background: var(--hover); }
 .explorer-items a.active { color: var(--selection-text); background: var(--selection); font-weight: 650; }
 .explorer-items a:focus-visible { outline-offset: -2px; }
-.workspace { grid-column: 3; min-width: 0; min-height: 0; overflow: auto; }
+.workspace { height: 100%; min-width: 0; min-height: 0; overflow: auto; }
 .workspace:focus-visible { outline-offset: -2px; }
-.resize-handle {
-  position: absolute; inset-block: 0; z-index: 2; width: 9px; cursor: col-resize; touch-action: none; outline-offset: -2px;
-}
-.resize-handle[data-side=end] { inset-inline-end: -4px; }
-.resize-handle[data-side=start] { inset-inline-start: -4px; }
-.resize-handle::after { content: ''; position: absolute; inset-block: 0; inset-inline-start: 3px; width: 3px; }
-.resize-handle:is(:hover, :focus-visible, [data-dragging])::after { background: var(--action); }
 .statusbar {
   display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: var(--status-height);
   padding-inline: var(--sp-2); border-top: 1px solid var(--divider); background: var(--chrome); color: var(--muted); font-size: .75rem;
@@ -110,8 +103,8 @@
 .workbench-toast > svg { color: var(--success); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 899px) {
-  .workbench-body[data-explorer=true] { --explorer-track: 0px; }
-  .explorer-slot { position: absolute; z-index: 10; inset: 0 auto 0 var(--rail-width); width: min(260px, calc(100% - var(--rail-width))); }
+  .workbench-regions { position: relative; }
+  .explorer-slot { position: absolute; z-index: 10; inset: 0 auto 0 0; width: min(260px, 100%); }
   .account-explorer { box-shadow: var(--shadow); }
 }
 @media (max-width: 470px) {
@@ -123,8 +116,4 @@
   .workbench .title-actions, .workbench .detail-tools { gap: 0; }
   .workbench .account-trigger, .workbench .rail-link, .workbench .explorer-items a { min-height: 44px; }
   .workbench-menu :is(.menu-item, .workbench-option), .workbench-help .icon-button, .workbench-toast .icon-button { min-height: 44px; min-width: 44px; }
-  .resize-handle { width: 24px; }
-  .resize-handle[data-side=end] { inset-inline-end: -12px; }
-  .resize-handle[data-side=start] { inset-inline-start: -12px; }
-  .resize-handle::after { inset-inline-start: 11px; }
 }

@@ -16,7 +16,7 @@ Normative behavior under D53; [visual defaults](../13-UI-STANDARD.md), [technica
 | Status bar | Compact confirmed state and relevant available controls, not a second toolbar or claim of continuous health. |
 | Overlay layer | Context menus, popovers, dialogs, tooltips and notifications above regions; independent of panel clipping. |
 
-Shell owns regions; task owns meaningful composition. A pane may contain multiple views when beneficial; no forced permanent left/right/bottom layout or compulsory inspector. A feature can use a region, internal split or custom arrangement; it need not register a global activity for every view.
+Shell owns its chrome and navigation regions; the task owns its meaningful composition and companion geometry. A pane may contain multiple views when beneficial; no forced permanent left/right/bottom layout or compulsory inspector. A feature can use a region, internal split or custom arrangement; it need not register a global activity for every view.
 
 ## User control and continuity
 

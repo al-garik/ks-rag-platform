@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 
 const focused = (locator) => locator.evaluate((node) => node === document.activeElement)
 const size = (locator) => locator.evaluate((node) => Math.round(node.getBoundingClientRect().width))
-const geometryKey = 'ks-workbench:layout'
+const explorerKey = 'ks-workbench:shell-explorer'
+const detailKey = 'ks-workbench:users-detail'
 
 export async function verifyUsersWorkbench({ page, context, origin, detail, display, username, stage, checkLayout, checkA11y, requestFixture }) {
   const controls = page.locator('.title-actions')
@@ -74,12 +75,14 @@ export async function verifyUsersWorkbench({ page, context, origin, detail, disp
   assert.equal(await size(explorer), 264)
   assert.equal(await size(main), initialMain - 64)
   await explorerHandle.press('ArrowRight')
-  assert.equal(await size(explorer), 280)
+  const explorerPreferred = await size(explorer)
+  assert.ok(explorerPreferred > 264 && explorerPreferred <= 400)
   await resize(detailHandle, -68)
   assert.equal(await size(pane), 428)
   await detailHandle.press('ArrowLeft')
-  assert.equal(await size(pane), 444)
-  assert.equal(await size(list), initialList - 80 - 84)
+  const detailPreferred = await size(pane)
+  assert.ok(detailPreferred > 428 && detailPreferred <= 600)
+  assert.equal(await size(list), initialList - (explorerPreferred - 200) - (detailPreferred - 360))
   await pane.getByRole('button', { name: 'Hide user details', exact: true }).click()
   assert.equal(await detailHandle.count(), 0)
   assert.equal(await size(list), await size(main))
@@ -87,39 +90,43 @@ export async function verifyUsersWorkbench({ page, context, origin, detail, disp
   const readDetail = page.waitForResponse((response) => response.url().endsWith(`/api/identity${new URL(detail).pathname}`) && response.request().method() === 'GET')
   await button('Show user details').click()
   assert.equal((await readDetail).status(), 200)
-  assert.equal(await size(pane), 444)
+  assert.equal(await size(pane), detailPreferred)
   await explorer.getByRole('button', { name: 'Hide explorer' }).click()
   assert.equal(await explorerHandle.count(), 0)
   assert.equal(await size(main), 1440 - 46)
   const rail = page.getByRole('navigation', { name: 'Primary navigation' })
   await rail.getByRole('link', { name: 'Admin' }).press('Enter')
-  assert.equal(await size(explorer), 280)
+  assert.equal(await size(explorer), explorerPreferred)
   await maximize.press('Enter')
   assert.equal(await size(main), 1440 - 46)
   assert.equal(await size(list), await size(main))
   await button('Restore layout').press('Enter')
-  assert.equal(await size(explorer), 280)
-  assert.equal(await size(pane), 444)
+  assert.equal(await size(explorer), explorerPreferred)
+  assert.equal(await size(pane), detailPreferred)
   await page.reload()
   await waitOpen()
-  assert.equal(await size(explorer), 280)
-  assert.equal(await size(pane), 444)
-  assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), geometryKey),
-    { version: 1, explorer: 280, detail: 444, explorerOpen: true, detailOpen: true })
-  await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ version: 1, explorer: 10000, detail: 10000,
-    explorerOpen: 'bad', detailOpen: null, target: 'must-not-survive' })), geometryKey)
+  assert.equal(await size(explorer), explorerPreferred)
+  assert.equal(await size(pane), detailPreferred)
+  assert.deepEqual(await page.evaluate((keys) => keys.map((key) => JSON.parse(localStorage.getItem(key))), [explorerKey, detailKey]), [
+    { version: 1, width: explorerPreferred, open: true }, { version: 1, width: detailPreferred, open: true },
+  ])
+  await page.evaluate((keys) => keys.forEach((key) => localStorage.setItem(key, JSON.stringify({ version: 1, width: 10000,
+    open: 'bad', target: 'must-not-survive' }))), [explorerKey, detailKey])
   await page.reload()
   await waitOpen()
   assert.equal(await size(explorer), 400)
   assert.equal(await size(pane), 600)
   await page.setViewportSize({ width: 1024, height: 768 })
-  await page.waitForFunction(() => document.querySelector('.user-detail').getBoundingClientRect().width < 600)
-  assert.ok(await size(list) >= 300)
+  await page.waitForFunction(() => {
+    const detail = document.querySelector('.user-detail').getBoundingClientRect().width
+    const list = document.querySelector('.users-list').getBoundingClientRect().width
+    return Math.round(detail) >= 280 && detail < 600 && Math.round(list) >= 300
+  })
   await checkLayout(page)
   await page.setViewportSize(settings)
-  await page.waitForFunction(() => document.querySelector('.user-detail').getBoundingClientRect().width === 600)
-  assert.equal(await page.evaluate((key) => 'target' in JSON.parse(localStorage.getItem(key)), geometryKey), false)
-  await page.evaluate((key) => localStorage.setItem(key, '{invalid JSON'), geometryKey)
+  await page.waitForFunction(() => Math.round(document.querySelector('.user-detail').getBoundingClientRect().width) === 600)
+  assert.equal(await page.evaluate((keys) => keys.some((key) => 'target' in JSON.parse(localStorage.getItem(key))), [explorerKey, detailKey]), false)
+  await page.evaluate((keys) => keys.forEach((key) => localStorage.setItem(key, '{invalid JSON')), [explorerKey, detailKey])
   await page.reload()
   await waitOpen()
   assert.equal(await size(explorer), 200)
