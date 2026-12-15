@@ -1,21 +1,54 @@
-import { Button, Menu } from '@mantine/core'
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Button, Menu, Tooltip } from '@mantine/core'
+import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import type { Account, Profile } from '../identity/api'
 import { Avatar, accountName } from './Avatar'
 import { ProfileForm } from './ProfileForm'
 import { Brand, Heading, Icon, LanguageSelect, useAppearance } from '../shared/ui'
+import { FeedbackProvider, IconButton, menuClasses, overlayPortal } from '../shared/overlays'
+import { RegionLayout, ResizeHandle, regionSize, useRegionLayout } from './layout'
 
 export type AccountContext = { account: Account; signOut: () => void; saveProfile: (profile: Profile) => Promise<void> }
+export const usersRoute = '/admin/users'
 
-export function Workbench({ account, signOut, activity, saveProfile }: AccountContext & { activity: (trusted: boolean) => void }) {
+export function Workbench({ account, signOut, activity, saveProfile, renderUsers }: AccountContext & {
+  activity: (trusted: boolean) => void
+  renderUsers: (active: boolean, id: string | undefined) => ReactNode
+}) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
-  const adminRoute = pathname.startsWith('/admin/users')
+  const usersMatch = useMatch(`${usersRoute}/:id?`)
   const canAdmin = account.role === 'admin'
-  const admin = adminRoute && canAdmin
-  const activeTitle = adminRoute ? t('users') : pathname === '/account/preferences' ? t('preferences') : pathname === '/account/security' ? t('security') : t('myAccount')
-  return <div className="workbench" onClick={(event) => activity(event.nativeEvent.isTrusted)} onKeyDown={(event) => {
+  const admin = !!usersMatch && canAdmin
+  // Keep the actual Users task mounted while an authorized user visits Account.
+  // Protected keys this entire session tree on actor/authority changes.
+  const [lastUsers, rememberUsers] = useState<{ id?: string }>()
+  const id = admin ? usersMatch.params.id : lastUsers?.id
+  useLayoutEffect(() => { if (admin) rememberUsers({ id }) }, [admin, id])
+  const usersHref = id ? `${usersRoute}/${id}` : usersRoute
+  const layout = useRegionLayout(admin && !!id)
+  const explorerButton = useRef<HTMLButtonElement>(null)
+  const main = useRef<HTMLElement>(null)
+  const accountNav = pathname.startsWith('/account')
+  const activeTitle = usersMatch ? t('users') : pathname === '/account/preferences' ? t('preferences') : pathname === '/account/security' ? t('security') : t('myAccount')
+  const explorerLabel = t(layout.explorerOpen ? 'hideExplorer' : 'showExplorer')
+  function toggleActive(event: MouseEvent<HTMLAnchorElement>, active: boolean) {
+    if (!active || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    layout.toggleExplorer()
+  }
+  function closeExplorer() {
+    layout.toggleExplorer()
+    explorerButton.current?.focus({ preventScroll: true })
+  }
+  function navigateExplorer() {
+    if (layout.narrow) {
+      layout.closeNavigationOverlay()
+      main.current?.focus({ preventScroll: true })
+    }
+  }
+  return <RegionLayout.Provider value={layout}><FeedbackProvider><div className="workbench" data-narrow={layout.narrow} onClick={(event) => activity(event.nativeEvent.isTrusted)} onKeyDown={(event) => {
     if (!event.repeat && ['Enter', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'].includes(event.key)) {
       activity(event.nativeEvent.isTrusted)
     }
@@ -23,7 +56,18 @@ export function Workbench({ account, signOut, activity, saveProfile }: AccountCo
     <a className="skip-link" href="#task">{t('skip')}</a>
     <header className="topbar">
       <Brand />
-      <Menu withinPortal={false} position="bottom-end" width={220} shadow="sm" classNames={{ dropdown: 'account-menu', item: 'menu-item', divider: 'menu-divider' }}>
+      <div className="title-actions" role="group" aria-label={t('layoutControls')}>
+        <IconButton ref={explorerButton} icon="sidebar" label={explorerLabel} aria-expanded={layout.explorerOpen} aria-controls="workbench-explorer" onClick={layout.toggleExplorer} />
+        {admin && id && <IconButton icon="detail" label={t(layout.detailOpen ? 'hideUserDetails' : 'showUserDetails')}
+          aria-expanded={layout.detailOpen} aria-controls="users-detail" onClick={() => layout.setDetail(!layout.detailOpen)} />}
+        <IconButton icon={layout.focused ? 'restore' : 'maximize'} label={t(layout.focused ? 'restoreWorkspace' : 'focusWorkspace')}
+          onClick={layout.toggleFocus} />
+        <Menu position="bottom-end" width="max-content" portalProps={overlayPortal} classNames={menuClasses} transitionProps={{ duration: 0 }} withInitialFocusPlaceholder={false} menuItemTabIndex={0}>
+          <Menu.Target><IconButton icon="layout" label={t('layoutControls')} /></Menu.Target>
+          <Menu.Dropdown><Menu.Item onClick={layout.reset}>{t('resetLayout')}</Menu.Item></Menu.Dropdown>
+        </Menu>
+      </div>
+      <Menu position="bottom-end" width={220} portalProps={overlayPortal} classNames={menuClasses} transitionProps={{ duration: 0 }} withInitialFocusPlaceholder={false} menuItemTabIndex={0}>
         <Menu.Target>
           <button type="button" className="account-trigger" aria-label={`${t('openAccountMenu')}: ${accountName(account)}`}>
             <Avatar account={account} />
@@ -39,29 +83,47 @@ export function Workbench({ account, signOut, activity, saveProfile }: AccountCo
         </Menu.Dropdown>
       </Menu>
     </header>
-    <div className={`workbench-body${canAdmin ? ' can-admin' : ''}`}>
+    <div className="workbench-body" data-explorer={layout.explorerOpen} style={regionSize(layout.explorerWidth)}>
       <nav className="activity-rail" aria-label={t('mainNav')}>
-        <NavLink to="/account" className="rail-link"><Icon name="account" />{t('account')}</NavLink>
-        {canAdmin && <NavLink to="/admin/users" className="rail-link"><Icon name="users" />{t('adminNav')}</NavLink>}
+        <Tooltip label={t('account')} position="right" events={{ hover: true, focus: true, touch: false }} portalProps={overlayPortal} classNames={{ tooltip: 'workbench-tooltip' }} transitionProps={{ duration: 0 }}>
+          <NavLink to="/account" className="rail-link" aria-label={t('account')} aria-controls={accountNav ? 'workbench-explorer' : undefined}
+            aria-expanded={accountNav ? layout.explorerOpen : undefined} onClick={(event) => toggleActive(event, accountNav)}><Icon name="account" /></NavLink>
+        </Tooltip>
+        {canAdmin && <Tooltip label={t('adminNav')} position="right" events={{ hover: true, focus: true, touch: false }} portalProps={overlayPortal} classNames={{ tooltip: 'workbench-tooltip' }} transitionProps={{ duration: 0 }}>
+          <NavLink to={usersHref} className={`rail-link${admin ? ' active' : ''}`} aria-label={t('adminNav')} aria-controls={admin ? 'workbench-explorer' : undefined}
+            aria-expanded={admin ? layout.explorerOpen : undefined} onClick={(event) => toggleActive(event, admin)}><Icon name="users" /></NavLink>
+        </Tooltip>}
       </nav>
-      <nav className="account-explorer" aria-label={t(admin ? 'adminNavigation' : 'accountNav')}>
-        {admin ? <><h2>{t('peopleAccess')}</h2><NavLink to="/admin/users">{t('users')}</NavLink></> : <>
-          <h2>{t('account')}</h2>
-          <NavLink to="/account" end>{t('myAccount')}</NavLink>
-          <NavLink to="/account/security">{t('security')}</NavLink>
-          <NavLink to="/account/preferences">{t('preferences')}</NavLink>
+      <div className="explorer-slot" hidden={!layout.explorerOpen}>
+        <nav id="workbench-explorer" className="account-explorer" aria-label={t(admin ? 'adminNavigation' : 'accountNav')} onKeyDown={(event) => {
+          if (layout.narrow && event.key === 'Escape') { event.preventDefault(); closeExplorer() }
+        }}>
+          <header className="panel-heading"><h2>{t(admin ? 'peopleAccess' : 'account')}</h2>
+            <IconButton icon="close" label={t('hideExplorer')} onClick={closeExplorer} />
+          </header>
+          <div className="explorer-items">
+            {admin ? <NavLink to={usersHref} onClick={navigateExplorer}><Icon name="users" />{t('users')}</NavLink> : <>
+              <NavLink to="/account" end onClick={navigateExplorer}><Icon name="account" />{t('myAccount')}</NavLink>
+              <NavLink to="/account/security" onClick={navigateExplorer}>{t('security')}</NavLink>
+              <NavLink to="/account/preferences" onClick={navigateExplorer}>{t('preferences')}</NavLink>
+            </>}
+          </div>
+        </nav>
+        {!layout.narrow && <ResizeHandle region="explorer" controls="workbench-explorer" label="resizeExplorer" />}
+      </div>
+      <main id="task" tabIndex={-1} ref={main} className={`workspace${admin ? ' workspace-users' : ''}`}>
+        {canAdmin && (admin || lastUsers) && <div hidden={!admin} className="users-task">{renderUsers(admin, id)}</div>}
+        {!admin && <>
+          <div className="task-path"><span>{t('account')}</span><Icon name="chevronRight" /><span>{activeTitle}</span></div>
+          <div className="task-content" key={pathname}><Outlet context={{ account, signOut, saveProfile } satisfies AccountContext} /></div>
         </>}
-      </nav>
-      <main id="task" tabIndex={-1} className="workspace">
-        <div className="task-path"><span>{t(admin ? 'administration' : 'account')}</span><Icon name="chevronRight" /><span>{activeTitle}</span></div>
-        <div className={`task-content${admin ? ' admin-task' : ''}`} key={admin ? 'admin-users' : pathname}><Outlet context={{ account, signOut, saveProfile } satisfies AccountContext} /></div>
       </main>
     </div>
     <footer className="statusbar">
       <span className="session-status"><Icon name="check" />{t('signedIn')}</span>
       {import.meta.env.DEV && <span>{t(import.meta.env.MODE === 'test' ? 'isolated' : 'development')}</span>}
     </footer>
-  </div>
+  </div></FeedbackProvider></RegionLayout.Provider>
 }
 
 export function AccountPage({ account, signOut, saveProfile }: AccountContext) {

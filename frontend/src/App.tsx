@@ -38,10 +38,12 @@ function Waiting() {
 }
 
 function Protected() {
-  const { state, signOut, activity, saveProfile } = useIdentity()
+  const { state, signOut, activity, saveProfile, verify, reauthenticate, adminCommand } = useIdentity()
   if (state.kind === 'anonymous') return <Navigate to="/sign-in" replace />
   if (state.kind !== 'ready') return <Waiting />
-  return <Workbench key={state.generation} account={state.snapshot.account} signOut={() => { void signOut() }} activity={activity} saveProfile={saveProfile} />
+  return <Workbench key={state.generation} account={state.snapshot.account} signOut={() => { void signOut() }} activity={activity} saveProfile={saveProfile}
+    renderUsers={(active, id) => <AdminUsers active={active} id={id} snapshot={state.snapshot} verify={verify}
+      reauthenticate={reauthenticate} command={adminCommand} />} />
 }
 
 function AccountRoute() {
@@ -49,14 +51,14 @@ function AccountRoute() {
 }
 
 function AdminRoute() {
-  const { state, verify, reauthenticate, adminCommand } = useIdentity()
+  const { state } = useIdentity()
   const { t } = useTranslation()
   if (state.kind !== 'ready') return null
   if (state.snapshot.account.role !== 'admin') return <div className="entry-result">
     <Heading focus>{t('adminUnavailable')}</Heading><Callout>{t('adminDenied')}</Callout>
     <NavButton to="/account">{t('myAccount')}</NavButton>
   </div>
-  return <AdminUsers snapshot={state.snapshot} verify={verify} reauthenticate={reauthenticate} command={adminCommand} />
+  return null // The authenticated shell retains the single authorized Users task.
 }
 
 function Entry({ action }: { action?: 'setup' | 'register' | 'recover' }) {

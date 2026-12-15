@@ -5,6 +5,8 @@ import { createRouter } from './App'
 import { initializeLocale } from './shared/locale'
 import '@mantine/core/styles.css'
 import './styles.css'
+import './workbench/workbench.css'
+import './people/users.css'
 
 export function mount() {
   const router = createRouter()

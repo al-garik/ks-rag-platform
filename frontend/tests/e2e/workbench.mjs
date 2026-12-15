@@ -27,8 +27,8 @@ async function checkA11y(page) {
   await page.evaluate(axe.source)
   const violations = await page.evaluate(async () => (await window.axe.run({
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
-  })).violations.map(({ id }) => id))
-  if (violations.length) throw new Error('Accessibility rules: ' + violations.join(', '))
+  })).violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target.filter((selector) => typeof selector === 'string' && /^[a-z0-9 >_:().#-]+$/i.test(selector))) })))
+  if (violations.length) { console.error('Axe static selectors:', JSON.stringify(violations)); throw new Error('Accessibility rules: ' + violations.map(({ id }) => id).join(', ')) }
 }
 
 try {
@@ -162,7 +162,8 @@ try {
   await page.keyboard.press('Enter')
   await page.getByRole('menuitem', { name: 'Sign out' }).waitFor()
   await page.keyboard.press('Escape')
-  assert.equal(await menu.evaluate((el) => document.activeElement === el), true)
+  await page.getByRole('menuitem', { name: 'Sign out' }).waitFor({ state: 'hidden' })
+  await page.waitForFunction(() => document.activeElement?.classList.contains('account-trigger'))
   await touch
   await page.getByRole('navigation', { name: 'Account navigation' }).getByRole('link', { name: 'Preferences' }).click()
   await page.getByRole('heading', { name: 'Preferences' }).waitFor()
@@ -174,7 +175,7 @@ try {
   await page.reload()
   await page.getByRole('heading', { name: 'Настройки интерфейса' }).waitFor()
   assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, document.documentElement.dataset.mantineColorScheme]), ['ru', 'dark'])
-  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).sort()), ['ks-workbench:appearance', 'ks-workbench:language'])
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).sort()), ['ks-workbench:appearance', 'ks-workbench:language', 'ks-workbench:layout'])
   assert.equal(await page.evaluate(() => sessionStorage.length), 0)
   await checkA11y(page)
   await page.screenshot({ path: `${visual}/preferences-ru-dark-1440x900.png` })
@@ -205,6 +206,7 @@ try {
   await page.screenshot({ path: `${visual}/account-ru-dark-zoom200.png` })
   await zoom(1)
   await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('.title-actions').getByRole('button', { name: 'Показать навигацию' }).click()
   await page.getByRole('navigation', { name: 'Разделы учётной записи' }).getByRole('link', { name: 'Настройки интерфейса' }).click()
   await page.getByLabel('Оформление').selectOption('light')
   await checkLayout(page)
@@ -217,6 +219,7 @@ try {
   await peer.goto(`${origin}/account`)
   await peer.getByRole('heading', { name: 'Моя учётная запись' }).waitFor()
   await page.bringToFront()
+  await page.locator('.title-actions').getByRole('button', { name: 'Показать навигацию' }).click()
   await page.getByRole('navigation', { name: 'Разделы учётной записи' }).getByRole('link', { name: 'Моя учётная запись' }).click()
   await page.route('**/api/identity/logout', (route) => route.abort('failed'))
   await page.getByRole('button', { name: 'Выйти', exact: true }).click()
@@ -303,7 +306,8 @@ try {
 } catch (error) {
   // Report only a fixed stage and axe rule IDs; errors can contain selectors, payloads or proof-bearing URLs.
   const ruleIds = /^Accessibility rules: [a-z0-9,-]+$/.test(error?.message ?? '') ? ` (${error.message})` : ''
-  console.error(`FAIL Workbench browser workflow: ${stage}${ruleIds}`)
+  const testLine = String(error?.stack ?? '').match(/(?:workbench|admin-users|users-workbench|profile|account-entry)\.mjs:\d+/)?.[0]
+  console.error(`FAIL Workbench browser workflow: ${stage}${ruleIds}${testLine ? ` [${testLine}]` : ''}`)
   process.exitCode = 1
 } finally {
   await context?.close()

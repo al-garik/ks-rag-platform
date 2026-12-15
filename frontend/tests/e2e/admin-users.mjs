@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
+import { verifyUsersWorkbench } from './users-workbench.mjs'
 
 const visual = '.runtime/s031-visual'
 
 export async function verifyAdminUsers({ origin, context, page, peer, adminLogin, adminPassword, username, display, userPassword,
   signIn, checkLayout, checkA11y, viewports, reportStage, requestFixture }) {
-  const stage = (step) => reportStage(`Admin Users: ${step}`)
+  const stage = (step) => { reportStage(`Admin Users: ${step}`); console.error(`CHECK Admin Users: ${step}`) }
   const endpoint = `${origin}/api/identity/account`
   const route = `${origin}/admin/users`
   const adminRail = page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Admin', exact: true })
@@ -20,10 +21,13 @@ export async function verifyAdminUsers({ origin, context, page, peer, adminLogin
     await page.getByRole('link', { name: new RegExp(display) }).click()
     await page.getByRole('heading', { name: display, exact: true }).waitFor()
   }
-  const openAction = (name) => page.getByRole('button', { name, exact: true }).click()
+  const openAction = async (name) => {
+    await page.getByRole('complementary', { name: 'User details' }).getByRole('button', { name: /^Actions for/ }).click()
+    await page.getByRole('menuitem', { name, exact: true }).click()
+  }
   const dialog = (name) => page.getByRole('dialog', { name, exact: true })
   const confirm = (name) => dialog(name).getByRole('button', { name, exact: true }).click()
-  const ack = () => page.getByText('Account action completed.', { exact: true }).waitFor()
+  const ack = () => page.locator('.workbench-toast').getByText('Account action completed.', { exact: true }).last().waitFor()
 
   await mkdir(visual, { recursive: true, mode: 0o700 })
   stage('ordinary direct deep link and absent admin destinations')
@@ -55,10 +59,13 @@ export async function verifyAdminUsers({ origin, context, page, peer, adminLogin
   await checkLayout(page)
   await checkA11y(page)
   await page.screenshot({ path: `${visual}/admin-users-en-light-1440x900.png` })
-  await page.getByRole('link', { name: 'Back to users' }).click()
+  await page.getByRole('complementary', { name: 'User details' }).getByRole('button', { name: 'Hide user details' }).click()
   assert.equal(await search.inputValue(), 'елена')
   assert.equal(await page.getByRole('row').count(), 2)
   await page.goto(detail)
+  const restore = page.locator('.title-actions').getByRole('button', { name: /Show user details|Показать сведения о пользователе/ })
+  await page.locator('.title-actions').getByRole('button', { name: /^(Hide|Show) user details$/ }).waitFor()
+  if (await restore.isVisible()) await restore.click()
   await page.getByRole('heading', { name: display, exact: true }).waitFor()
 
   stage('accessible confirmation and cancel')
@@ -122,16 +129,22 @@ export async function verifyAdminUsers({ origin, context, page, peer, adminLogin
   await refreshPeer()
   await signIn(peer, username, userPassword, 200)
   await peer.getByRole('link', { name: 'Admin', exact: true }).waitFor()
+  await peer.goto(route)
+  await peer.getByRole('heading', { name: 'Users', exact: true }).waitFor()
+  await peer.getByRole('button', { name: `Actions for ${username}` }).click()
+  await peer.getByRole('menuitem', { name: 'Make user' }).waitFor()
+  await page.bringToFront()
   await openAction('Make user')
   await confirm('Make user')
   await page.getByText('Role changed to User', { exact: true }).waitFor()
   await live(peer, 401)
   await refreshPeer()
+  assert.equal(await peer.locator('.users-task, .workbench-portal [role=menu], .workbench-portal [role=dialog], .workbench-toast').count(), 0)
   await signIn(peer, username, userPassword, 200)
   assert.equal(await peer.getByRole('link', { name: 'Admin', exact: true }).count(), 0)
 
   stage('responsive rendered list/details and remaining administrator protection')
-  await page.getByRole('link', { name: 'Back to users' }).click()
+  await page.getByRole('complementary', { name: 'User details' }).getByRole('button', { name: 'Hide user details' }).click()
   await page.getByRole('link', { name: /Надежда Администратор/ }).click()
   await page.getByRole('heading', { name: 'Надежда Администратор', exact: true }).waitFor()
   await openAction('Disable account')
@@ -139,11 +152,16 @@ export async function verifyAdminUsers({ origin, context, page, peer, adminLogin
   await dialog('Disable account').getByText(/This would leave no eligible administrator/).waitFor()
   await dialog('Disable account').getByRole('button', { name: 'Cancel' }).click()
   await live(page, 200)
+  await verifyUsersWorkbench({ page, context, origin, detail, display, username, stage, checkLayout, checkA11y, requestFixture })
+  stage('4a dark and Russian viewport matrix and actual Chromium 200% zoom')
   await account.click()
   await preferences.click()
   await page.getByLabel('Appearance').selectOption('dark')
   await page.getByLabel('Language').selectOption('ru')
   await page.goto(detail)
+  const restoreLocalized = page.locator('.title-actions').getByRole('button', { name: /Show user details|Показать сведения о пользователе/ })
+  await page.locator('.title-actions').getByRole('button', { name: /^(Скрыть|Показать) сведения о пользователе$/ }).waitFor()
+  if (await restoreLocalized.isVisible()) await restoreLocalized.click()
   await page.getByRole('heading', { name: display, exact: true }).waitFor()
   for (const [width, height] of viewports) {
     await page.setViewportSize({ width, height })
@@ -151,7 +169,7 @@ export async function verifyAdminUsers({ origin, context, page, peer, adminLogin
     if (width === 1440 || width === 390 || width === 3440) await page.screenshot({ path: `${visual}/admin-detail-ru-dark-${width}x${height}.png` })
   }
   await checkA11y(page)
-  await page.getByRole('link', { name: 'К списку пользователей' }).click()
+  await page.getByRole('button', { name: 'К списку пользователей' }).click()
   await page.getByRole('heading', { name: 'Пользователи', exact: true }).waitFor()
   await checkLayout(page)
   await checkA11y(page)
