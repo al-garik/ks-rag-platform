@@ -17,8 +17,8 @@ export function OptionalSplit({ primary, secondary, side, id, label, mode, bound
   const pane = useRef<PanelImperativeHandle>(null)
   const split = mode === 'split'
   const secondaryId = `${id}-secondary`
-  const max = width ? Math.max(bounds.min, Math.min(bounds.max, width - primaryMin)) : bounds.max
-  const requested = Math.min(preferred, max)
+  // Keep the library constraints fixed while the containing (possibly nested) split resizes.
+  const requested = Math.min(preferred, Math.max(bounds.min, width - primaryMin))
   useEffect(() => {
     if (!width || !pane.current) return
     const widthNow = pane.current.getSize().inPixels
@@ -26,7 +26,7 @@ export function OptionalSplit({ primary, secondary, side, id, label, mode, bound
     if (Math.abs(widthNow - target) >= 0.5) pane.current.resize(target)
   }, [requested, mode, width])
   const secondaryPane = <Panel key="secondary" id={secondaryId} panelRef={pane} className="split-content" style={{ overflow: 'visible' }}
-    minSize={split ? bounds.min : mode === 'secondary' ? '100%' : 0} maxSize={split ? max : mode === 'secondary' ? '100%' : 0}
+    minSize={split ? bounds.min : mode === 'secondary' ? '100%' : 0} maxSize={split ? bounds.max : mode === 'secondary' ? '100%' : 0}
     defaultSize={mode === 'primary' ? 0 : mode === 'secondary' ? '100%' : bounds.initial} groupResizeBehavior="preserve-pixel-size">
     {secondary}
   </Panel>

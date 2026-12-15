@@ -46,10 +46,24 @@ function Context({ name, active }: { name: string; active: boolean }) {
   </section>
 }
 
+const outerBounds = { min: 160, max: 400, initial: 200 }
+const innerBounds = { min: 280, max: 600, initial: 360 }
+function ResponsiveNested() {
+  return <section style={{ width: 'calc(100vw - 46px)', height: 200 }}>
+    <OptionalSplit id="outer-responsive" label="resizeExplorer" side="start" mode="split"
+      bounds={outerBounds} preferred={400} primaryMin={600} onResize={() => {}}
+      secondary={<nav>Explorer</nav>}
+      primary={<OptionalSplit id="inner-responsive" label="resizeUserDetails" side="end" mode="split"
+        bounds={innerBounds} preferred={600} primaryMin={300} onResize={() => {}}
+        primary={<article>List</article>} secondary={<aside>Detail</aside>} />} />
+  </section>
+}
+
 function Fixture() {
   const [active, activate] = useState('A')
   return <main><button onClick={() => activate('A')}>Open A</button><button onClick={() => activate('B')}>Open B</button>
     <Context name="A" active={active === 'A'} /><Context name="B" active={active === 'B'} />
+    <ResponsiveNested />
   </main>
 }
 

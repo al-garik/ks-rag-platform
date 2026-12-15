@@ -35,6 +35,18 @@ try {
   const waitWidth = (id, value) => page.waitForFunction(([selector, expected]) =>
     Math.round(document.querySelector(selector)?.getBoundingClientRect().width) === expected, [id, value]).catch(async (error) => { console.error(await page.locator(id).evaluate((el) => ({ style: el.getAttribute('style'), width: el.offsetWidth, group: el.parentElement.offsetWidth })), value, errors); throw error })
   const pref = (name) => page.evaluate((id) => JSON.parse(localStorage.getItem(`test-layout:${id}`)), name)
+  await page.setViewportSize({ width: 1440, height: 1080 })
+  await waitWidth('#outer-responsive-secondary', 400)
+  await waitWidth('#inner-responsive-secondary', 600)
+  for (let i = 0; i < 6; i++) {
+    await page.setViewportSize({ width: 1024, height: 1080 })
+    await waitWidth('#outer-responsive-secondary', 378)
+    await waitWidth('#inner-responsive-secondary', 300)
+    await page.setViewportSize({ width: 1440, height: 1080 })
+    await waitWidth('#outer-responsive-secondary', 400)
+    await waitWidth('#inner-responsive-secondary', 600)
+  }
+  await page.setViewportSize({ width: 1920, height: 1080 })
   await waitWidth('#A-split-secondary', 240)
   await draft.fill('draft A')
   await notes.fill('notes A')
@@ -136,5 +148,5 @@ try {
   await waitWidth('#A-split-secondary', 287)
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   assert.deepEqual(errors, [])
-  console.log('PASS layout composition: nested orthogonal splits, dynamic output, two independent contexts, mounted drafts/scroll, container clamp/restore and safe persistence')
+  console.log('PASS layout composition: nested same-axis and orthogonal splits, dynamic output, two independent contexts, mounted drafts/scroll, container clamp/restore and safe persistence')
 } finally { await browser.close() }

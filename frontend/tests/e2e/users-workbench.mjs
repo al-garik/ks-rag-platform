@@ -117,14 +117,13 @@ export async function verifyUsersWorkbench({ page, context, origin, detail, disp
   assert.equal(await size(explorer), 400)
   assert.equal(await size(pane), 600)
   await page.setViewportSize({ width: 1024, height: 768 })
-  await page.waitForFunction(() => {
-    const detail = document.querySelector('.user-detail').getBoundingClientRect().width
-    const list = document.querySelector('.users-list').getBoundingClientRect().width
-    return Math.round(detail) >= 280 && detail < 600 && Math.round(list) >= 300
-  })
+  const settledWidths = (expected) => page.waitForFunction((widths) =>
+    ['#workbench-explorer', '.users-list', '.user-detail'].every((selector, index) =>
+      Math.round(document.querySelector(selector)?.getBoundingClientRect().width) === widths[index]), expected)
+  await settledWidths([378, 300, 300])
   await checkLayout(page)
   await page.setViewportSize(settings)
-  await page.waitForFunction(() => Math.round(document.querySelector('.user-detail').getBoundingClientRect().width) === 600)
+  await settledWidths([400, 394, 600])
   assert.equal(await page.evaluate((keys) => keys.some((key) => 'target' in JSON.parse(localStorage.getItem(key))), [explorerKey, detailKey]), false)
   await page.evaluate((keys) => keys.forEach((key) => localStorage.setItem(key, '{invalid JSON')), [explorerKey, detailKey])
   await page.reload()
