@@ -14,9 +14,11 @@ Checkpoint 4a implemented locally on `main` at `6815c1dbb00b331b2a655c84c002013b
 
 The PR #4 reassessment supersedes the initial custom split: CSS/React chrome and ordinary feature UI, `react-resizable-panels` for the two actual splits, independent shell and Users preferences, and no global docking engine. [Principal consultation, roadmap fit and verification](S03.1-USERS.md#4a-layout-architecture-reassessment--pr-4). Revised implementation `eb2d58d540e01b2217093c15688b815a7fd0b280`; full browser regression and 180 integration tests passed at `35d9adc78b33316250502c9da92650dbbce230cc`. Static Quality review is not rendered UX acceptance.
 
-**Checkpoint 4a accepted by the owner on 2026-12-15.** The approval covers the hybrid layout architecture and general visual direction of the shared Workbench foundation, with actual Users as the exemplar, at [PR #4](https://github.com/al-garik/ks-rag-platform/pull/4) head `b11277d007add14ae94f9c1fea16580c4dbeb0ce`. See the [acceptance record](S03.1-USERS.md#owner-acceptance-of-checkpoint-4a). This is not final visual acceptance of S03.1; independent rendered UX review and final W09 acceptance remain outstanding.
+**Checkpoint 4a accepted by the owner on 2026-12-15.** The approval covers the hybrid layout architecture and general visual direction of the shared Workbench foundation, with actual Users as the exemplar, at [PR #4](https://github.com/al-garik/ks-rag-platform/pull/4) head `b11277d007add14ae94f9c1fea16580c4dbeb0ce`. See the [acceptance record](S03.1-USERS.md#owner-acceptance-of-checkpoint-4a). This approval covers 4a only; it is not final acceptance of S03.1.
 
-**Stop here by owner direction.** Checkpoint 4b is the next ordered checkpoint, but is not started. Keep checkpoint 5 and S03.2 inactive.
+**Checkpoint 4b implemented** at `27db9551de472807f6ec0a6185e633eac6c67d4a`. The existing account-entry, Account/Profile, Security, Preferences and Admin Users workflows now use the accepted Workbench system. See [checkpoint 4b](S03.1-USERS.md#checkpoint-4b--product-wide-application-of-the-accepted-workbench) and [checkpoint 5 evidence](S03.1-USERS.md#checkpoint-5--engineering-and-independent-review-evidence-owner-decision-pending): W01–W08 engineering verification and the independent review portions of W09 are complete in their recorded scopes.
+
+**Stop for final owner inspection.** S03.1 remains active and unaccepted. W09 final owner acceptance is pending. Do not activate S03.2.
 
 ## S02.3 — Accepted predecessor
 
