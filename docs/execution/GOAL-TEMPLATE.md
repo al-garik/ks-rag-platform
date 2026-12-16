@@ -5,7 +5,7 @@
 - Relevant contracts, accepted decisions and applicable R/A and technical acceptance:
 - Required predecessor evidence (integrated SHA/tests and actual service interfaces), resources and configuration:
 - Scope / non-scope; unresolved owner decision or blocker:
-- Small implementation/proof plan (reuse existing evidence); expected result and decision consumer before experiments:
+- Small implementation/proof plan (reuse existing evidence); expected result and decision consumer before experiments; for research, binding vs optional cases, leading candidate, finite run/resource envelope and stop rule:
 - Runnable verification commands and expected positive/negative outcomes:
 - Actual UI composition/shared primitives, applicable [UI acceptance](UI-ACCEPTANCE.md) gates, early live owner checkpoint for consequential shared changes, fixed preview and independent reviewers where applicable:
 - Authorized isolated resources / endpoint IDs / corpus policy; no secrets:
