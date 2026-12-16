@@ -1,11 +1,19 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, MantineProvider, createTheme } from '@mantine/core'
+import { Button, MantineProvider, createTheme, defaultVariantColorsResolver } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { readPreference, savePreference } from './locale'
+import { WorkbenchSelect } from './controls'
 
 const theme = createTheme({
-  fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif', defaultRadius: 5,
+  focusRing: 'auto',
+  variantColorResolver: (input) => {
+    const colors = defaultVariantColorsResolver(input)
+    return input.variant === 'filled' && input.color === input.theme.primaryColor ? {
+      ...colors, background: 'var(--primary)', hover: 'var(--primary-hover)', color: 'var(--primary-text)', hoverColor: 'var(--primary-text)',
+    } : colors
+  },
+  fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif', defaultRadius: 4,
   components: {
     Button: Button.extend({ defaultProps: { size: 'sm' } }),
   },
@@ -29,7 +37,13 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     document.title = t('product')
   }, [i18n.language, t])
   return <ThemePreference.Provider value={{ appearance, setAppearance(value) { update(value); savePreference('appearance', value) } }}>
-    <MantineProvider theme={theme} forceColorScheme={appearance}>{children}</MantineProvider>
+    <MantineProvider theme={theme} forceColorScheme={appearance} cssVariablesResolver={() => ({
+      variables: { '--mantine-color-body': 'var(--surface)', '--mantine-color-text': 'var(--text)', '--mantine-primary-color-filled': 'var(--primary)',
+        '--mantine-primary-color-filled-hover': 'var(--primary-hover)', '--mantine-primary-color-contrast': 'var(--primary-text)',
+        '--mantine-primary-color-light-color': 'var(--action)', '--mantine-color-placeholder': 'var(--muted)', '--mantine-color-dimmed': 'var(--muted)',
+        '--mantine-color-error': 'var(--error)', '--mantine-color-disabled': 'var(--hover)', '--mantine-color-disabled-color': 'var(--muted)' },
+      light: {}, dark: {},
+    })}>{children}</MantineProvider>
   </ThemePreference.Provider>
 }
 
@@ -44,9 +58,19 @@ const iconPaths = {
   chevronRight: <path d="m9 6 6 6-6 6"/>,
   alert: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5m0 4h.01"/></>,
   check: <><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></>,
+  sidebar: <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></>,
+  detail: <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></>,
+  maximize: <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>,
+  restore: <path d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/>,
+  layout: <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18m-6 0v11"/></>,
+  close: <path d="m6 6 12 12M18 6 6 18"/>,
+  more: <path strokeWidth="3" d="M5 12h.01m7 0h.01m7 0h.01"/>,
+  search: <><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></>,
+  help: <><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></>,
   exit: <><path d="M11 5H5v14h6m3-11 4 4-4 4m4-4H9"/></>,
 }
-export function Icon({ name }: { name: keyof typeof iconPaths }) {
+export type IconName = keyof typeof iconPaths
+export function Icon({ name }: { name: IconName }) {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{iconPaths[name]}</svg>
 }
@@ -55,18 +79,19 @@ export function Brand() {
   return <span className="brand"><svg width="23" height="23" viewBox="0 0 32 32" aria-hidden="true">
     <rect x="1" y="1" width="30" height="30" rx="5" fill="var(--brand-fill)"/>
     <path d="M10 8v16m0-7L21 8m-8 7 9 9" stroke="#fff" strokeWidth="2.3" fill="none" strokeLinecap="square"/>
-  </svg>{t('product')}</span>
+  </svg><span className="brand-label">{t('product')}</span></span>
 }
 
-export function LanguageSelect({ id }: { id: string }) {
+export function LanguageSelect({ id, descriptionId }: { id: string; descriptionId?: string }) {
   const { t, i18n } = useTranslation()
-  return <select className="select" id={id} aria-label={t('language')} value={i18n.language} onChange={(event) => {
-    const value = event.currentTarget.value === 'ru' ? 'ru' : 'en'
-    savePreference('language', value)
-    void i18n.changeLanguage(value)
-  }}>
-    <option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option>
-  </select>
+  return <WorkbenchSelect className="language-select" id={id} aria-label={t('language')} aria-describedby={descriptionId} value={i18n.language}
+    data={[{ value: 'en', label: 'English' }, { value: 'ru', label: 'Русский' }]}
+    renderOption={({ option }) => <span lang={option.value}>{option.label}</span>}
+    onChange={(selected) => {
+      const value = selected === 'ru' ? 'ru' : 'en'
+      savePreference('language', value)
+      void i18n.changeLanguage(value)
+    }} />
 }
 
 export function Callout({ kind = 'error', children }: { kind?: 'error' | 'notice'; children: ReactNode }) {
@@ -81,11 +106,21 @@ export function Heading({ children, focus = false }: { children: ReactNode; focu
   return <h1 ref={element} tabIndex={-1}>{children}</h1>
 }
 
+export function TaskHeading({ title, description }: { title: string; description?: string }) {
+  return <header className="task-heading"><Heading focus>{title}</Heading>{description && <p>{description}</p>}</header>
+}
+
 export function EntryFrame({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
+  const main = useRef<HTMLElement>(null)
   return <div className="entry-frame">
+    <a className="skip-link" href="#entry-task" onClick={(event) => {
+      // A new fragment would invalidate the one-time proof captured for this route.
+      event.preventDefault()
+      main.current?.focus()
+    }}>{t('skip')}</a>
     <header className="topbar"><Brand /><LanguageSelect id="entry-language" /></header>
-    <main className="entry-main"><div className="entry-panel">{children}</div></main>
+    <main ref={main} className="entry-main" id="entry-task" tabIndex={-1}><div className="entry-content">{children}</div></main>
     <footer className="entry-footer">{t('selfHosted')}</footer>
   </div>
 }

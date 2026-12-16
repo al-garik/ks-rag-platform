@@ -1,3 +1,4 @@
+import { choose, skipToEntry } from './controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium as playwright } from 'playwright-core'
@@ -47,14 +48,16 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
   try {
     await mkdir(visual, { recursive: true, mode: 0o700 })
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.locator('#entry-language').selectOption('en')
+    await choose(page, 'Язык', 'English')
     async function signIn(tab, username, password, expected) {
       await tab.locator('input[name=username]').fill(username)
       await tab.locator('input[name=password]').fill(password)
-      // The journey legitimately exceeds the per-account login burst; honor the real throttle.
+      const submit = tab.getByRole('button', { name: 'Sign in', exact: true })
+      // Do not start the response deadline until the real login control is usable.
       for (let attempt = 0; ; attempt++) {
+        await submit.and(tab.locator(':enabled')).waitFor()
         const completion = tab.waitForResponse((response) => response.url().endsWith('/api/identity/login') && response.request().method() === 'POST')
-        await tab.getByRole('button', { name: 'Sign in', exact: true }).click()
+        await submit.click()
         const response = await completion
         if (response.status() !== 429) {
           assert.equal(response.status(), expected)
@@ -63,7 +66,8 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
         assert.ok(attempt < 4, 'login stayed throttled across retries')
         const retry = Number(response.headers()['retry-after'] ?? 1)
         assert.ok(Number.isInteger(retry) && retry >= 1 && retry <= 300)
-        await tab.waitForTimeout((retry + 1) * 1000)
+        await tab.bringToFront()
+        await submit.and(tab.locator(':enabled')).waitFor({ timeout: (retry + 8) * 1000 })
         await tab.locator('input[name=password]').fill(password)
       }
       if (expected === 200) await tab.getByRole('heading', { name: 'My account', exact: true }).waitFor()
@@ -90,10 +94,13 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
     const device = await secondary.newContext({ locale: 'en-US', viewport: { width: 1440, height: 900 } })
     device.on('request', listen)
     device.on('console', consoleCheck)
+    device.setDefaultTimeout(7500)
     const peer = await device.newPage()
 
     reportStage('invitation fragment, role control, separate sign-in')
     await page.goto(`${origin}/register#proof=${invite.proof}`)
+    await page.getByText('One-time code received from your link.').waitFor()
+    await skipToEntry(page)
     await page.getByText('One-time code received from your link.').waitFor()
     await noStoredProof(page, invite.proof)
     assert.deepEqual(mutations, [])
@@ -152,7 +159,8 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
     assert.deepEqual(await peer.evaluate(() => [document.documentElement.lang, document.documentElement.dataset.mantineColorScheme]), ['en', 'light'])
 
     reportStage('password security render, validations and all-session sign-out')
-    await page.getByRole('heading', { name: 'Change password', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'Security', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'Change password', exact: true, level: 2 }).waitFor()
     await checkA11y(page)
     await page.screenshot({ path: `${visual}/security-en-light-1440x900.png` })
     await page.keyboard.press('Tab')
@@ -161,8 +169,8 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
     const toggle = page.getByRole('button', { name: 'Show or hide current password' })
     assert.ok(await toggle.evaluate((node) => node === document.activeElement && node.matches(':focus-visible')))
     await page.goto(`${origin}/account/preferences`)
-    await page.getByLabel('Appearance').selectOption('dark')
-    await page.getByLabel('Language').selectOption('ru')
+    await choose(page, 'Appearance', 'Dark')
+    await choose(page, 'Language', 'Русский')
     await page.getByRole('navigation', { name: 'Разделы учётной записи' }).getByRole('link', { name: 'Безопасность' }).click()
     for (const [width, height] of viewports) {
       await page.setViewportSize({ width, height })
@@ -185,7 +193,7 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
     await page.screenshot({ path: `${visual}/security-ru-dark-zoom200.png` })
     assert.equal(await setZoom(1), 1)
     await page.goto(`${origin}/account/preferences`)
-    await page.getByLabel('Язык').selectOption('en')
+    await choose(page, 'Язык', 'English')
     await page.getByRole('navigation', { name: 'Account navigation' }).getByRole('link', { name: 'Security' }).click()
     const fillChange = async (current, replacement, confirm = replacement) => {
       await page.locator('input[name=current]').fill(current)
@@ -217,14 +225,16 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
     await peer.getByRole('heading', { name: 'Recover account' }).waitFor()
     await peer.evaluate((proof) => { location.hash = `proof=${proof}` }, recovery.proof)
     await peer.getByText('One-time code received from your link.').waitFor()
+    await skipToEntry(peer)
+    await peer.getByText('One-time code received from your link.').waitFor()
     await noStoredProof(peer, recovery.proof)
     assert.equal(mutations.length, pre)
-    await peer.getByLabel('Language').selectOption('ru')
+    await choose(peer, 'Language', 'Русский')
     await peer.setViewportSize({ width: 390, height: 844 })
     await checkLayout(peer)
     await checkA11y(peer)
     await peer.screenshot({ path: `${visual}/recovery-ru-light-390x844.png` })
-    await peer.getByLabel('Язык').selectOption('en')
+    await choose(peer, 'Язык', 'English')
     await fill(peer, otherUser, recovery.password)
     await peer.getByRole('button', { name: 'Reset password' }).click()
     await peer.getByText(/The recovery code or username couldn’t be used/).waitFor()

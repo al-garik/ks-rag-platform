@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright-core'
+import { build } from 'vite'
+
+// A test-only browser document. Playwright intercepts every request; no additional server or product route.
+const entry = fileURLToPath(new URL('./fixture.tsx', import.meta.url))
+const result = await build({ configFile: false, logLevel: 'error', build: { write: false, rolldownOptions: { input: entry } } })
+const script = result.output.find((file) => file.type === 'chunk').code
+const css = result.output.find((file) => file.type === 'asset' && file.fileName.endsWith('.css')).source
+const origin = 'http://layout-fixture.test'
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || execFileSync('which', ['chromium'], { encoding: 'utf8' }).trim() })
+try {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, locale: 'en-US' })
+  page.setDefaultTimeout(5000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route('**/*', (route) => {
+    if (route.request().url() === `${origin}/`) return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div><link rel="stylesheet" href="/fixture.css"><script type="module" src="/fixture.js"></script>' })
+    if (route.request().url() === `${origin}/fixture.js`) return route.fulfill({ contentType: 'text/javascript', body: script })
+    if (route.request().url() === `${origin}/fixture.css`) return route.fulfill({ contentType: 'text/css', body: css })
+    return route.abort()
+  })
+  await page.goto(origin)
+  const a = page.getByRole('region', { name: 'Context A' })
+  const b = page.getByRole('region', { name: 'Context B' })
+  const draft = a.getByRole('textbox', { name: 'Draft' })
+  const notes = a.getByRole('textbox', { name: 'Notes' })
+  const metadata = a.getByRole('separator', { name: 'Resize metadata' })
+  const outer = a.getByRole('separator', { name: 'Resize explorer' })
+  const companion = a.locator('[data-companion]')
+  const width = (locator) => locator.evaluate((el) => Math.round(el.getBoundingClientRect().width))
+  const dimensions = (locator) => locator.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height] })
+  const waitWidth = (id, value) => page.waitForFunction(([selector, expected]) =>
+    Math.round(document.querySelector(selector)?.getBoundingClientRect().width) === expected, [id, value]).catch(async (error) => { console.error(await page.locator(id).evaluate((el) => ({ style: el.getAttribute('style'), width: el.offsetWidth, group: el.parentElement.offsetWidth })), value, errors); throw error })
+  const pref = (name) => page.evaluate((id) => JSON.parse(localStorage.getItem(`test-layout:${id}`)), name)
+  await page.setViewportSize({ width: 1440, height: 1080 })
+  await waitWidth('#outer-responsive-secondary', 400)
+  await waitWidth('#inner-responsive-secondary', 600)
+  for (let i = 0; i < 6; i++) {
+    await page.setViewportSize({ width: 1024, height: 1080 })
+    await waitWidth('#outer-responsive-secondary', 378)
+    await waitWidth('#inner-responsive-secondary', 300)
+    await page.setViewportSize({ width: 1440, height: 1080 })
+    await waitWidth('#outer-responsive-secondary', 400)
+    await waitWidth('#inner-responsive-secondary', 600)
+  }
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await waitWidth('#A-split-secondary', 240)
+  await draft.fill('draft A')
+  await notes.fill('notes A')
+  await a.locator('[data-scroll]').evaluate((el) => { el.scrollTop = 190 })
+  const stamp = await a.locator('[data-form]').getAttribute('data-mount')
+  const initialMetadata = await dimensions(metadata)
+  await metadata.press('ArrowRight')
+  assert.ok((await dimensions(metadata))[0] > initialMetadata[0])
+  assert.equal(await width(companion), 240)
+  await a.getByRole('button', { name: 'Toggle output' }).click()
+  const output = a.getByRole('separator', { name: 'Resize output' })
+  const initialOutput = await dimensions(output)
+  const beforeVertical = await dimensions(metadata)
+  await output.press('ArrowUp')
+  assert.equal(await width(companion), 240)
+  assert.ok((await dimensions(output))[1] < initialOutput[1])
+  assert.equal((await dimensions(metadata))[0], beforeVertical[0])
+  await outer.press('ArrowLeft')
+  const preferred = await width(companion)
+  assert.ok(preferred > 240)
+  await a.getByRole('button', { name: 'Toggle output' }).click()
+  assert.equal(await output.count(), 0)
+  assert.equal(await a.locator('[data-form]').getAttribute('data-mount'), stamp)
+  assert.equal(await draft.inputValue(), 'draft A')
+  assert.equal(await a.locator('[data-scroll]').evaluate((el) => el.scrollTop), 190)
+
+  await a.getByRole('button', { name: 'Toggle companion' }).click()
+  assert.equal(await outer.count(), 0)
+  assert.equal(await notes.count(), 0)
+  await waitWidth('#A-split-primary', 940)
+  await a.getByRole('button', { name: 'Toggle companion' }).click()
+  await waitWidth('#A-split-secondary', preferred)
+  assert.equal(await notes.inputValue(), 'notes A')
+  await a.getByRole('button', { name: 'Change container' }).click()
+  await waitWidth('#A-split-secondary', 110)
+  assert.equal(await pref('A').then((value) => value.width), preferred)
+  assert.equal(await page.evaluate(() => innerWidth), 1920)
+  await a.getByRole('button', { name: 'Change container' }).click()
+  await waitWidth('#A-split-secondary', preferred)
+
+  await page.getByRole('button', { name: 'Open B' }).click()
+  await waitWidth('#B-split-secondary', 240)
+  assert.equal(await draft.count(), 0)
+  await b.getByRole('textbox', { name: 'Draft' }).fill('draft B')
+  await b.getByRole('separator', { name: 'Resize explorer' }).press('ArrowRight')
+  assert.ok((await pref('B')).width < 240)
+  assert.equal((await pref('A')).width, preferred)
+  await page.getByRole('button', { name: 'Open A' }).click()
+  await waitWidth('#A-split-secondary', preferred)
+  assert.equal(await a.locator('[data-form]').getAttribute('data-mount'), stamp)
+  assert.equal(await draft.inputValue(), 'draft A')
+  assert.equal(await a.locator('[data-scroll]').evaluate((el) => el.scrollTop), 190)
+  assert.deepEqual(await page.evaluate(() => Array.from(document.querySelectorAll('[id]')).map((el) => el.id).filter((id, i, all) => all.indexOf(id) !== i)), [])
+
+  await page.evaluate(() => localStorage.setItem('test-layout:A', JSON.stringify({ version: 1, width: 10000, open: 'bad', title: 'discard-me' })))
+  await page.reload()
+  await waitWidth('#A-split-secondary', 360)
+  assert.deepEqual(await pref('A'), { version: 1, width: 360, open: true })
+  assert.equal(await draft.inputValue(), '')
+  await page.evaluate(() => localStorage.setItem('test-layout:A', JSON.stringify({ version: 42, width: 300, open: false })))
+  await page.reload()
+  await waitWidth('#A-split-secondary', 240)
+  assert.deepEqual(await pref('A'), { version: 1, width: 240, open: true })
+  await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem
+    window.layoutWrites = 0
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'test-layout:A') window.layoutWrites++
+      return setItem.call(this, key, value)
+    }
+  })
+  const [x, y] = await dimensions(outer)
+  await page.mouse.move(x, y + 100)
+  await page.mouse.down()
+  await page.mouse.move(x - 28, y + 100, { steps: 8 })
+  await waitWidth('#A-split-secondary', 268)
+  assert.equal(await page.evaluate(() => window.layoutWrites), 0)
+  await page.mouse.up()
+  await page.waitForFunction(() => window.layoutWrites === 1)
+  assert.deepEqual(await pref('A'), { version: 1, width: 268, open: true })
+  await outer.press('Enter')
+  await waitWidth('#A-split-secondary', 240)
+  assert.deepEqual(await pref('A'), { version: 1, width: 240, open: true })
+  await page.evaluate(() => {
+    localStorage.removeItem('test-layout:A')
+    localStorage.setItem('test-layout:legacy', JSON.stringify({ version: 1, A: 315, AOpen: false, target: 'do-not-copy' }))
+  })
+  await page.reload()
+  await waitWidth('#A-split-primary', 940)
+  assert.deepEqual(await pref('A'), { version: 1, width: 315, open: false })
+  await a.getByRole('button', { name: 'Toggle companion' }).click()
+  await waitWidth('#A-split-secondary', 315)
+  await page.addInitScript(() => {
+    for (const method of ['getItem', 'setItem']) Storage.prototype[method] = () => { throw new DOMException('Test storage denied', 'SecurityError') }
+  })
+  await page.reload()
+  await waitWidth('#A-split-secondary', 240)
+  await outer.press('ArrowLeft')
+  await waitWidth('#A-split-secondary', 287)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  assert.deepEqual(errors, [])
+  console.log('PASS layout composition: nested same-axis and orthogonal splits, dynamic output, two independent contexts, mounted drafts/scroll, container clamp/restore and safe persistence')
+} finally { await browser.close() }

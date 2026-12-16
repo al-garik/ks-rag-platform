@@ -13,6 +13,7 @@ const ACTIVITY_MS = 15_000
 
 export function useSession() {
   const [state, setState] = useState<State>({ kind: 'checking' })
+  const [profileSaving, setProfileSaving] = useState(false)
   const current = useRef<State>(state)
   const check = useRef<AbortController | null>(null)
   const touch = useRef<AbortController | null>(null)
@@ -167,9 +168,11 @@ export function useSession() {
   }, [apply, stopReads, verify])
 
   const saveProfile = useCallback(async (body: Profile) => {
-    if (mutation.current || current.current.kind !== 'ready') throw new IdentityError('unavailable')
-    const { csrf } = current.current.snapshot
+    const previous = current.current
+    if (mutation.current || previous.kind !== 'ready') throw new IdentityError('unavailable')
+    const { csrf } = previous.snapshot
     mutation.current = true
+    setProfileSaving(true)
     stopReads()
     let reconcile = false
     try {
@@ -183,7 +186,16 @@ export function useSession() {
       mutation.current = false
       const conceal = invalidated.current
       invalidated.current = false
-      if (reconcile || conceal) await verify(conceal)
+      try {
+        if (reconcile || conceal) await verify(conceal)
+      } finally {
+        setProfileSaving(false)
+      }
+    }
+    // A confirmed POST is not permission to finish a UI task for a different or unverified actor.
+    const confirmed = current.current
+    if (confirmed === previous || confirmed.kind !== 'ready' || confirmed.generation !== previous.generation) {
+      throw new IdentityError('unavailable')
     }
   }, [stopReads, verify])
 
@@ -267,5 +279,5 @@ export function useSession() {
     }).finally(() => { if (touch.current === controller) touch.current = null })
   }, [verify])
 
-  return { state, verify, signIn, signOut, changePassword, saveProfile, reauthenticate, adminCommand, activity }
+  return { state, verify, signIn, signOut, changePassword, saveProfile, profileSaving, reauthenticate, adminCommand, activity }
 }

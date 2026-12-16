@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect } from 'react'
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState } from 'react'
 import { createBrowserRouter, Navigate, Outlet, useLocation, useOutletContext } from 'react-router'
 import { Button } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
@@ -7,7 +7,11 @@ import { useSession } from './identity/session'
 import { SetupForm, SignIn } from './identity/Entry'
 import { ChangePasswordForm, RedeemForm } from './identity/AccountEntry'
 import { AdminUsers } from './people/AdminUsers'
-import { AccountPage, PreferencesPage, Workbench, type AccountContext } from './workbench/Workbench'
+import { useUsersLayout, useUsersTask } from './people/users-layout'
+import type { Snapshot } from './identity/api'
+import { IconButton } from './shared/overlays'
+import { Workbench } from './workbench/Workbench'
+import { AccountPage, PreferencesPage, type AccountContext } from './identity/AccountSettings'
 import { Callout, EntryFrame, Heading, NavButton, PreferencesProvider } from './shared/ui'
 
 const Session = createContext<ReturnType<typeof useSession> | null>(null)
@@ -38,10 +42,49 @@ function Waiting() {
 }
 
 function Protected() {
-  const { state, signOut, activity, saveProfile } = useIdentity()
+  const { state } = useIdentity()
   if (state.kind === 'anonymous') return <Navigate to="/sign-in" replace />
   if (state.kind !== 'ready') return <Waiting />
-  return <Workbench key={state.generation} account={state.snapshot.account} signOut={() => { void signOut() }} activity={activity} saveProfile={saveProfile} />
+  return <SignedIn key={state.generation} snapshot={state.snapshot} />
+}
+
+// Built-in feature composition belongs at the route/session boundary, not in the shell or the split engine.
+function SignedIn({ snapshot }: { snapshot: Snapshot }) {
+  const { signOut, activity, saveProfile, profileSaving, verify, reauthenticate, adminCommand } = useIdentity()
+  const { pathname } = useLocation()
+  const { t } = useTranslation()
+  const [focused, setFocused] = useState(false)
+  const canAdmin = snapshot.account.role === 'admin'
+  const users = useUsersTask(canAdmin)
+  const layout = useUsersLayout(users.active && !!users.id, focused, () => setFocused(false))
+  const signOutGuard = useRef<(() => void) | null>(null)
+  const registerSignOutGuard = useCallback((guard: () => void) => {
+    signOutGuard.current = guard
+    return () => { if (signOutGuard.current === guard) signOutGuard.current = null }
+  }, [])
+  const requestSignOut = () => {
+    if (signOutGuard.current) signOutGuard.current()
+    else void signOut()
+  }
+  const context = { account: snapshot.account, requestSignOut, signOut, registerSignOutGuard, saveProfile, profileSaving } satisfies AccountContext
+  return <Workbench account={context.account} signOut={requestSignOut} profileSaving={profileSaving} activity={activity} focused={focused} setFocused={setFocused}
+    activeLinks={[
+      { href: '/account', label: 'account', icon: 'account', active: pathname.startsWith('/account') },
+      ...(canAdmin ? [{ href: users.href, label: 'adminNav', icon: 'users', active: users.active } as const] : []),
+    ]}
+    explorer={users.active ? { label: 'adminNavigation', heading: 'peopleAccess', links: [{ href: users.href, label: 'users', icon: 'users' }] } : {
+      label: 'accountNav', heading: 'account', links: [
+        { href: '/account', label: 'myAccount', icon: 'account', end: true },
+        { href: '/account/security', label: 'security' }, { href: '/account/preferences', label: 'preferences' },
+      ],
+    }}
+    titleActions={users.active && users.id && <IconButton icon="detail" label={t(layout.detailOpen ? 'hideUserDetails' : 'showUserDetails')}
+      aria-expanded={layout.detailOpen} aria-controls="users-detail" onClick={() => layout.show(!layout.detailOpen)} />}
+    resetTaskLayout={users.active ? layout.reset : undefined}>
+    {users.mounted && <div hidden={!users.active} className="users-task"><AdminUsers active={users.active} id={users.id} layout={layout}
+      snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} command={adminCommand} /></div>}
+    {!users.active && <div className="settings-workspace" key={pathname}><Outlet context={context} /></div>}
+  </Workbench>
 }
 
 function AccountRoute() {
@@ -49,14 +92,14 @@ function AccountRoute() {
 }
 
 function AdminRoute() {
-  const { state, verify, reauthenticate, adminCommand } = useIdentity()
+  const { state } = useIdentity()
   const { t } = useTranslation()
   if (state.kind !== 'ready') return null
   if (state.snapshot.account.role !== 'admin') return <div className="entry-result">
     <Heading focus>{t('adminUnavailable')}</Heading><Callout>{t('adminDenied')}</Callout>
     <NavButton to="/account">{t('myAccount')}</NavButton>
   </div>
-  return <AdminUsers snapshot={state.snapshot} verify={verify} reauthenticate={reauthenticate} command={adminCommand} />
+  return null // SignedIn retains the authorized Users task independently of the outlet.
 }
 
 function Entry({ action }: { action?: 'setup' | 'register' | 'recover' }) {

@@ -1,3 +1,4 @@
+import { choose, skipToEntry } from './controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -27,8 +28,8 @@ async function checkA11y(page) {
   await page.evaluate(axe.source)
   const violations = await page.evaluate(async () => (await window.axe.run({
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
-  })).violations.map(({ id }) => id))
-  if (violations.length) throw new Error('Accessibility rules: ' + violations.join(', '))
+  })).violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target.filter((selector) => typeof selector === 'string' && /^[a-z0-9 >_:().#-]+$/i.test(selector))) })))
+  if (violations.length) { console.error('Axe static selectors:', JSON.stringify(violations)); throw new Error('Accessibility rules: ' + violations.map(({ id }) => id).join(', ')) }
 }
 
 try {
@@ -81,6 +82,8 @@ try {
      && !JSON.stringify(history.state).includes(proof), input.proof))
   await checkA11y(page)
   await page.screenshot({ path: `${visual}/setup-en-light-1440x900.png` })
+  await skipToEntry(page)
+  await page.getByText('Setup proof received from your link.').waitFor()
 
   stage = 'same-document proof replacement and uncertain setup recovery'
   await page.evaluate(() => { location.hash = 'proof=invalid' })
@@ -161,20 +164,22 @@ try {
   await menu.focus()
   await page.keyboard.press('Enter')
   await page.getByRole('menuitem', { name: 'Sign out' }).waitFor()
+  await page.waitForFunction(() => !!document.activeElement?.closest('[role=menu]'))
   await page.keyboard.press('Escape')
-  assert.equal(await menu.evaluate((el) => document.activeElement === el), true)
+  await page.getByRole('menuitem', { name: 'Sign out' }).waitFor({ state: 'hidden' })
+  await page.waitForFunction(() => document.activeElement?.classList.contains('account-trigger'))
   await touch
   await page.getByRole('navigation', { name: 'Account navigation' }).getByRole('link', { name: 'Preferences' }).click()
   await page.getByRole('heading', { name: 'Preferences' }).waitFor()
   assert.equal(await page.getByRole('heading', { name: 'Preferences' }).evaluate((el) => document.activeElement === el), true)
-  await page.getByLabel('Appearance').selectOption('dark')
-  await page.getByLabel('Language').selectOption('ru')
+  await choose(page, 'Appearance', 'Dark')
+  await choose(page, 'Language', 'Русский')
   await page.getByRole('heading', { name: 'Настройки интерфейса' }).waitFor()
   assert.equal(posts.filter((url) => url.endsWith('/activity')).length, touchesBeforeKeyboard + 1)
   await page.reload()
   await page.getByRole('heading', { name: 'Настройки интерфейса' }).waitFor()
   assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, document.documentElement.dataset.mantineColorScheme]), ['ru', 'dark'])
-  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).sort()), ['ks-workbench:appearance', 'ks-workbench:language'])
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).sort()), ['ks-workbench:appearance', 'ks-workbench:language', 'ks-workbench:shell-explorer', 'ks-workbench:users-detail'])
   assert.equal(await page.evaluate(() => sessionStorage.length), 0)
   await checkA11y(page)
   await page.screenshot({ path: `${visual}/preferences-ru-dark-1440x900.png` })
@@ -205,8 +210,9 @@ try {
   await page.screenshot({ path: `${visual}/account-ru-dark-zoom200.png` })
   await zoom(1)
   await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('.title-actions').getByRole('button', { name: 'Показать навигацию' }).click()
   await page.getByRole('navigation', { name: 'Разделы учётной записи' }).getByRole('link', { name: 'Настройки интерфейса' }).click()
-  await page.getByLabel('Оформление').selectOption('light')
+  await choose(page, 'Оформление', 'Светлое')
   await checkLayout(page)
   await checkA11y(page)
   await page.screenshot({ path: `${visual}/preferences-ru-light-390x844.png` })
@@ -217,6 +223,7 @@ try {
   await peer.goto(`${origin}/account`)
   await peer.getByRole('heading', { name: 'Моя учётная запись' }).waitFor()
   await page.bringToFront()
+  await page.locator('.title-actions').getByRole('button', { name: 'Показать навигацию' }).click()
   await page.getByRole('navigation', { name: 'Разделы учётной записи' }).getByRole('link', { name: 'Моя учётная запись' }).click()
   await page.route('**/api/identity/logout', (route) => route.abort('failed'))
   await page.getByRole('button', { name: 'Выйти', exact: true }).click()
@@ -225,8 +232,11 @@ try {
   await page.unroute('**/api/identity/logout')
   await page.getByRole('button', { name: 'Повторить попытку' }).click()
   await page.getByRole('heading', { name: 'Моя учётная запись' }).waitFor()
+  const savedOnExit = 'saved-on-exit@example.test'
+  await page.locator('input[name=contact_email]').fill(savedOnExit)
   const logout = page.waitForResponse((response) => response.url().endsWith('/identity/logout'))
   await page.getByRole('button', { name: 'Выйти', exact: true }).click()
+  await page.getByRole('button', { name: 'Сохранить и выйти', exact: true }).click()
   assert.equal((await logout).status(), 204)
   await page.getByText('Вы вышли из учётной записи в этом браузере.').waitFor()
   await peer.bringToFront()
@@ -238,6 +248,7 @@ try {
   await page.bringToFront()
   await signIn(input.password, 200)
   await page.getByRole('heading', { name: 'Моя учётная запись' }).waitFor()
+  assert.equal(await page.locator('input[name=contact_email]').inputValue(), savedOnExit)
   process.stdout.write('expire-session\n')
   assert.equal((await messages.next()).value, 'expired')
   // Remain in the current document: a passive authorization read must remove expired UI.
@@ -273,17 +284,28 @@ try {
     const channel = new BroadcastChannel('ks-workbench-session')
     window.seenChange = new Promise((resolve) => { channel.onmessage = () => { channel.close(); resolve(true) } })
   })
+  await winner.bringToFront()
   await winner.getByRole('textbox', { name: 'Имя пользователя' }).fill(user)
   await winner.locator('input[name=password]').fill(input.password)
   await winner.getByRole('button', { name: 'Вход', exact: true }).click()
   await winner.getByRole('heading', { name: 'Моя учётная запись' }).waitFor()
   assert.equal(await page.evaluate(() => window.seenChange), true)
+  // Prove reconciliation without relying on a foreground-triggered session read.
+  stage = 'server confirmation after a cross-tab rejected sign-in'
+  const delivered = page.waitForResponse((response) => response.url() === `${origin}/api/identity/login`
+    && response.status() === 401, { timeout: 15_000 })
+  const reconciled = page.waitForResponse((response) => response.url() === `${origin}/api/identity/account`
+    && response.request().method() === 'GET', { timeout: 15_000 })
   releaseRoute()
-  await page.locator('.canonical-login').waitFor({ state: 'attached' })
+  const [, accountResponse] = await Promise.all([delivered, reconciled])
+  assert.equal(accountResponse.status(), 200)
   await page.bringToFront()
   await page.getByRole('heading', { name: 'Моя учётная запись' }).waitFor()
   await winner.close()
-  await page.getByRole('button', { name: 'Выйти', exact: true }).click()
+  await page.locator('input[name=display_name]').fill('Discarded synthetic profile draft')
+  await page.locator('.account-trigger').click()
+  await page.getByRole('menuitem', { name: 'Выйти', exact: true }).click()
+  await page.getByRole('button', { name: 'Отменить изменения и выйти', exact: true }).click()
   await page.getByRole('heading', { name: 'Вход', exact: true }).waitFor()
 
   stage = 'accepted login without an established browser session'
@@ -303,7 +325,8 @@ try {
 } catch (error) {
   // Report only a fixed stage and axe rule IDs; errors can contain selectors, payloads or proof-bearing URLs.
   const ruleIds = /^Accessibility rules: [a-z0-9,-]+$/.test(error?.message ?? '') ? ` (${error.message})` : ''
-  console.error(`FAIL Workbench browser workflow: ${stage}${ruleIds}`)
+  const testLine = String(error?.stack ?? '').match(/(?:workbench|admin-users|users-workbench|profile|account-entry|controls)\.mjs:\d+/)?.[0]
+  console.error(`FAIL Workbench browser workflow: ${stage}${ruleIds}${testLine ? ` [${testLine}]` : ''}`)
   process.exitCode = 1
 } finally {
   await context?.close()

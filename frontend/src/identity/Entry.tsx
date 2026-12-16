@@ -4,7 +4,8 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { identity, IdentityError, newOperationId, validLogin, type Credentials } from './api'
 import { clearProof, clearReceipt, readProof, readReceipt, saveReceipt, subscribeProof, validProof } from './bootstrap'
-import { Callout, Heading, NavButton } from '../shared/ui'
+import { Callout, NavButton, TaskHeading, Heading } from '../shared/ui'
+import { fieldSize, passwordClasses, textClasses } from '../shared/controls'
 import type { Message } from '../shared/locale'
 import type { Notice } from './session'
 
@@ -21,7 +22,7 @@ export function useAttempt() {
     timer.current = window.setTimeout(() => setBackoff(false), seconds * 1000)
   }
   async function run(work: () => Promise<void>, onError: (error: IdentityError) => void) {
-    if (inFlight.current || backoff) return
+    if (inFlight.current || backoff) return false
     inFlight.current = true
     setFailure(undefined)
     setBusy(true)
@@ -36,12 +37,10 @@ export function useAttempt() {
       inFlight.current = false
       setBusy(false)
     }
+    return true
   }
   return { busy, backoff, failure, setFailure, run }
 }
-
-export const textClasses = { input: 'field-input', label: 'field-label', required: 'field-required', description: 'field-description', error: 'field-error' }
-export const passwordClasses = { ...textClasses, innerInput: 'password-inner', visibilityToggle: 'visibility-toggle' }
 
 export function SignIn({ signIn, notice }: { signIn: (value: Credentials) => Promise<void>; notice?: Notice }) {
   const { t } = useTranslation()
@@ -58,11 +57,11 @@ export function SignIn({ signIn, notice }: { signIn: (value: Credentials) => Pro
     })
   }
   return <>
-    <header className="task-heading"><Heading focus>{t('signIn')}</Heading><p>{t('signInIntro')}</p></header>
+    <TaskHeading title={t('signIn')} description={t('signInIntro')} />
     {notice && <Callout kind={notice === 'sessionNotEstablished' || notice === 'passwordChangeUnconfirmed' ? 'error' : 'notice'}>{t(notice)}</Callout>}
     <form method="post" className="entry-form" aria-busy={attempt.busy} onSubmit={(event) => { void submit(event) }}>
-      <TextInput classNames={textClasses} label={t('username')} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required readOnly={attempt.busy} />
-      <PasswordInput classNames={passwordClasses} label={t('password')} name="password" autoComplete="current-password" required readOnly={attempt.busy}
+      <TextInput size={fieldSize} classNames={textClasses} label={t('username')} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required readOnly={attempt.busy} />
+      <PasswordInput size={fieldSize} classNames={passwordClasses} label={t('password')} name="password" autoComplete="current-password" required readOnly={attempt.busy}
         visibilityToggleFocusable visibilityToggleButtonProps={{ 'aria-label': t('togglePassword') }} />
       {attempt.failure && <Callout>{t(attempt.failure.key, { seconds: attempt.failure.seconds })}</Callout>}
       <Button className="button primary" type="submit" disabled={attempt.busy || attempt.backoff}>
@@ -144,15 +143,15 @@ export function SetupForm() {
   </div>
   const error = (field: string) => errors[field] ? t(errors[field]) : undefined
   return <>
-    <header className="task-heading"><Heading focus>{t('setup')}</Heading><p>{t('setupIntro')}</p></header>
+    <TaskHeading title={t('setup')} description={t('setupIntro')} />
     <form method="post" className="entry-form" aria-busy={attempt.busy} onSubmit={(event) => { void submit(event) }}>
       {linkProof ? <Callout kind="notice">{t('proofReceived')}</Callout> :
-        <TextInput classNames={textClasses} type="password" autoComplete="off" label={t('proof')} name="proof" description={t('proofHelp')} error={error('proof')} required readOnly={attempt.busy} />}
-      <TextInput classNames={textClasses} label={t('username')} description={t('usernameHelp')} error={error('username')}
+        <TextInput size={fieldSize} classNames={textClasses} type="password" autoComplete="off" label={t('proof')} name="proof" description={t('proofHelp')} error={error('proof')} required readOnly={attempt.busy} />}
+      <TextInput size={fieldSize} classNames={textClasses} label={t('username')} description={t('usernameHelp')} error={error('username')}
         name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required readOnly={attempt.busy} />
-      <PasswordInput classNames={passwordClasses} label={t('password')} description={t('passwordHelp')} error={error('password')}
+      <PasswordInput size={fieldSize} classNames={passwordClasses} label={t('password')} description={t('passwordHelp')} error={error('password')}
         name="password" autoComplete="new-password" required readOnly={attempt.busy} visibilityToggleFocusable visibilityToggleButtonProps={{ 'aria-label': t('togglePassword') }} />
-      <PasswordInput classNames={passwordClasses} label={t('confirmPassword')} error={error('confirm')} name="confirm" autoComplete="new-password"
+      <PasswordInput size={fieldSize} classNames={passwordClasses} label={t('confirmPassword')} error={error('confirm')} name="confirm" autoComplete="new-password"
         required readOnly={attempt.busy} visibilityToggleFocusable visibilityToggleButtonProps={{ 'aria-label': t('toggleConfirm') }} />
       {attempt.failure && <Callout>{t(attempt.failure.key, { seconds: attempt.failure.seconds })}</Callout>}
       <Button className="button primary" type="submit" disabled={attempt.busy || attempt.backoff}>{t(attempt.busy ? 'creating' : 'createAdmin')}</Button>

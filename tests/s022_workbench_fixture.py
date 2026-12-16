@@ -58,6 +58,17 @@ async def run():
                             raise RuntimeError("expected one session to expire")
                     child.stdin.write(b"expired\n")
                     await child.stdin.drain()
+                elif line == b"seed-workbench-users\n":
+                    # No credentials or application fixture routes; these accounts only exercise
+                    # the real paginated directory in this already verified disposable database.
+                    async with engine.begin() as conn:
+                        await conn.execute(text("""
+                            INSERT INTO identity_account (id, login, platform_role)
+                            SELECT gen_random_uuid(), 'spatial-member-' || lpad(n::text, 2, '0'), 'user'
+                            FROM generate_series(1, 26) AS n
+                        """))
+                    child.stdin.write(b'{"added":26}\n')
+                    await child.stdin.drain()
                 elif line == b"expire-admin-freshness\n":
                     # Test-only fault; the real password and reauthentication service are used in the browser.
                     async with engine.begin() as conn:
