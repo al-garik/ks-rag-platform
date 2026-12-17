@@ -20,11 +20,15 @@ export async function verifyAdminTeams({ origin, page, peer, context, username, 
   const direct = (route, body, token) => page.request.post(api + route, { data: body,
     headers: { Origin: origin, 'X-KSRAG-Request': 'identity', 'X-KSRAG-CSRF': token } })
   const cmd = async (label, name) => { await teamMenu(name).click(); await menuItem(label).click() }
-  const fillName = (value) => page.getByLabel('Team name', { exact: true }).fill(value)
+  const fillName = (value) => page.getByRole('dialog').locator('input[name=name]').fill(value)
   const search = async (label, value) => {
     const field = page.getByRole('textbox', { name: label }); await field.fill(value); await field.press('Enter')
   }
-  const expectFocus = async (locator) => assert.equal(await locator.evaluate((node) => node === document.activeElement), true)
+  const expectFocus = async (locator) => {
+    const node = await locator.elementHandle()
+    try { await page.waitForFunction((node) => node === document.activeElement, node, { timeout: 2500 }) }
+    finally { await node.dispose() }
+  }
   const before = await page.evaluate(() => JSON.stringify(localStorage))
   stage('Teams deep link: ordinary role denied; admin explorer entry')
   await peer.goto(url)
@@ -36,6 +40,7 @@ export async function verifyAdminTeams({ origin, page, peer, context, username, 
   await choose(page, 'Язык', 'English')
   await choose(page, 'Appearance', 'Light')
   await page.getByRole('link', { name: 'Admin', exact: true }).click()
+  await heading('Users').waitFor()
   if (!await page.getByRole('link', { name: 'Teams', exact: true }).isVisible()) await button('Show explorer').click()
   await page.getByRole('link', { name: 'Teams', exact: true }).click()
   await heading('Teams').waitFor()
@@ -110,7 +115,7 @@ export async function verifyAdminTeams({ origin, page, peer, context, username, 
   await page.keyboard.press('Escape')
   await dialog('Rename team').getByText(/Discard this input/).waitFor()
   await within('Rename team', 'Stay').click()
-  assert.equal(await page.getByLabel('Team name', { exact: true }).inputValue(), 'Operations draft')
+  assert.equal(await page.getByRole('dialog').locator('input[name=name]').inputValue(), 'Operations draft')
   await page.evaluate(() => history.back())
   await dialog('Rename team').getByText(/Discard this input/).waitFor()
   await within('Rename team', 'Discard changes').click()
@@ -130,7 +135,7 @@ export async function verifyAdminTeams({ origin, page, peer, context, username, 
   assert.equal((await direct(`${teamARoute}/commands/rename`, { version: current.version, name: 'Operations concurrent' }, await csrf())).status(), 204)
   await within('Rename team').click()
   await dialog('Rename team').getByText(/The team or its membership changed/).waitFor()
-  assert.equal(await page.getByLabel('Team name', { exact: true }).inputValue(), 'Operations rejected stale draft')
+  assert.equal(await page.getByRole('dialog').locator('input[name=name]').inputValue(), 'Operations rejected stale draft')
   await within('Rename team', 'Close and refresh').click(); await heading('Operations concurrent').waitFor()
   await cmd('Rename team', 'Operations concurrent'); await fillName('Operations confirmed by read')
   let committed = false
@@ -146,12 +151,17 @@ export async function verifyAdminTeams({ origin, page, peer, context, username, 
   await within('Rename team', 'Close and refresh').click(); await heading('Operations confirmed by read').waitFor()
 
   stage('Teams disable, retained members, removal while disabled and re-enable')
-  const finalName = 'Operations confirmed by read'
+  let finalName = 'Operations confirmed by read'
   await cmd('Disable team', finalName)
   await dialog('Disable team').getByText(/Pending invitations/).waitFor()
   await checkA11y(page)
   await within('Disable team').click()
   await workbenchToast('Team disabled.').waitFor()
+  await page.getByText(/The roster is retained/).waitFor()
+  await cmd('Rename team', finalName)
+  finalName = 'Operations renamed while disabled'
+  await fillName(finalName); await within('Rename team').click()
+  await heading(finalName).waitFor()
   await page.getByText(/The roster is retained/).waitFor()
   assert.equal(await button('Add member').isDisabled(), true)
   await memberActions.click(); await menuItem('Remove member').click(); await within('Remove member').click()
@@ -170,10 +180,9 @@ export async function verifyAdminTeams({ origin, page, peer, context, username, 
   await page.getByRole('heading', { name: 'Команды', exact: true, level: 1 }).waitFor()
   await page.setViewportSize({ width: 390, height: 844 })
   await teamLink(finalName).click(); await heading(finalName).waitFor()
-  await page.getByRole('button', { name: 'Развернуть рабочую область' }).waitFor().catch(() => undefined)
-  await page.locator('.title-actions').getByRole('button').nth(1).click()
+  await button('Развернуть рабочую область').click()
   await heading(finalName).waitFor()
-  await page.locator('.title-actions').getByRole('button').nth(1).click()
+  await button('Восстановить компоновку').click()
   await checkLayout(page); await checkA11y(page); await screenshot('roster-ru-dark-390x844')
   await page.getByRole('link', { name: 'К списку команд' }).click()
   await checkLayout(page); await checkA11y(page); await screenshot('directory-ru-dark-390x844')

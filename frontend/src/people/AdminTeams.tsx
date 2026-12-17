@@ -149,8 +149,8 @@ function TeamRoster({ active, id, snapshot, verify, revision, refresh, edit, hea
             onClick={(event) => edit({ kind: 'add', team, source: event.currentTarget })}>{t('addMember')}</Button>
         </div>
       </div>
-      <div className="team-history" id="team-history" hidden={!historyOpen}>
-        <h3>{t('recentTeamChanges')}</h3>
+      <div className="team-history" id="team-history" role="region" aria-labelledby="team-history-title" tabIndex={0} hidden={!historyOpen}>
+        <h3 id="team-history-title">{t('recentTeamChanges')}</h3>
         {value.audit.length ? <ul>{value.audit.map((event) => <li key={event.id}>
           <strong>{t(auditLabel[event.action]).replace(/\.$/, '')}{event.member && <>: <bdi>{event.member}</bdi></>}</strong>
           <span><bdi>{event.actor}</bdi> · <time dateTime={event.at}>{new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(event.at))}</time></span>

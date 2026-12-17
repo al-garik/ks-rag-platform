@@ -104,11 +104,12 @@ function AccountRoute() {
 }
 
 function AdminRoute() {
+  const { pathname } = useLocation()
   const { state } = useIdentity()
   const { t } = useTranslation()
   if (state.kind !== 'ready') return null
   if (state.snapshot.account.role !== 'admin') return <div className="entry-result">
-    <Heading focus>{t('adminUnavailable')}</Heading><Callout>{t('adminDenied')}</Callout>
+    <Heading focus>{t('adminUnavailable')}</Heading><Callout>{t(pathname.startsWith(teamsRoute) ? 'teamsDenied' : 'adminDenied')}</Callout>
     <NavButton to="/account">{t('myAccount')}</NavButton>
   </div>
   return null // SignedIn retains the authorized admin tasks independently of the outlet.

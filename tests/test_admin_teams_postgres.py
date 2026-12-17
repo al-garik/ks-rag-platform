@@ -4,9 +4,11 @@ import asyncio
 import json
 import shutil
 import uuid
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from backend.app import migrate
 from backend.app.identity import crypto
@@ -93,8 +95,11 @@ def test_teams_lifecycle_persistence_and_audit(target, caplog):
             assert (await change(admin, csrf, team, 'add', 3, member=str(actor))).status_code == 409
             with pytest.raises(Denied):
                 await entry.issue_invitation(key(admin), csrf, role='user', team=team)
-            assert (await change(admin, csrf, team, 'remove', 3, member=str(person))).status_code == 204
-            assert (await change(admin, csrf, team, 'enable', 4)).status_code == 204
+            assert (await change(admin, csrf, team, 'rename', 3, name='Disabled Север')).status_code == 204
+            renamed = (await detail(admin, team))['team']
+            assert (renamed['active'], renamed['name'], renamed['member_count']) == (False, 'Disabled Север', 1)
+            assert (await change(admin, csrf, team, 'remove', 4, member=str(person))).status_code == 204
+            assert (await change(admin, csrf, team, 'enable', 5)).status_code == 204
             assert (await post(guest, '/register', {'login': 'not-revived', 'password': PASSWORD, 'proof': invite.proof})).status_code == 400
             assert await sql(service, 'SELECT closed_as FROM identity_entry_proof WHERE id=:id', {'id': invite.id}) == [('revoked',)]
             assert (await roster(admin, csrf, team))['people'] == [] and (await guest.get(PREFIX+'/account')).status_code == 200
@@ -103,7 +108,7 @@ def test_teams_lifecycle_persistence_and_audit(target, caplog):
                 WHERE installation_id=:installation AND team_id=:team AND reason='admin-request' ORDER BY id""",
                 {'installation': installation, 'team': team}) == [(actor, team, member, event, 'committed') for event, member in [
                     ('team-create', None), ('member-add', person), ('team-rename', None), ('team-disable', None),
-                    ('member-remove', person), ('team-enable', None)]]
+                    ('team-rename', None), ('member-remove', person), ('team-enable', None)]]
             final = await detail(admin, team)
             assert final['audit'][1]['member'] == 'invited-01'
             assert all(item['actor'] == 'admin-01' and item['at'] for item in final['audit'])
@@ -338,4 +343,98 @@ def test_upgrade_from_accepted_revision_keeps_real_accounts_team_memberships_ses
             assert (await detail(admin, team))['team']['version'] == '1'
             assert [p['login'] for p in (await roster(admin, csrf, team))['people']] == ['admin-01', 'before-upgrade']
             assert await sql(service, "SELECT action FROM identity_audit WHERE proof_id=:id ORDER BY id", {'id': invite.id}) == [('invite-issue',), ('invite-redeem',)]
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('route, authorized_status', [('creation', 201), ('missing', 404), ('disabled', 409)])
+@pytest.mark.parametrize('ordering', ['logout-first', 'handoff-first', 'expiry-suspends-send'])
+def test_team_projection_and_receipt_handoff_obeys_current_authority(target, monkeypatch, route, authorized_status, ordering):
+    async def run():
+        async with rig(target) as (service, admin, app):
+            await initialized(service, admin)
+            actor, csrf = await sign_in(admin)
+            team = await create(admin, csrf, 'Baseline handoff team')
+            if route == 'disabled':
+                assert (await change(admin, csrf, team, 'disable', 0)).status_code == 204
+            elif route == 'missing':
+                team = uuid.uuid4()
+            observe = service.observe
+            entered, release, cancelled = asyncio.Event(), asyncio.Event(), asyncio.Event()
+            guarded_status = None
+            delivered = []
+            session_key = key(admin)
+
+            async def delay(key, handoff, *, read=None):
+                if ordering == 'logout-first':
+                    entered.set()
+                    await release.wait()
+                elif ordering == 'expiry-suspends-send':
+                    # Start current with a session deadline shorter than the ordinary 50 ms fuse.
+                    now = (await sql(service, 'SELECT clock_timestamp()'))[0][0]
+                    await sql(service, 'UPDATE identity_session SET idle_until=:idle WHERE digest=:key',
+                              {'key': session_key, 'idle': now + timedelta(milliseconds=35)})
+
+                    async def sampled_clock(_connection):
+                        return now
+
+                    monkeypatch.setattr(service, 'database_time', sampled_clock)
+                return await observe(key, handoff, read=read)
+
+            monkeypatch.setattr(service, 'observe', delay)
+            async with service.engine.connect() as competitor:
+                await competitor.execute(text('SELECT 1'))
+                await competitor.commit()
+
+                async def instrument(scope, receive, send):
+                    async def at_server(message):
+                        nonlocal guarded_status
+                        if message['type'] == 'http.response.start':
+                            guarded_status = message['status']
+                            if ordering == 'expiry-suspends-send' and guarded_status == authorized_status:
+                                try:
+                                    await release.wait()
+                                except asyncio.CancelledError:
+                                    cancelled.set()
+                                    raise
+                        if message['type'] == 'http.response.body' and guarded_status == authorized_status:
+                            # Check that a distinct live database transaction cannot get the
+                            # presenting account's lock at the actual ASGI body handoff.
+                            with pytest.raises(DBAPIError) as error:
+                                await competitor.execute(text('SELECT id FROM identity_account WHERE id=:id FOR UPDATE NOWAIT'), {'id': actor})
+                            assert error.value.orig.sqlstate == '55P03'
+                            await competitor.rollback()
+                            delivered.append(guarded_status)
+                        await send(message)
+                    await app(scope, receive, at_server)
+
+                async with client(instrument) as request:
+                    request.cookies.set(COOKIE, admin.cookies[COOKIE], domain='127.0.0.1')
+                    operation = (post(request, URL, {'name': 'Committed before handoff'}, csrf=csrf) if route == 'creation' else
+                                 post(request, f'{URL}/{team}/candidates', PEOPLE, csrf=csrf) if route == 'disabled' else
+                                 request.get(f'{PREFIX}{URL}/{team}'))
+                    pending = asyncio.create_task(operation)
+                    if ordering == 'logout-first':
+                        try:
+                            await asyncio.wait_for(entered.wait(), 2)
+                            assert (await post(admin, '/logout', {}, csrf=csrf)).status_code == 204
+                        finally:
+                            release.set()
+                    result = await pending
+                    if ordering == 'logout-first':
+                        assert result.status_code == 401 and result.json() == {'status': 'not-authenticated'}
+                    elif ordering == 'handoff-first':
+                        assert result.status_code == authorized_status and delivered == [authorized_status]
+                        assert (await post(admin, '/logout', {}, csrf=csrf)).status_code == 204
+                    else:
+                        assert cancelled.is_set()
+                        assert result.status_code == 503 and result.json() == {'status': 'temporarily-unavailable'}
+                    assert delivered == ([authorized_status] if ordering == 'handoff-first' else [])
+            if route == 'creation':
+                rows = await sql(service, """
+                    SELECT t.id, a.actor_id FROM identity_team t JOIN identity_audit a ON a.team_id=t.id
+                    WHERE t.name='Committed before handoff' AND a.action='team-create'
+                """)
+                assert len(rows) == 1 and rows[0].actor_id == actor
+                if ordering == 'handoff-first':
+                    assert result.json() == {'id': str(rows[0].id)}
     asyncio.run(run())

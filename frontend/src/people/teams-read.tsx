@@ -17,7 +17,7 @@ export function useTeamRead<T>(load: (signal: AbortSignal) => Promise<T>, verify
       if (controller.signal.aborted) return
       const kind = error instanceof IdentityError ? error.kind : 'unavailable'
       const denied = kind === 'unauthenticated' || kind === 'invalid'
-      const failure = denied ? 'adminDenied' : kind === 'missing' ? 'teamMissing' : kind === 'team-changed' ? 'teamChanged' : 'teamsReadFailed'
+      const failure = denied ? 'teamsDenied' : kind === 'missing' ? 'teamMissing' : kind === 'team-changed' ? 'teamChanged' : 'teamsReadFailed'
       setResult({ load, revision, failure })
       if (denied) void verify()
     })
@@ -73,7 +73,7 @@ export function TeamReadState({ loading, failure, empty, retry }: { loading: boo
   const { t } = useTranslation()
   return failure ? <div className="teams-read-failure">
     <Callout>{t(failure)}</Callout>
-    {failure !== 'teamMissing' && failure !== 'adminDenied' && failure !== 'teamChanged' &&
+    {failure !== 'teamMissing' && failure !== 'teamsDenied' && failure !== 'teamChanged' &&
       <Button className="button secondary" onClick={retry}>{t('retry')}</Button>}
   </div> : <p className="teams-empty" role="status">{t(loading ? 'teamsLoading' : empty)}</p>
 }

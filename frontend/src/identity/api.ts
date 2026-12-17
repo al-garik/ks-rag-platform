@@ -152,6 +152,8 @@ async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activ
     if (response.status === expected) return response
     if (response.status === 401) throw new IdentityError(action === 'login' || action === 'reauthenticate' ? 'credentials' : 'unauthenticated')
     if (response.status === 429) {
+      // Creation may have committed before its separate receipt handoff was throttled.
+      if (action === 'admin/teams') throw new IdentityError('unavailable')
       const retry = Number(response.headers.get('Retry-After'))
       throw new IdentityError('throttled', Number.isInteger(retry) && retry > 0 && retry <= 300 ? retry : 1)
     }

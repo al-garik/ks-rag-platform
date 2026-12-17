@@ -45,11 +45,20 @@ class IdentityHeaders:
 class AccountResponse(Response):
     """Authorize through the final, small ASGI response handoff, not route return."""
 
-    def __init__(self, identity, key, *, read=None):
+    def __init__(self, identity, key, *, read=None, status=200):
         super().__init__()
         self.identity = identity
         self.key = key
         self.read = read
+        self.status = status
+
+    async def read_with_status(self, connection, install, actor):
+        try:
+            return self.status, await self.read(connection, install, actor)
+        except teams.UnknownTeam:
+            return 404, {"status": "team-not-found"}
+        except teams.TeamChanged:
+            return 409, {"status": "team-changed"}
 
     async def __call__(self, scope, receive, send):
         started = complete = False
@@ -68,7 +77,8 @@ class AccountResponse(Response):
                     complete = True
 
             async with asyncio.timeout(max(0, deadline - monotonic())):
-                await JSONResponse(value if self.read else projection(value), headers=SAFE_HEADERS)(scope, receive, guarded_send)
+                status, payload = value if self.read else (200, projection(value))
+                await JSONResponse(payload, status_code=status, headers=SAFE_HEADERS)(scope, receive, guarded_send)
 
         if self.identity.inflight >= MAX_INFLIGHT:
             return await failure(429, "try-again", retry=1)(scope, receive, send)
@@ -77,17 +87,13 @@ class AccountResponse(Response):
             if self.read is None:
                 await self.identity.service.observe(self.key, handoff)
             else:
-                await self.identity.service.observe(self.key, handoff, read=self.read)
+                await self.identity.service.observe(self.key, handoff, read=self.read_with_status)
         except NotAuthenticated:
             await failure(401, "not-authenticated")(scope, receive, send)
         except Denied:
             await failure(403, "invalid-request")(scope, receive, send)
         except admin.UnknownAccount:
             await failure(404, "user-not-found")(scope, receive, send)
-        except teams.UnknownTeam:
-            await failure(404, "team-not-found")(scope, receive, send)
-        except teams.TeamChanged:
-            await failure(409, "team-changed")(scope, receive, send)
         except (crypto.Unavailable, OSError):
             if complete:
                 # Already handed to the server under ordered authority. A
@@ -165,6 +171,12 @@ def read_version(value):
     if not (0 < len(value) <= 19 and value.isascii() and value.isdecimal() and str(int(value)) == value):
         raise crypto.Invalid
     return value
+
+
+async def team_receipt(_connection, _install, actor, *, payload):
+    # The command committed before this read; only current admin authority may receive its result.
+    admin.AdminUsers.require_admin(actor)
+    return payload
 
 
 async def dispatch(request: Request, action: str, *, user_id: str | None = None,
@@ -252,7 +264,7 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
         if action == "team-create":
             values = await read_json(request, {"name"})
             team = await identity.teams.create(key, csrf, teams.team_name(values["name"]))
-            return JSONResponse({"id": str(team)}, status_code=201, headers=SAFE_HEADERS)
+            return AccountResponse(identity, key, status=201, read=partial(team_receipt, payload={"id": str(team)}))
         if action == "team-command":
             if team_command not in teams.ACTIONS:
                 raise crypto.Invalid
@@ -302,11 +314,11 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
     except admin.AccountChanged:
         return failure(409, "account-changed")
     except teams.UnknownTeam:
-        return failure(404, "team-not-found")
+        return AccountResponse(identity, key, status=404, read=partial(team_receipt, payload={"status": "team-not-found"}))
     except teams.TeamChanged:
-        return failure(409, "team-changed")
+        return AccountResponse(identity, key, status=409, read=partial(team_receipt, payload={"status": "team-changed"}))
     except teams.IneligibleMember:
-        return failure(409, "member-ineligible")
+        return AccountResponse(identity, key, status=409, read=partial(team_receipt, payload={"status": "member-ineligible"}))
     except admin.LastAdministrator:
         return failure(409, "last-administrator")
     except Denied:
