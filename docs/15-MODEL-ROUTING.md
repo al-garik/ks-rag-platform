@@ -18,9 +18,9 @@ Use this profile when Freehand hosts the primary task. Routine implementation an
 | Technical Researcher / Quality Engineer | `gpt-6-luna` | Bounded routine research; mandatory independent Quality review in a fresh session. |
 | Test Runner | `gpt-5.6-luna` | Prescribed test execution and observations; cannot accept its own work. |
 | UX Reviewer | `gpt-6.2-sol` | Fresh rendered UX review for user-facing work. |
-| Principal Reviewer | `gpt-6.3-astra` | Mandatory critical-gate review in a fresh session, separate from Lead and Quality review. |
+| Principal Reviewer | `gpt-6.3-astra` | Mandatory critical-gate review in a fresh session, separate from Lead and Quality review. For assigned UI work also apply the focused product-design challenge below. |
 
-The Lead reconciles all session evidence and resolves findings. Keep the existing task scope, acceptance and stop gates; this profile changes only harness/model routing.
+The Lead reconciles all session evidence and resolves findings. For Freehand UI review briefs, include the [UI acceptance contract and focused Principal product-design challenge](execution/UI-ACCEPTANCE.md#focused-principal-uiproduct-design-challenge). The UX Reviewer operates the actual journeys and applicable W01–W09 checks; the Principal, when assigned UI scope, additionally challenges the composition, hierarchy, data representation, discoverability, coherence and user task sequence on the rendered result. Preserve separate verdicts, existing independent-review and owner gates, and bounded review scope. Do not turn every minor UI change into a new Principal assignment.
 
 One primary Lead Engineer owns the entire current increment: product understanding, architecture, coding, integration and evidence. Proposed starting primary: `gpt-6.2-sol` medium; high only for genuinely complex work after explicit selection. This is a trial configuration, not evidence that a specific model fixes prior failures. Measure actual quality, latency, tokens and rework. Product agents are unrelated.
 
