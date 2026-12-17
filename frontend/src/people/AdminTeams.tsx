@@ -93,7 +93,9 @@ function TeamDirectory({ active, snapshot, verify, revision, refresh, edit, head
       <h1 ref={active ? heading : undefined} tabIndex={-1}>{t('teams')}</h1>
       <Button className="button primary" leftSection={<Icon name="plus" />} onClick={(event) => edit({ kind: 'create', source: event.currentTarget })}>{t('createTeam')}</Button>
     </header>
-    <div className="teams-toolbar"><TeamSearch label="searchTeams" pages={pages} /></div>
+    <div className="teams-toolbar"><TeamSearch label="searchTeams" pages={pages} />
+      <TeamPaging label="teamPages" pages={pages} next={value?.next ?? null} loading={loading} beforePage={() => setMenu(undefined)} />
+    </div>
     <div className="teams-table-scroll" ref={pages.scroll} role="region" aria-label={t('teamDirectory')} tabIndex={0} aria-busy={loading}>
       {value?.teams.length ? <table className="teams-table teams-directory">
         <thead><tr><th scope="col">{t('teamName')}</th><th scope="col">{t('teamState')}</th>
@@ -108,7 +110,6 @@ function TeamDirectory({ active, snapshot, verify, revision, refresh, edit, head
         </CommandRow>)}</tbody>
       </table> : <TeamReadState loading={loading} failure={failure} empty={pages.search ? 'noMatchingTeams' : 'noTeams'} retry={refresh} />}
     </div>
-    <TeamPaging label="teamPages" pages={pages} next={value?.next ?? null} loading={loading} beforePage={() => setMenu(undefined)} />
   </section>
 }
 
@@ -171,7 +172,9 @@ function Members({ active, id, snapshot, verify, revision, refresh, edit, team, 
   useLayoutEffect(() => { if (!active || !allowed) setMenu(undefined) }, [active, allowed])
   if (!team) return null
   return <>
-    <div className="teams-toolbar"><TeamSearch label="searchMembers" pages={pages} /></div>
+    <div className="teams-toolbar"><TeamSearch label="searchMembers" pages={pages} />
+      <TeamPaging label="memberPages" pages={pages} next={value?.next ?? null} loading={loading} beforePage={() => setMenu(undefined)} />
+    </div>
     <div className="teams-table-scroll" ref={pages.scroll} role="region" aria-label={t('members')} tabIndex={0} aria-busy={loading}>
       {value?.people.length ? <table className="teams-table team-members">
         <thead><tr><th scope="col">{t('userColumn')}</th><th scope="col">{t('accountState')}</th><th scope="col"><span className="sr-only">{t('actionsColumn')}</span></th></tr></thead>
@@ -182,7 +185,6 @@ function Members({ active, id, snapshot, verify, revision, refresh, edit, team, 
         </CommandRow>)}</tbody>
       </table> : <TeamReadState loading={loading} failure={failure} empty={pages.search ? 'noMatchingMembers' : 'noMembers'} retry={refresh} />}
     </div>
-    <TeamPaging label="memberPages" pages={pages} next={value?.next ?? null} loading={loading} beforePage={() => setMenu(undefined)} />
   </>
 }
 
