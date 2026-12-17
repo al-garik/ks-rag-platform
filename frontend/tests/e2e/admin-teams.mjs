@@ -19,7 +19,14 @@ export async function verifyAdminTeams({ origin, page, peer, context, username, 
   const csrf = async () => (await (await page.request.get(`${api}/account`)).json()).session.csrf
   const direct = (route, body, token) => page.request.post(api + route, { data: body,
     headers: { Origin: origin, 'X-KSRAG-Request': 'identity', 'X-KSRAG-CSRF': token } })
-  const cmd = async (label, name) => { await teamMenu(name).click(); await menuItem(label).click() }
+  const cmd = async (label, name) => {
+    stage(`Teams command: ${label} for ${name}`)
+    const roster = page.getByRole('region', { name: 'Team roster', exact: true })
+    const trigger = new URL(page.url()).pathname === '/admin/teams'
+      ? teamMenu(name) : roster.getByRole('button', { name: `Actions for team ${name}`, exact: true })
+    await trigger.click()
+    await menuItem(label).click()
+  }
   const fillName = (value) => page.getByRole('dialog').locator('input[name=name]').fill(value)
   const search = async (label, value) => {
     const field = page.getByRole('textbox', { name: label }); await field.fill(value); await field.press('Enter')
@@ -114,7 +121,7 @@ export async function verifyAdminTeams({ origin, page, peer, context, username, 
   await fillName('Operations draft')
   await page.keyboard.press('Escape')
   await dialog('Rename team').getByText(/Discard this input/).waitFor()
-  await within('Rename team', 'Stay').click()
+  await within('Rename team', 'Stay here').click()
   assert.equal(await page.getByRole('dialog').locator('input[name=name]').inputValue(), 'Operations draft')
   await page.evaluate(() => history.back())
   await dialog('Rename team').getByText(/Discard this input/).waitFor()
@@ -129,6 +136,7 @@ export async function verifyAdminTeams({ origin, page, peer, context, username, 
 
   stage('Teams stale and unconfirmed writes never report success')
   await teamLink('Operations West').click()
+  await heading('Operations West').waitFor()
   await cmd('Rename team', 'Operations West')
   await fillName('Operations rejected stale draft')
   const current = (await (await page.request.get(`${api}${teamARoute}`)).json()).team
