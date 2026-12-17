@@ -1,3 +1,4 @@
+import { verifyAdminTeams } from './admin-teams.mjs'
 import { choose, skipToEntry } from './controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -251,6 +252,8 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
     console.error('PASS invitation, lost acknowledgement, protected form reset, all-session password change and browser recovery')
     await verifyAdminUsers({ origin, context, page, peer, adminLogin, adminPassword, username: mainUser, display,
       userPassword: recovery.password, signIn, checkLayout, checkA11y, viewports, reportStage, requestFixture })
+    await verifyAdminTeams({ origin, page, peer, context, username: mainUser, adminPassword, checkLayout, checkA11y,
+      stage: reportStage, requestFixture })
   } finally {
     context.off('request', listen)
     context.off('console', consoleCheck)

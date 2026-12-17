@@ -325,7 +325,7 @@ try {
 } catch (error) {
   // Report only a fixed stage and axe rule IDs; errors can contain selectors, payloads or proof-bearing URLs.
   const ruleIds = /^Accessibility rules: [a-z0-9,-]+$/.test(error?.message ?? '') ? ` (${error.message})` : ''
-  const testLine = String(error?.stack ?? '').match(/(?:workbench|admin-users|users-workbench|profile|account-entry|controls)\.mjs:\d+/)?.[0]
+  const testLine = String(error?.stack ?? '').match(/(?:workbench|admin-users|admin-teams|users-workbench|profile|account-entry|controls)\.mjs:\d+/)?.[0]
   console.error(`FAIL Workbench browser workflow: ${stage}${ruleIds}${testLine ? ` [${testLine}]` : ''}`)
   process.exitCode = 1
 } finally {

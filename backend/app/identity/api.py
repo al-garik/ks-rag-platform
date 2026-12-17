@@ -13,7 +13,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
-from . import admin, crypto, profile
+from . import admin, crypto, profile, teams
 from .service import Denied, ExpiredFreshness, IncorrectPassword, NotAuthenticated, Session, Throttled
 from .transport import BadTransport, header
 
@@ -84,6 +84,10 @@ class AccountResponse(Response):
             await failure(403, "invalid-request")(scope, receive, send)
         except admin.UnknownAccount:
             await failure(404, "user-not-found")(scope, receive, send)
+        except teams.UnknownTeam:
+            await failure(404, "team-not-found")(scope, receive, send)
+        except teams.TeamChanged:
+            await failure(409, "team-changed")(scope, receive, send)
         except (crypto.Unavailable, OSError):
             if complete:
                 # Already handed to the server under ordered authority. A
@@ -157,7 +161,14 @@ def account_id(value: str) -> uuid.UUID:
         raise crypto.Invalid from None
 
 
-async def dispatch(request: Request, action: str, *, user_id: str | None = None) -> Response:
+def read_version(value):
+    if not (0 < len(value) <= 19 and value.isascii() and value.isdecimal() and str(int(value)) == value):
+        raise crypto.Invalid
+    return value
+
+
+async def dispatch(request: Request, action: str, *, user_id: str | None = None,
+                   team_id: str | None = None, team_command: str | None = None) -> Response:
     identity = getattr(request.app.state, "identity", None)
     if identity is None:
         return failure(503, "temporarily-unavailable")
@@ -204,6 +215,8 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None)
             return AccountResponse(identity, key)
         if action == "admin-detail":
             return AccountResponse(identity, key, read=partial(identity.admin.detail, target=account_id(user_id)))
+        if action == "team-detail":
+            return AccountResponse(identity, key, read=partial(identity.teams.detail, team=account_id(team_id)))
         csrf = header(request, b"x-ksrag-csrf", limit=128)
         if not crypto.valid_token(csrf):
             raise Denied
@@ -219,12 +232,38 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None)
             values = await read_json(request, {"search", "after", "role", "state"})
             spec = admin.search_spec(values)
             return AccountResponse(identity, key, read=partial(identity.admin.list_users, spec=spec, csrf=csrf))
-        if action == "admin-command":
-            payload = await read_json(request, {"command", "version"})
-            version = payload["version"]
-            if not (0 < len(version) <= 19 and version.isascii() and version.isdecimal() and str(int(version)) == version):
+        if action == "team-search":
+            values = await read_json(request, {"search", "after_name", "after_id"})
+            name = values["after_name"]
+            after = account_id(values["after_id"]) if values["after_id"] else None
+            # Use the exact stored name in the cursor, including legacy names.
+            if len(name) > 128 or bool(name) != bool(after) or any(c == "\x00" or 0xD800 <= ord(c) <= 0xDFFF for c in name):
                 raise crypto.Invalid
-            await identity.admin.command(key, csrf, account_id(user_id), payload["command"], version)
+            return AccountResponse(identity, key, read=partial(identity.teams.list_teams,
+                search=teams.safe_text(values["search"], 128), after_name=name, after_id=after, csrf=csrf))
+        if action in {"team-members", "team-candidates"}:
+            values = await read_json(request, {"search", "after"})
+            after = values["after"]
+            if after and crypto.canonical_login(after) != after:
+                raise crypto.Invalid
+            return AccountResponse(identity, key, read=partial(identity.teams.people,
+                team=account_id(team_id), search=teams.safe_text(values["search"], 128), after=after,
+                candidates=action == "team-candidates", csrf=csrf))
+        if action == "team-create":
+            values = await read_json(request, {"name"})
+            team = await identity.teams.create(key, csrf, teams.team_name(values["name"]))
+            return JSONResponse({"id": str(team)}, status_code=201, headers=SAFE_HEADERS)
+        if action == "team-command":
+            if team_command not in teams.ACTIONS:
+                raise crypto.Invalid
+            extra = {"name"} if team_command == "rename" else {"member"} if team_command in {"add", "remove"} else set()
+            values = await read_json(request, {"version"} | extra)
+            await identity.teams.command(key, csrf, account_id(team_id), team_command, read_version(values["version"]),
+                name=teams.team_name(values["name"]) if "name" in extra else None,
+                member=account_id(values["member"]) if "member" in extra else None)
+        elif action == "admin-command":
+            payload = await read_json(request, {"command", "version"})
+            await identity.admin.command(key, csrf, account_id(user_id), payload["command"], read_version(payload["version"]))
         elif action == "profile":
             payload = await read_json(request, profile.FIELDS, nullable=frozenset({"contact_email"}))
             await service.update_profile(key, csrf, payload)
@@ -262,6 +301,12 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None)
         return failure(404, "user-not-found")
     except admin.AccountChanged:
         return failure(409, "account-changed")
+    except teams.UnknownTeam:
+        return failure(404, "team-not-found")
+    except teams.TeamChanged:
+        return failure(409, "team-changed")
+    except teams.IneligibleMember:
+        return failure(409, "member-ineligible")
     except admin.LastAdministrator:
         return failure(409, "last-administrator")
     except Denied:
@@ -343,3 +388,33 @@ async def admin_detail(request: Request, user_id: str):
 @router.post("/admin/users/{user_id}")
 async def admin_command(request: Request, user_id: str):
     return await dispatch(request, "admin-command", user_id=user_id)
+
+
+@router.post("/admin/teams/search")
+async def team_search(request: Request):
+    return await dispatch(request, "team-search")
+
+
+@router.post("/admin/teams")
+async def team_create(request: Request):
+    return await dispatch(request, "team-create")
+
+
+@router.get("/admin/teams/{team_id}")
+async def team_detail(request: Request, team_id: str):
+    return await dispatch(request, "team-detail", team_id=team_id)
+
+
+@router.post("/admin/teams/{team_id}/members")
+async def team_members(request: Request, team_id: str):
+    return await dispatch(request, "team-members", team_id=team_id)
+
+
+@router.post("/admin/teams/{team_id}/candidates")
+async def team_candidates(request: Request, team_id: str):
+    return await dispatch(request, "team-candidates", team_id=team_id)
+
+
+@router.post("/admin/teams/{team_id}/commands/{command}")
+async def team_command(request: Request, team_id: str, command: str):
+    return await dispatch(request, "team-command", team_id=team_id, team_command=command)

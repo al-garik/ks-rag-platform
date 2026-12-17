@@ -1,0 +1,71 @@
+/* The roster is the task, not an inspector. Keep the directory and roster as
+   independent scroll regions without adding another split or layout preference. */
+.teams-task, .teams-workspace, .teams-view { height: 100%; min-width: 0; min-height: 0; }
+.teams-view { display: flex; flex-direction: column; }
+.teams-header, .teams-roster-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); }
+.teams-header h1 { font-size: 1.125rem; letter-spacing: 0; overflow-wrap: anywhere; }
+.teams-heading-text { min-width: 0; }
+.team-breadcrumb { padding: var(--sp-2) var(--sp-3) 0; }
+.team-breadcrumb a { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: var(--button-height); font-weight: 650; }
+.team-roster-header { flex-wrap: nowrap; justify-content: flex-start; align-items: flex-start; }
+.team-summary { display: flex; flex-wrap: wrap; column-gap: var(--sp-3); color: var(--muted); font-size: .75rem; margin-top: var(--sp-1); }
+.teams-roster-bar { border-top: 1px solid var(--divider); }
+.teams-roster-label, .teams-roster-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.teams-roster-label h2 { font-size: .875rem; }
+.teams-disabled { padding: 0 var(--sp-3) var(--sp-2); }
+.teams-toolbar { padding: 0 var(--sp-3) var(--sp-2); }
+.teams-search { --editable-height: var(--button-height); display: flex; align-items: flex-end; gap: var(--sp-2); }
+.teams-search > :first-child { flex: 1 1 14rem; max-width: 24rem; min-width: 0; }
+.teams-table-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; border-top: 1px solid var(--divider); }
+.teams-table-scroll:focus-visible { outline-offset: -2px; }
+.teams-table { width: 100%; border-spacing: 0; table-layout: fixed; }
+.teams-table th, .teams-table td { text-align: start; padding: 0 var(--sp-3); overflow-wrap: anywhere; }
+.teams-table th { position: sticky; inset-block-start: 0; z-index: 1; background: var(--chrome); color: var(--muted); font-size: .75rem; height: 28px; }
+.teams-table td { border-bottom: 1px solid var(--divider); height: 33px; }
+.teams-table tr:hover td { background: var(--hover); }
+.teams-table th:nth-child(2) { width: clamp(74px, 20%, 11rem); }
+.teams-directory th:nth-child(3) { width: clamp(56px, 13%, 7rem); }
+.teams-table th:last-child { width: 44px; }
+.teams-table td:last-child, .teams-table th:last-child { padding-inline: var(--sp-2); }
+.teams-table .teams-number { text-align: end; font-variant-numeric: tabular-nums; }
+.teams-record, .teams-person { display: block; min-width: 0; align-content: center; overflow-wrap: anywhere; padding-block: var(--sp-1); font-weight: 650; }
+.teams-record { min-height: 32px; text-decoration: none; }
+.teams-record:hover bdi { text-decoration: underline; }
+.teams-record small, .teams-person small, .teams-target small { display: block; font-size: .75rem; color: var(--muted); font-weight: 400; }
+.teams-record .team-reference { display: inline-block; margin-inline-start: var(--sp-2); font-variant-numeric: tabular-nums; }
+.teams-state { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--muted); }
+.teams-state::before { content: ''; width: 6px; height: 6px; flex: 0 0 auto; border: 1px solid currentColor; border-radius: 50%; }
+.teams-state[data-active=true] { color: var(--success); }
+.teams-state[data-active=true]::before { background: currentColor; }
+.teams-pages { display: flex; justify-content: flex-end; gap: var(--sp-1); padding: var(--sp-1) var(--sp-3); border-top: 1px solid var(--divider); }
+.teams-empty, .teams-read-failure { padding: var(--sp-3); }
+.teams-read-failure { display: grid; justify-items: start; gap: var(--sp-2); }
+.team-history { flex: 0 1 auto; min-height: min(96px, 20vh); max-height: min(250px, 32vh); overflow: auto; margin: 0 var(--sp-3) var(--sp-2); padding: var(--sp-2); border: 1px solid var(--divider); border-radius: var(--control-radius); }
+.team-history h3 { font-size: .8125rem; }
+.team-history ul { list-style: none; margin: 0; padding: 0; }
+.team-history li { display: flex; flex-wrap: wrap; column-gap: var(--sp-3); justify-content: space-between; padding-block: var(--sp-1); border-bottom: 1px solid var(--divider); overflow-wrap: anywhere; }
+.team-history li span { color: var(--muted); font-size: .75rem; }
+.teams-target { font-weight: 650; overflow-wrap: anywhere; }
+.teams-target small { display: inline; }
+.teams-dialog, .teams-dialog-form, .team-candidate-picker { display: grid; gap: var(--sp-2); min-width: 0; }
+.teams-dialog .button.teams-impact { --button-bg: var(--error); --button-hover: var(--error); --button-color: var(--surface); }
+.team-candidate-list { min-height: 74px; max-height: min(220px, 28vh); overflow: auto; border: 1px solid var(--divider); border-radius: var(--control-radius); }
+.team-candidate-list .mantine-Radio-root { padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--divider); }
+.team-candidate-list .mantine-Radio-label { cursor: pointer; min-width: 0; padding-inline-start: var(--sp-2); }
+.team-candidate-list .teams-person { padding: 0; }
+.team-candidate-picker .teams-pages { padding: 0; border-top: 0; }
+@media (max-width: 560px) {
+  .teams-table th, .teams-table td { padding-inline: var(--sp-2); }
+  .teams-record .team-reference { display: block; margin-inline-start: 0; }
+  .teams-state::before { display: none; }
+}
+@media (pointer: coarse) {
+  .teams-table th:last-child { width: 60px; }
+  .teams-table td, .teams-record, .team-breadcrumb a { min-height: 44px; height: auto; }
+  .team-candidate-list .mantine-Radio-root { min-height: 44px; align-content: center; }
+}
+@media (max-height: 510px) {
+  .teams-view { display: block; overflow: auto; }
+  .teams-table-scroll { overflow: visible; }
+  .teams-table th { position: static; }
+}

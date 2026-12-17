@@ -1,6 +1,6 @@
-# No active task
+# S03.2 active — Teams
 
-**Next ordered task: S03.2 — Teams (inactive).** Do not activate it without a separate owner instruction. S03.3 remains inactive. See the [roadmap](../12-ROADMAP.md).
+Owner authorized activation on 2026-12-17. See the [bounded execution brief](S03.2-TEAMS.md). S03.3 remains inactive.
 
 ## S03.1 — Complete and owner-accepted
 

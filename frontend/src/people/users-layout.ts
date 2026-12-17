@@ -8,15 +8,18 @@ export const listMinimum = 300
 export const detailBounds = { min: 280, max: 600, initial: 360 }
 const detailPreferenceKey = 'ks-workbench:users-detail'
 
-// A single authorized Users task retains its current selection off-route.
-// This hook is inside the authenticated generation boundary, not the layout engine.
 export function useUsersTask(allowed: boolean) {
-  const match = useMatch(`${usersRoute}/:id?`)
+  return useAdminTask(usersRoute, allowed)
+}
+
+// An authorized task retains its current location off-route within the session generation.
+export function useAdminTask(route: string, allowed: boolean) {
+  const match = useMatch(`${route}/:id?`)
   const active = allowed && !!match
   const [last, remember] = useState<{ id?: string }>()
   const id = active ? match.params.id : allowed ? last?.id : undefined
   useLayoutEffect(() => { if (active) remember({ id }) }, [active, id])
-  return { active, mounted: allowed && (active || !!last), id, href: id ? `${usersRoute}/${id}` : usersRoute }
+  return { active, mounted: allowed && (active || !!last), id, href: id ? `${route}/${id}` : route }
 }
 
 export function useUsersLayout(hasDetail: boolean, focused: boolean, restoreWorkspace: () => void) {
