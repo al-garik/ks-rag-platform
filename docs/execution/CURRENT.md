@@ -1,6 +1,6 @@
-# S03.2 active — Teams
+# S03.2 — Teams ready for owner inspection
 
-Owner authorized activation on 2026-12-17. See the [bounded execution brief](S03.2-TEAMS.md). S03.3 remains inactive.
+Owner authorized activation on 2026-12-17. Implementation and applicable technical and independent reviews passed. See the [execution record and live handoff](S03.2-TEAMS.md#owner-inspection-handoff). Owner acceptance is pending. S03.3 remains inactive.
 
 ## S03.1 — Complete and owner-accepted
 
