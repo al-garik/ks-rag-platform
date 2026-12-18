@@ -1,8 +1,6 @@
-# S04.2b — Integrated locally; awaiting owner acceptance
+# S04.2b — Complete and owner-accepted
 
-Implementation `a73b4d054de143840723a06dcb0504e7c9d72caa` on `main`, from accepted S04.2a baseline `c2f7e29ed18c1d0c95738a33663c4cd6ca8edbe2`. Managed integration, Chromium, and independent Quality, rendered UX and Principal reviews passed. See [evidence and owner preview checks](S04.2b-ENDPOINTS.md#owner-checkpoint). No provider calls; S04.3 and later remain inactive. Stop for owner acceptance; no push authorized.
-
-Owner feedback correction: connection-only editor, read-only details and bidirectional pool assignment visibility, credential-only step-up, and binding-level operation decisions. See [correction evidence](S04.2b-ENDPOINTS.md#owner-feedback-correction--connection-relationships-and-read-only-inspection).
+The owner accepted S04.2b after clarifying the end-of-S04 administrator workflow. Integrated on local `main` through `8adc6e36d6a0a55d21ab795d9318e4d53382bdc4`. See [final acceptance and verification](S04.2b-ENDPOINTS.md#final-owner-acceptance). S04.3 is next but not activated. No push authorized.
 
 # S04.2a — Complete and owner-accepted
 
