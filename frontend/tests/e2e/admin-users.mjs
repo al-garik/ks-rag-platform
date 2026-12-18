@@ -46,7 +46,7 @@ export async function verifyAdminUsers({ origin, context, page, peer, adminLogin
   await adminRail.click()
   await page.getByRole('heading', { name: 'Users', exact: true }).waitFor()
   await page.getByRole('link', { name: new RegExp(display) }).waitFor()
-  assert.equal(await page.getByRole('link', { name: /^(Teams|Invitations|Endpoints)$/ }).count(), 0)
+  assert.equal(await page.getByRole('link', { name: /^(Invitations|Endpoints)$/ }).count(), 0)
   const search = page.getByRole('textbox', { name: 'Find users' })
   await search.fill('not-a-match')
   await search.press('Enter')

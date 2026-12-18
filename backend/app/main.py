@@ -13,6 +13,7 @@ from .identity.api import IdentityHeaders, router as identity_router
 from .identity.crypto import NativeBudget, Unavailable
 from .identity.entry import AccountEntry
 from .identity.service import Identity
+from .identity.teams import AdminTeams
 from .identity.transport import load_identity_settings
 from .postgres import PostgresConfigurationError, dispose, load_managed_postgres, transaction
 from .schema import migration_config, schema_head, schema_ready
@@ -39,7 +40,8 @@ def create_app(*, settings_loader=load_managed_postgres, config_loader=migration
                 budget = NativeBudget(path, browser=True)
                 service = Identity(engine, head, budget, times)
                 entry = AccountEntry(service)
-                app.state.identity = SimpleNamespace(policy=policy, service=service, entry=entry, admin=AdminUsers(entry), inflight=0)
+                app.state.identity = SimpleNamespace(policy=policy, service=service, entry=entry, admin=AdminUsers(entry),
+                                                     teams=AdminTeams(entry), inflight=0)
             except (Unavailable, OSError):
                 logging.getLogger(__name__).info("identity unavailable: profile or runtime not enabled")
             yield

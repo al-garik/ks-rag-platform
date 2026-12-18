@@ -7,7 +7,8 @@ import { useSession } from './identity/session'
 import { SetupForm, SignIn } from './identity/Entry'
 import { ChangePasswordForm, RedeemForm } from './identity/AccountEntry'
 import { AdminUsers } from './people/AdminUsers'
-import { useUsersLayout, useUsersTask } from './people/users-layout'
+import { AdminTeams, teamsRoute } from './people/AdminTeams'
+import { useAdminTask, useUsersLayout, useUsersTask } from './people/users-layout'
 import type { Snapshot } from './identity/api'
 import { IconButton } from './shared/overlays'
 import { Workbench } from './workbench/Workbench'
@@ -50,12 +51,19 @@ function Protected() {
 
 // Built-in feature composition belongs at the route/session boundary, not in the shell or the split engine.
 function SignedIn({ snapshot }: { snapshot: Snapshot }) {
-  const { signOut, activity, saveProfile, profileSaving, verify, reauthenticate, adminCommand } = useIdentity()
+  const { signOut, activity, saveProfile, profileSaving, verify, reauthenticate, adminCommand, teamChange } = useIdentity()
   const { pathname } = useLocation()
   const { t } = useTranslation()
   const [focused, setFocused] = useState(false)
   const canAdmin = snapshot.account.role === 'admin'
   const users = useUsersTask(canAdmin)
+  const teams = useAdminTask(teamsRoute, canAdmin)
+  const adminActive = users.active || teams.active
+  const [lastAdmin, rememberAdmin] = useState<'users' | 'teams'>('users')
+  useLayoutEffect(() => {
+    if (adminActive) rememberAdmin(teams.active ? 'teams' : 'users')
+  }, [adminActive, teams.active])
+  const adminHref = (teams.active || (!users.active && lastAdmin === 'teams')) ? teams.href : users.href
   const layout = useUsersLayout(users.active && !!users.id, focused, () => setFocused(false))
   const signOutGuard = useRef<(() => void) | null>(null)
   const registerSignOutGuard = useCallback((guard: () => void) => {
@@ -70,9 +78,11 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
   return <Workbench account={context.account} signOut={requestSignOut} profileSaving={profileSaving} activity={activity} focused={focused} setFocused={setFocused}
     activeLinks={[
       { href: '/account', label: 'account', icon: 'account', active: pathname.startsWith('/account') },
-      ...(canAdmin ? [{ href: users.href, label: 'adminNav', icon: 'users', active: users.active } as const] : []),
+      ...(canAdmin ? [{ href: adminHref, label: 'adminNav', icon: 'users', active: adminActive } as const] : []),
     ]}
-    explorer={users.active ? { label: 'adminNavigation', heading: 'peopleAccess', links: [{ href: users.href, label: 'users', icon: 'users' }] } : {
+    explorer={adminActive ? { label: 'adminNavigation', heading: 'peopleAccess', links: [
+      { href: users.href, label: 'users', icon: 'users' }, { href: teams.href, label: 'teams', icon: 'team' },
+    ] } : {
       label: 'accountNav', heading: 'account', links: [
         { href: '/account', label: 'myAccount', icon: 'account', end: true },
         { href: '/account/security', label: 'security' }, { href: '/account/preferences', label: 'preferences' },
@@ -83,7 +93,9 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
     resetTaskLayout={users.active ? layout.reset : undefined}>
     {users.mounted && <div hidden={!users.active} className="users-task"><AdminUsers active={users.active} id={users.id} layout={layout}
       snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} command={adminCommand} /></div>}
-    {!users.active && <div className="settings-workspace" key={pathname}><Outlet context={context} /></div>}
+    {teams.mounted && <div hidden={!teams.active} className="teams-task"><AdminTeams active={teams.active} id={teams.id}
+      snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={teamChange} /></div>}
+    {!adminActive && <div className="settings-workspace" key={pathname}><Outlet context={context} /></div>}
   </Workbench>
 }
 
@@ -92,14 +104,15 @@ function AccountRoute() {
 }
 
 function AdminRoute() {
+  const { pathname } = useLocation()
   const { state } = useIdentity()
   const { t } = useTranslation()
   if (state.kind !== 'ready') return null
   if (state.snapshot.account.role !== 'admin') return <div className="entry-result">
-    <Heading focus>{t('adminUnavailable')}</Heading><Callout>{t('adminDenied')}</Callout>
+    <Heading focus>{t('adminUnavailable')}</Heading><Callout>{t(pathname.startsWith(teamsRoute) ? 'teamsDenied' : 'adminDenied')}</Callout>
     <NavButton to="/account">{t('myAccount')}</NavButton>
   </div>
-  return null // SignedIn retains the authorized Users task independently of the outlet.
+  return null // SignedIn retains the authorized admin tasks independently of the outlet.
 }
 
 function Entry({ action }: { action?: 'setup' | 'register' | 'recover' }) {
@@ -141,6 +154,7 @@ export function createRouter() {
           { path: 'security', element: <PasswordRoute /> },
         ] },
         { path: 'admin/users/:id?', element: <AdminRoute /> },
+        { path: 'admin/teams/:id?', element: <AdminRoute /> },
       ] },
       { path: '*', element: <Missing /> },
     ],

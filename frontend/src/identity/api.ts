@@ -16,11 +16,22 @@ export type AdminUser = Omit<Account, 'profile'> & { active: boolean; profile: O
 export type AdminDetail = { user: AdminUser & { profile: Profile; version: string }; audit: AuditEvent[] }
 type AuditEvent = { action: 'role-change' | 'account-disable' | 'account-enable' | 'sessions-revoke'; role: Role | null; actor: string; at: string }
 type AdminPage = { users: AdminUser[]; next: string | null }
+export type Team = { id: string; name: string; active: boolean; member_count: number; version: string }
+export type TeamCursor = { name: string; id: string }
+export type TeamPage = { teams: Team[]; next: TeamCursor | null }
+export type Person = { id: string; login: string; active: boolean; display_name: string }
+export type PeoplePage = { people: Person[]; next: string | null }
+const teamAuditActions = ['team-create', 'team-rename', 'team-enable', 'team-disable', 'member-add', 'member-remove'] as const
+export type TeamAudit = { id: string; action: typeof teamAuditActions[number]; actor: string; member: string | null; at: string }
+export type TeamDetail = { team: Team; audit: TeamAudit[] }
+export type TeamChange = { kind: 'create'; name: string } | { id: string; version: string } & (
+  { kind: 'rename'; name: string } | { kind: 'disable' | 'enable' } | { kind: 'add' | 'remove'; member: string })
+type TeamsPath = 'admin/teams' | `admin/teams/${string}`
 export type Credentials = { login: string; password: string }
 export type ProofEntry = Credentials & { proof: string }
 export type Setup = ProofEntry & { operation_id: string }
 export type PasswordChange = { current_password: string; new_password: string }
-export type Failure = 'unauthenticated' | 'credentials' | 'incorrect-current-password' | 'invalid' | 'invalid-profile-display_name' | 'invalid-profile-contact_email' | 'invalid-profile-avatar' | 'throttled' | 'unavailable' | 'freshness' | 'missing' | 'account-changed' | 'last-admin'
+export type Failure = 'unauthenticated' | 'credentials' | 'incorrect-current-password' | 'invalid' | 'invalid-profile-display_name' | 'invalid-profile-contact_email' | 'invalid-profile-avatar' | 'throttled' | 'unavailable' | 'freshness' | 'missing' | 'account-changed' | 'last-admin' | 'team-changed' | 'member-ineligible'
 
 export class IdentityError extends Error {
   constructor(readonly kind: Failure, readonly retrySeconds?: number) {
@@ -90,8 +101,38 @@ function adminDetail(data: unknown): AdminDetail {
   }) }
 }
 
-async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activity' | 'register' | 'recover' | 'change-password' | 'profile' | 'reauthenticate' | 'admin/users' | `admin/users/${string}`,
-                       body?: Credentials | Setup | ProofEntry | PasswordChange | Profile | AdminSearch | { command: AdminCommand; version: string } | { password: string } | Record<string, never>,
+const versionString = (value: unknown): value is string => typeof value === 'string' && /^(0|[1-9]\d{0,18})$/.test(value)
+const loginKey = (value: unknown): value is string => typeof value === 'string' && validLogin(value) && value === value.toLowerCase()
+const teamPath = (id: string) => {
+  if (!validId(id)) throw new IdentityError('missing')
+  return `admin/teams/${id}` as const
+}
+function teamRecord(data: unknown): Team {
+  const { id, name, active, member_count, version } = object(data)
+  if (!validId(id) || typeof name !== 'string' || typeof active !== 'boolean'
+    || typeof member_count !== 'number' || !Number.isSafeInteger(member_count) || member_count < 0 || !versionString(version)) {
+    throw new IdentityError('unavailable')
+  }
+  return { id, name, active, member_count, version }
+}
+function teamAudit(data: unknown): TeamAudit {
+  const { id, action, actor, member, at } = object(data)
+  if (!versionString(id) || !option(teamAuditActions, action) || !loginKey(actor) || (member !== null && !loginKey(member))
+    || action.startsWith('member-') !== (member !== null) || typeof at !== 'string' || !Number.isFinite(Date.parse(at))) {
+    throw new IdentityError('unavailable')
+  }
+  return { id, action, actor, member, at }
+}
+function personRecord(data: unknown): Person {
+  const { id, login, active, display_name } = object(data)
+  if (!validId(id) || !loginKey(login) || typeof active !== 'boolean' || typeof display_name !== 'string') {
+    throw new IdentityError('unavailable')
+  }
+  return { id, login, active, display_name }
+}
+
+async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activity' | 'register' | 'recover' | 'change-password' | 'profile' | 'reauthenticate' | 'admin/users' | `admin/users/${string}` | TeamsPath,
+                       body?: Credentials | Setup | ProofEntry | PasswordChange | Profile | AdminSearch | { command: AdminCommand; version: string } | { password: string } | Record<string, string>,
                        csrf?: string, signal?: AbortSignal): Promise<Response> {
   try {
     const timeout = AbortSignal.timeout(10_000)
@@ -106,10 +147,13 @@ async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activ
       credentials: 'same-origin', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
-    const expected = !body || action === 'login' || action === 'reauthenticate' || action === 'admin/users' ? 200 : 204
+    const expected = action === 'admin/teams' ? 201 : !body || action === 'login' || action === 'reauthenticate' || action === 'admin/users'
+      || (action.startsWith('admin/teams/') && !action.includes('/commands/')) ? 200 : 204
     if (response.status === expected) return response
     if (response.status === 401) throw new IdentityError(action === 'login' || action === 'reauthenticate' ? 'credentials' : 'unauthenticated')
     if (response.status === 429) {
+      // Creation may have committed before its separate receipt handoff was throttled.
+      if (action === 'admin/teams') throw new IdentityError('unavailable')
       const retry = Number(response.headers.get('Retry-After'))
       throw new IdentityError('throttled', Number.isInteger(retry) && retry > 0 && retry <= 300 ? retry : 1)
     }
@@ -121,6 +165,13 @@ async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activ
       const status = object(await response.json()).status
       if (status === 'invalid-profile-display_name' || status === 'invalid-profile-contact_email' || status === 'invalid-profile-avatar') {
         throw new IdentityError(status)
+      }
+    }
+    if (action.startsWith('admin/teams')) {
+      if (response.status === 404) throw new IdentityError('missing')
+      if (response.status === 403 && object(await response.json()).status === 'fresh-password-required') throw new IdentityError('freshness')
+      if (response.status === 409) {
+        throw new IdentityError(object(await response.json()).status === 'member-ineligible' ? 'member-ineligible' : 'team-changed')
       }
     }
     if (action.startsWith('admin/users/')) {
@@ -158,6 +209,43 @@ export const identity = {
   },
   async user(id: string, signal: AbortSignal) {
     return adminDetail(await (await request(userAction(id), undefined, undefined, signal)).json())
+  },
+  async teams(search: string, cursor: TeamCursor | null, csrf: string, signal: AbortSignal): Promise<TeamPage> {
+    const { teams, next } = object(await (await request('admin/teams/search', {
+      search, after_name: cursor?.name ?? '', after_id: cursor?.id ?? '',
+    }, csrf, signal)).json())
+    if (!Array.isArray(teams) || teams.length > 20) throw new IdentityError('unavailable')
+    const records = teams.map(teamRecord)
+    if (next === null) return { teams: records, next }
+    const { id, name } = object(next)
+    if (!validId(id) || typeof name !== 'string' || records.at(-1)?.id !== id || records.at(-1)?.name !== name) {
+      throw new IdentityError('unavailable')
+    }
+    return { teams: records, next: { id, name } }
+  },
+  async team(id: string, signal: AbortSignal): Promise<TeamDetail> {
+    const { team, audit } = object(await (await request(teamPath(id), undefined, undefined, signal)).json())
+    const record = teamRecord(team)
+    if (record.id !== id || !Array.isArray(audit) || audit.length > 20) throw new IdentityError('unavailable')
+    return { team: record, audit: audit.map(teamAudit) }
+  },
+  async teamPeople(id: string, kind: 'members' | 'candidates', search: string, after: string | null,
+                   csrf: string, signal: AbortSignal): Promise<PeoplePage> {
+    const { people, next } = object(await (await request(`${teamPath(id)}/${kind}`, { search, after: after ?? '' }, csrf, signal)).json())
+    if (!Array.isArray(people) || people.length > 20 || (next !== null && !loginKey(next))) throw new IdentityError('unavailable')
+    return { people: people.map(personRecord), next }
+  },
+  async teamChange(change: TeamChange, csrf: string): Promise<string> {
+    if (change.kind === 'create') {
+      const { id } = object(await (await request('admin/teams', { name: change.name }, csrf)).json())
+      if (!validId(id)) throw new IdentityError('unavailable')
+      return id
+    }
+    const body: Record<string, string> = { version: change.version }
+    if ('name' in change) body.name = change.name
+    if ('member' in change) body.member = change.member
+    await request(`${teamPath(change.id)}/commands/${change.kind}`, body, csrf)
+    return change.id
   },
   async reauthenticate(password: string, csrf: string): Promise<string> {
     try {

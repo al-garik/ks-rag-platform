@@ -54,6 +54,8 @@ const iconPaths = {
   leaf: <path d="M5 19c-3-6 2-13 14-14 1 11-5 17-11 14m-3 2 9-10"/>,
   chevron: <path d="m7 10 5 5 5-5"/>,
   users: <><circle cx="9" cy="8" r="3"/><path d="M3 19v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1M16 5a3 3 0 0 1 0 6m2 3a4 4 0 0 1 3 4v1"/></>,
+  team: <><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M3 12c5 3 13 3 18 0m-9 1v3"/></>,
+  plus: <path d="M12 5v14M5 12h14"/>,
   chevronLeft: <path d="m15 6-6 6 6 6"/>,
   chevronRight: <path d="m9 6 6 6-6 6"/>,
   alert: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5m0 4h.01"/></>,
