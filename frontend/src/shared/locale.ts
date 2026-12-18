@@ -4,6 +4,10 @@ import { initReactI18next } from 'react-i18next'
 const en = {
   endpoints: "Endpoints",
   registryDetails: "Details",
+  registryHideDetails: "Hide details",
+  registryShowDetails: "Show details",
+  registryResizeDetails: "Resize details",
+  registryBack: "Back to list",
   endpointViewNamed: "View endpoint: {{name}}",
   poolViewNamed: "View pool: {{name}}",
   poolAssignedEndpoints: "Assigned endpoints",
@@ -349,6 +353,10 @@ const en = {
 const ru: Record<keyof typeof en, string> = {
   endpoints: "Эндпоинты",
   registryDetails: "Подробности",
+  registryHideDetails: "Скрыть подробности",
+  registryShowDetails: "Показать подробности",
+  registryResizeDetails: "Изменить ширину панели подробностей",
+  registryBack: "К списку",
   endpointViewNamed: "Просмотр эндпоинта: {{name}}",
   poolViewNamed: "Просмотр пула: {{name}}",
   poolAssignedEndpoints: "Назначенные эндпоинты",

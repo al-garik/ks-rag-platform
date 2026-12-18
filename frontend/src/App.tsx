@@ -10,6 +10,7 @@ import { AdminUsers } from './people/AdminUsers'
 import { AdminLinks, invitationsRoute } from './people/AdminLinks'
 import { AdminTeams, teamsRoute } from './people/AdminTeams'
 import { EndpointWorkspace, endpointsRoute } from './model-registry/EndpointWorkspace'
+import { useRegistryDetails } from './model-registry/RegistrySplit'
 import { PoolWorkspace, modelServicesRoute } from './model-registry/PoolWorkspace'
 import { useAdminTask, useUsersLayout, useUsersTask } from './people/users-layout'
 import type { Snapshot } from './identity/api'
@@ -72,6 +73,9 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
   }, [activeAdmin])
   const adminHref = { users, teams, invitations }[activeAdmin ?? lastAdmin].href
   const layout = useUsersLayout(users.active && !!users.id, focused, () => setFocused(false))
+  const poolDetails = useRegistryDetails('pools', focused, () => setFocused(false))
+  const endpointDetails = useRegistryDetails('endpoints', focused, () => setFocused(false))
+  const registryLayout = endpointActive ? endpointDetails : poolDetails
   const signOutGuard = useRef<(() => void) | null>(null)
   const registerSignOutGuard = useCallback((guard: () => void) => {
     signOutGuard.current = guard
@@ -100,9 +104,11 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
         { href: '/account/security', label: 'security' }, { href: '/account/preferences', label: 'preferences' },
       ],
     }}
-    titleActions={users.active && users.id && <IconButton icon="detail" label={t(layout.detailOpen ? 'hideUserDetails' : 'showUserDetails')}
+    titleActions={pools.active && registryLayout.hasDetail ? <IconButton icon="detail" label={t(registryLayout.open ? 'registryHideDetails' : 'registryShowDetails')}
+      aria-expanded={registryLayout.open} aria-controls={endpointActive ? 'endpoint-inspector' : 'pool-assignments'}
+      onClick={() => { if (registryLayout.open) registryLayout.hide(); else registryLayout.show() }} /> : users.active && users.id && <IconButton icon="detail" label={t(layout.detailOpen ? 'hideUserDetails' : 'showUserDetails')}
       aria-expanded={layout.detailOpen} aria-controls="users-detail" onClick={() => layout.show(!layout.detailOpen)} />}
-    resetTaskLayout={users.active ? layout.reset : undefined}>
+    resetTaskLayout={users.active ? layout.reset : pools.active ? (endpointActive ? endpointDetails.reset : poolDetails.reset) : undefined}>
     {users.mounted && <div hidden={!users.active} className="users-task"><AdminUsers active={users.active} id={users.id} layout={layout}
       snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} command={adminCommand} /></div>}
     {teams.mounted && <div hidden={!teams.active} className="teams-task"><AdminTeams active={teams.active} id={teams.id}
@@ -110,9 +116,9 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
     {invitations.mounted && <div hidden={!invitations.active} className="links-task"><AdminLinks active={invitations.active}
       kind={invitations.id === 'recovery' ? 'recovery' : 'invitations'} snapshot={snapshot} verify={verify}
       reauthenticate={reauthenticate} change={linkChange} /></div>}
-    {pools.mounted && <div hidden={!pools.active || endpointActive} className="pools-task"><PoolWorkspace active={pools.active && !endpointActive}
+    {pools.mounted && <div hidden={!pools.active || endpointActive} className="pools-task"><PoolWorkspace layout={poolDetails} active={pools.active && !endpointActive}
       snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={poolChange} /></div>}
-    {pools.mounted && <div hidden={!endpointActive} className="pools-task"><EndpointWorkspace active={endpointActive}
+    {pools.mounted && <div hidden={!endpointActive} className="pools-task"><EndpointWorkspace layout={endpointDetails} active={endpointActive}
       snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={endpointChange} /></div>}
     {!adminActive && !pools.active && <div className="settings-workspace" key={pathname}><Outlet context={context} /></div>}
   </Workbench>

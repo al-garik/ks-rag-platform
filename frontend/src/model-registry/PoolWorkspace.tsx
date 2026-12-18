@@ -6,12 +6,14 @@ import { identity, IdentityError, type Pool, type PoolChange, type PoolCursor, t
 import { useFeedback } from '../shared/overlays'
 import { Callout, Icon } from '../shared/ui'
 import { PoolDialog } from './PoolDialog'
+import { RegistrySplit, type useRegistryDetails } from './RegistrySplit'
 import './pools.css'
 
 export const modelServicesRoute = '/admin/model-services'
 type Page = Awaited<ReturnType<typeof identity.pools>>
 
-export function PoolWorkspace({ active, snapshot, verify, reauthenticate, change }: {
+export function PoolWorkspace({ active, snapshot, verify, reauthenticate, change, layout }: {
+  layout: ReturnType<typeof useRegistryDetails>;
   active: boolean; snapshot: Snapshot; verify: () => Promise<void>; reauthenticate: (password: string) => Promise<void>
   change: (change: PoolChange) => Promise<void>
 }) {
@@ -41,6 +43,7 @@ export function PoolWorkspace({ active, snapshot, verify, reauthenticate, change
     })
     return () => controller.abort()
   }, [active, assignment, assignedAfter, snapshot.csrf, verify, revision])
+  const detailTrigger = useRef<HTMLButtonElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const at = history.at(-1)
   const refresh = () => { setLoading(true); setAssigned(undefined); setAssignmentFailed(false); setRevision((value) => value + 1) }
@@ -77,7 +80,29 @@ export function PoolWorkspace({ active, snapshot, verify, reauthenticate, change
     })
   }
   const formatCap = new Intl.NumberFormat(i18n.language)
-  return <section className="pools-view" aria-labelledby="pools-heading">
+  const selected = page?.pools.find((pool) => pool.id === assignment)
+  const setHasDetail = layout.setHasDetail
+  useEffect(() => { setHasDetail(!!selected) }, [selected, setHasDetail])
+  const detail = selected && <>
+    <h3><bdi>{selected.name}</bdi></h3>
+    {selected.description && <p><bdi>{selected.description}</bdi></p>}
+    <dl className="pool-settings"><div><dt>{t('poolCap')}</dt><dd>{formatCap.format(selected.concurrency_cap)}</dd></div>
+      <div><dt>{t('poolState')}</dt><dd>{t(selected.enabled ? 'poolEnabled' : 'poolDisabled')}</dd></div></dl>
+            <strong>{t('poolAssignedEndpoints')}</strong>
+            <p>{t('poolAssignmentsHelp')}</p>
+            {assignmentFailed ? <Callout>{t('endpointReadFailed')}</Callout> : assigned ? <>
+              {assigned.endpoints.length ? <ul>{assigned.endpoints.map((endpoint) => <li key={endpoint.id}>
+                <Link to={`/admin/model-services/endpoints?endpoint=${encodeURIComponent(endpoint.id)}`}><bdi>{endpoint.name}</bdi></Link>
+              </li>)}</ul> : <p>{t('poolNoAssignments')}</p>}
+              {(endpointHistory.length > 0 || assigned.next) && <div className="pools-controls">
+                <Button className="button secondary" disabled={!endpointHistory.length}
+                  onClick={() => { setEndpointHistory(endpointHistory.slice(0, -1)); setAssigned(undefined) }}>{t('previousPage')}</Button>
+                <Button className="button secondary" disabled={!assigned.next}
+                  onClick={() => { if (assigned.next) { setEndpointHistory([...endpointHistory, assigned.next]); setAssigned(undefined) } }}>{t('nextPage')}</Button>
+              </div>}
+            </> : <p role="status">{t('linksLoading')}</p>}
+  </>
+  const list = <section className="pools-view" aria-labelledby="pools-heading">
     <h1 id="pools-heading" ref={heading} tabIndex={-1}>{t('capacityPools')}</h1>
     <div className="pools-toolbar">
       <p>{t('poolsHelp')}</p>
@@ -97,27 +122,18 @@ export function PoolWorkspace({ active, snapshot, verify, reauthenticate, change
             <div><dt>{t('poolAssignedEndpoints')}</dt><dd>{formatCap.format(pool.endpoint_count)}</dd></div></dl>
           <div className="registry-row-actions">
             <Button className="button secondary" disabled={loading} aria-label={t('poolViewNamed', { name: pool.name })}
-              aria-expanded={assignment === pool.id} aria-controls={assignment === pool.id ? 'pool-assignments' : undefined}
-              onClick={() => { setAssignment(assignment === pool.id ? undefined : pool.id); setEndpointHistory([]); setAssigned(undefined); setAssignmentFailed(false) }}
+              aria-expanded={layout.open && assignment === pool.id} aria-controls={assignment === pool.id ? 'pool-assignments' : undefined}
+              onClick={(event) => {
+                detailTrigger.current = event.currentTarget
+                if (assignment !== pool.id) { setAssignment(pool.id); setEndpointHistory([]); setAssigned(undefined); setAssignmentFailed(false) }
+                layout.show()
+                requestAnimationFrame(() => document.getElementById('pool-assignments')?.focus())
+              }}
             >{t('registryDetails')}</Button>
           <Button className="button secondary" aria-label={t('editNamedPool', { name: pool.name })} disabled={loading}
             onClick={(event) => setIntent({ pool, source: event.currentTarget })}>{t('editPool')}</Button>
           </div>
-          {assignment === pool.id && <section id="pool-assignments" className="registry-detail" aria-label={t('poolAssignedEndpoints')}>
-            <strong>{t('poolAssignedEndpoints')}</strong>
-            <p>{t('poolAssignmentsHelp')}</p>
-            {assignmentFailed ? <Callout>{t('endpointReadFailed')}</Callout> : assigned ? <>
-              {assigned.endpoints.length ? <ul>{assigned.endpoints.map((endpoint) => <li key={endpoint.id}>
-                <Link to={`/admin/model-services/endpoints?endpoint=${encodeURIComponent(endpoint.id)}`}><bdi>{endpoint.name}</bdi></Link>
-              </li>)}</ul> : <p>{t('poolNoAssignments')}</p>}
-              {(endpointHistory.length > 0 || assigned.next) && <div className="pools-controls">
-                <Button className="button secondary" disabled={!endpointHistory.length}
-                  onClick={() => { setEndpointHistory(endpointHistory.slice(0, -1)); setAssigned(undefined) }}>{t('previousPage')}</Button>
-                <Button className="button secondary" disabled={!assigned.next}
-                  onClick={() => { if (assigned.next) { setEndpointHistory([...endpointHistory, assigned.next]); setAssigned(undefined) } }}>{t('nextPage')}</Button>
-              </div>}
-            </> : <p role="status">{t('linksLoading')}</p>}
-          </section>}
+
         </li>)}
       </ul>}
     </div>
@@ -140,4 +156,9 @@ export function PoolWorkspace({ active, snapshot, verify, reauthenticate, change
         close(true)
       }} />}
   </section>
+  return <RegistrySplit id="pool-assignments" primary={list} detail={detail} layout={layout}
+    name={selected && t('poolViewNamed', { name: selected.name })} onClose={() => {
+      layout.hide()
+      requestAnimationFrame(() => (detailTrigger.current?.isConnected ? detailTrigger.current : heading.current)?.focus())
+    }} />
 }

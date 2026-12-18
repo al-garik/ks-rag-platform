@@ -1,4 +1,5 @@
-.pools-task:not([hidden]) { height: 100%; overflow: auto; container-type: inline-size; }
+.pools-task:not([hidden]), .registry-split { height: 100%; min-width: 0; min-height: 0; }
+.registry-list-pane { height: 100%; overflow: auto; container-type: inline-size; }
 /* Keep the short registry rows and their commands together on wide workspaces. */
 .pools-view { display: grid; gap: var(--sp-2); max-inline-size: 60rem; padding: var(--sp-3); }
 .pools-view h1, .pools-view p, .pool-settings, .pool-settings dd, .pool-reference { margin: 0; }
@@ -26,6 +27,10 @@
 .pools-state-options { display: flex; flex-wrap: wrap; gap: var(--sp-3); padding-block-start: var(--sp-1); }
 
 .registry-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-1); }
-.registry-detail { grid-column: 1 / -1; display: grid; gap: var(--sp-2); padding: var(--sp-2); border-top: 1px solid var(--divider); min-inline-size: 0; overflow-wrap: anywhere; }
-.registry-detail ul { margin-block: 0; padding-inline-start: var(--sp-3); }
+.registry-detail-pane:not([hidden]) { height: 100%; min-width: 0; display: flex; flex-direction: column; border-inline-start: 1px solid var(--divider); }
+.registry-detail-pane .panel-heading { background: var(--explorer); }
+.registry-detail-pane .panel-heading h2, .registry-detail-body h3, .registry-detail-body p { margin: 0; }
+.registry-detail-body h3 { font-size: 1rem; }
+.registry-detail-body { display: grid; align-content: start; gap: var(--sp-2); overflow: auto; min-height: 0; padding: var(--sp-3); overflow-wrap: anywhere; }
+.registry-detail-body ul { margin-block: 0; padding-inline-start: var(--sp-3); }
 @container (max-width: 575px) { .registry-row-actions { grid-column: 1 / -1; justify-content: flex-start; } }
