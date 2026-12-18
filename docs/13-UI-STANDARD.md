@@ -52,6 +52,12 @@ These are shared defaults by role, not a limit on all component sizes. Larger/sp
 
 Use normal readable line heights (about 1.4–1.5 for prose); controls may use tighter centered line-height. Desktop rail is icon-first with accessible names and tooltips; optional labels must not force a wide permanent rail. Prefer a single compact task header/toolbar, contextual inspector headers and small status indicators. Keep long text/forms readable rather than stretching with the viewport. Dense tables exploit usable width; numeric units/precision align. Reserve space for changing status when needed.
 
+## Task width and visual consistency
+
+A resizable workspace is not an instruction to stretch every task across it. Bound compact settings, short registries and sparse tables to a readable width; align the header, list, empty state and list-level actions on the same content edges. Keep row actions close to their records. Leave extra workspace quiet rather than pushing a few fields or commands to opposite sides of a wide pane. At narrow sizes, use the available width inside normal gutters and reflow without hiding essential actions or labels. Wide tables, comparison views and canvases may use more space when additional width exposes useful information or helps the task; explain why.
+
+Compare the rendered task with an accepted adjacent workflow of the same kind. Check hierarchy and alignment, control sizes and spacing, where related actions and help appear, and what users see when a row is selected, a field is invalid, an operation is pending, or a result is confirmed. Reuse shared patterns where they help users predict what happens next; consistency is not identical widths or pixel matching. See [visual comparison evidence](execution/UI-ACCEPTANCE.md#rendered-consistency-check).
+
 ## Components and states
 
 Reuse actual shared primitives for ordinary controls, overlays, focus, feedback and forms. New widgets or libraries are welcome when they better serve the task. Theme them through the same tokens, do not force everything into one generic form/table. Default desktop selects and menus use themed in-app overlays; native controls may be appropriate on mobile or for a documented accessibility/behavior reason. Do not blanket-restyle native content readers where fidelity matters.

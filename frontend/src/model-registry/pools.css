@@ -1,5 +1,6 @@
 .pools-task:not([hidden]) { height: 100%; overflow: auto; container-type: inline-size; }
-.pools-view { display: grid; gap: var(--sp-2); padding: var(--sp-3); }
+/* Keep the short registry rows and their commands together on wide workspaces. */
+.pools-view { display: grid; gap: var(--sp-2); max-inline-size: 60rem; padding: var(--sp-3); }
 .pools-view h1, .pools-view p, .pool-settings, .pool-settings dd, .pool-reference { margin: 0; }
 .pools-toolbar, .pools-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .pools-toolbar { justify-content: space-between; }

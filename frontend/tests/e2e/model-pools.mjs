@@ -52,6 +52,25 @@ export async function verifyPools({ origin, page, context, checkLayout, checkA11
   const { id } = (await list.json()).pools.find((pool) => pool.name === label)
   idForEdits = id
 
+  const poolList = page.getByRole('list', { name: 'Capacity pools', exact: true })
+  async function checkBoundedList() {
+    const pane = await page.getByRole('main').boundingBox()
+    const list = await poolList.boundingBox()
+    const create = await button('Create pool').boundingBox()
+    const action = await edit().boundingBox()
+    assert.ok(pane.width - list.width >= 160, 'Wide workspace must not stretch a short registry list')
+    assert.ok(Math.abs((list.x + list.width) - (create.x + create.width)) <= 2, 'Create aligns to the list')
+    assert.ok(Math.abs((list.x + list.width) - (action.x + action.width)) <= 2, 'Edit stays with its row')
+    return list.width
+  }
+  stage('Capacity pools: bounded list and aligned actions at wide desktop sizes')
+  await page.screenshot({ path: `${visual}/list-en-light-width-1440.png` })
+  const desktopListWidth = await checkBoundedList()
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  assert.equal(await checkBoundedList(), desktopListWidth)
+  await page.screenshot({ path: `${visual}/list-en-light-wide.png` })
+  await page.setViewportSize({ width: 1440, height: 900 })
+
   stage('Capacity pools: Workbench controls and draft discard/focus return')
   const workbench = page.getByRole('main')
   const before = await workbench.boundingBox()
@@ -71,6 +90,7 @@ export async function verifyPools({ origin, page, context, checkLayout, checkA11
   assert.ok((await workbench.boundingBox()).width < expanded)
   await button('Maximize workspace').click()
   assert.equal((await workbench.boundingBox()).width, expanded)
+  assert.equal(await checkBoundedList(), desktopListWidth)
   await button('Restore layout').click()
   await button('Layout').click()
   await page.getByRole('menuitem', { name: 'Reset panel layout' }).click()
@@ -128,6 +148,9 @@ export async function verifyPools({ origin, page, context, checkLayout, checkA11
   await page.getByRole('link', { name: 'Модельные сервисы', exact: true }).click()
   await page.setViewportSize({ width: 390, height: 844 })
   await row().getByText('Включён', { exact: true }).waitFor()
+  const mobileList = await page.getByRole('list', { name: 'Пулы ресурсов', exact: true }).boundingBox()
+  const mobilePane = await workbench.boundingBox()
+  assert.ok(mobilePane.width - mobileList.width <= 24, 'Narrow list uses the available width inside its gutters')
   await checkLayout(page)
   await checkA11y(page)
   await page.screenshot({ path: `${visual}/list-ru-dark-narrow.png` })
