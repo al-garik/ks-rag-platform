@@ -17,8 +17,9 @@
 | S03.1 | Owner inspected the integrated application and accepted S03.1 on 2026-12-17, including checkpoints 4a/4b and the final Workbench UI. Complete on `main` at PR #6 merge `0e6b8d1d5a5c6ef746a9ad2fa810b86f69cecfa4`. [Acceptance and evidence](S03.1-USERS.md#final-owner-acceptance-and-integration). |
 | S03.2 | Owner accepted Teams on 2026-12-18. Complete on `main` at `785e669353e0251d344c77cf6283703550520712` (delivery before this acceptance record). [Acceptance and evidence](S03.2-TEAMS.md#final-owner-acceptance-and-integration). |
 | S03.3 | Complete and owner-accepted on 2026-12-18. Accepted implementation at `6302ce9`, including owner feedback follow-up. [Acceptance and verification](S03.3-INVITATIONS.md#final-owner-acceptance-and-integration). |
+| S04.1 | Integrated locally at `a74af701719434fc7727d1f33e6bfed388ffa9bf`; independent Quality and Principal gates passed. Awaiting owner acceptance. [Evidence](S04.1-CREDENTIAL-CUSTODY.md), [ADR-0053](../../decisions/ADR-0053-provider-credential-custody.md). |
 
-S04 remains inactive; next task S04.1. The revised sequence adds S04.1b adapter proof, S04.2a/b and S04.3–4 minimal registry, S04.5a–d admitted live administrator vertical, then S04.6a/b profiles/import. S05 job authority and S06 job-fenced calls/integrated MS0 follow. See [CURRENT](CURRENT.md) and [registry contract](S04-REGISTRY-CONTRACT.md).
+S04.1b is next but remains inactive pending owner acceptance of S04.1 and explicit activation. The revised sequence adds S04.1b adapter proof, S04.2a/b and S04.3–4 minimal registry, S04.5a–d admitted live administrator vertical, then S04.6a/b profiles/import. S05 job authority and S06 job-fenced calls/integrated MS0 follow. See [CURRENT](CURRENT.md) and [registry contract](S04-REGISTRY-CONTRACT.md).
 
 ## Carried-forward prerequisites
 
