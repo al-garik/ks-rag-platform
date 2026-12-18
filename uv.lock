@@ -323,6 +323,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "anyio" },
     { name = "cryptography" },
     { name = "httpx" },
     { name = "pytest" },
@@ -342,8 +343,9 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "anyio", specifier = "==4.16.0" },
     { name = "cryptography", specifier = "==51.0.1" },
-    { name = "httpx", specifier = ">=0.28,<1" },
+    { name = "httpx", specifier = "==0.29.0" },
     { name = "pytest", specifier = ">=8.4,<9" },
 ]
 
