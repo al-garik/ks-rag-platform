@@ -42,21 +42,26 @@ References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); [frontend a
 
 Reference: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), A01 and foundation identity/admin evidence.
 
-## S04 — Persistent model configuration
+## S04 — Verified model services (first actual administrator vertical)
 
 | Task | Complexity | Outcome and acceptance |
 |---|---|---|
-| S04.1 | C | Select and prove credential custody before persistent credential schema. Start with vetted authenticated encryption and independent recoverable key material; bounded synthetic restart, wrong/missing key, context binding, rotation/interruption/restore and redaction proof. ADR and independent Quality/Principal review. No UI or provider traffic. |
-| S04.2a | M | Persistent capacity pools with stable physical identities, positive current caps, lifecycle, version-aware writes, audit, actual admin UI and shared registry boundary. No runtime reservations or occupancy. |
-| S04.2b | C | Versioned endpoint resources referencing configured pools, endpoint caps, write-only credentials, trust/protocol/operation settings and real UI using S04.1 custody. Restart, edit/replace, denial, reference integrity, rotation and leakage tests; no outbound calls. |
-| S04.3 | H | Real models and operation-specific capability settings, stable model capacity identity, versioning and dependency checks. One actual exemplar then required chat/dense/sparse/rerank declarations and compatible multi-operation settings. No outbound calls or invented availability. |
-| S04.4a | H | Real versioned model selection profiles, explicit compatible model/operation and validated defaults/overrides, current dependencies and actual UI. No automatic model fallback; distinct from collection index/retrieval profiles. |
-| S04.4b | C | One immutable effective configuration resolver for direct model and profile use; coherent revision/credential references, stable capacity keys, current-state checks, restart and concurrent-edit proof, integrated registry acceptance. No runtime jobs/admission. |
-| S04.5 | M | Explicit local operator seed import through registry authority, no startup overwrite or second registry. Repeat/conflict/secret/interruption/restart cases; actual admin UI inspection. |
+| S04.1 | C | Prove credential custody before persistent credential schema. Vetted authenticated encryption, independent recoverable key, restart, wrong/missing key, context binding, rotation/interruption/restore and redaction. ADR and independent Quality/Principal review. No UI or provider traffic. |
+| S04.1b | H | Bounded executable adapter/operation proof before model schema: reuse selective provider libraries/SDKs, controlled injected synthetic wire fixtures for OpenAI-compatible and native Anthropic chat, dense, learned sparse, rerank. Verify typed capabilities/messages, single handoff, disabled hidden retries/telemetry, explicit errors and version/license fit. No actual provider traffic or agent engine. |
+| S04.2a | M | Real capacity pool configuration, positive current caps, stable shared-resource IDs, lifecycle, version-aware writes/audit and actual admin UI. No invented health/occupancy. |
+| S04.2b | C | Versioned endpoint resources with independent connection caps and optional applicable route pool, approved adapter/auth/operation metadata, write-only credentials via S04.1, real UI and safety tests. |
+| S04.3 | H | Real serving deployments (pool and deployment cap), model registrations and versioned operation bindings; shared capacity across aliases/endpoints/operations; operation settings and declared versus verified capabilities. Real config UI; all four required operation contracts. |
+| S04.4 | C | One direct immutable binding/operation resolver, consistent revision/credential/encoding refs and capacity keys. Current-state checks, restart, concurrent edits and inspection. No profiles yet. |
+| S04.5a | C | Controlled R14 egress proof: explicit local/external trust, DNS/connection binding, redirect/audience/TLS, deadlines, response limits/redaction; prove selected adapters use it. No actual owner endpoint requests. |
+| S04.5b | C | R09 controlled proof: simultaneous global/pool/endpoint/deployment caps, aliases, independent deployments, cap reductions, durable non-job effects, crashes, cancellation/timeout and audited reset. Strict retained occupancy pending verified termination/reset. Identify any indispensable shared S05 prerequisite rather than duplicating it. |
+| S04.5c | C | Permanent sole Model Gateway for durable authorized administrator operations, pinned credentials/config, admission, effects/receipts and redacted diagnostics. Independent Principal gate before real traffic. No temporary provider client, second scheduler or job-fenced sends yet. |
+| S04.5d | H | Real admin verification UI and first authorized live calls through Gateway: saved not-enabled candidate, connection/auth, optional discovery/manual model ID, operation and feature tests, explicit activation. First manual real configuration then progressively cover chat/tool, dense, sparse and rerank. Actual owner review, not mock success. |
+| S04.6a | H | Named selection profiles extend same verified binding resolver and registry UI; explicit defaults/overrides, dependency repair, no automatic fallback or hardcoded roles. |
+| S04.6b | M | Explicit local seed import through registry, topology mapping for legacy version, no startup overwrite/second registry; repeat/conflict/secret/restart tests. Run remaining real required operation checks via existing UI/Gateway and integrated registry acceptance. |
 
-Activate the seven ordered tasks independently; the suffixes split the original S04.2 and S04.4 without changing later numbering. [Registry implementation sequence and handoff contracts](execution/S04-REGISTRY-CONTRACT.md) owns task boundaries, current vs pinned semantics and individual acceptance. [Platform acceptance](execution/PLATFORM-ACCEPTANCE.md), docs 07/08/16 and A02 subset remain binding. Registry configuration is not live operation verification.
+One task at a time; [registry contract](execution/S04-REGISTRY-CONTRACT.md) owns precise boundaries and crosswalk of prior task IDs. R09/R14, applicable A02/A06, [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), docs 07/08/16 remain binding. This order brings the real admin vertical before profiles, seed-completion and general Job Manager without waiving any egress/admission gate. If research requires a specific S05 primitive before first send, explicitly adjust only that dependency; do not build a parallel job system.
 
-## S05 — Shared durable work
+## S05 — Shared durable work (after the working administrator model vertical)
 
 | Task | Complexity | Outcome and acceptance |
 |---|---|---|
@@ -64,19 +69,16 @@ Activate the seven ordered tasks independently; the suffixes split the original 
 | S05.2 | C | Real job/attempt records, transaction-bound enqueue, legal state/command receipts, lease/fence and restart reconciliation. Test stale worker, duplicate command and lost acknowledgements using isolated technical consumers. |
 | S05.3 | C | One authorized event/outbox/SSE path with consistent snapshot, cursor/replay, expiry/resnapshot and state-version dedupe. Real authenticated actor changes/revocation, ordered commits and reconnect tests. No fake product jobs; Activity UI arrives with real producers. |
 
-References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); R08, A05/R14 subsets. No full workflow DSL or speculative SDK.
+References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); R08, A05/R14 subsets. No full workflow DSL or speculative SDK. Reuse S04's durable effect ledger; no second model dispatcher. S05 supplies job attempt/fence authority and shared event path, not a second reservation mechanism.
 
-## S06 — Admitted model calls; finish MS0
+## S06 — Job-fenced model calls; finish MS0
 
 | Task | Complexity | Outcome and acceptance |
 |---|---|---|
-| S06.1 | C | Resolve remaining R14 egress policy with controlled isolated destinations: explicit trusted LAN/external classification, DNS/redirect/audience/TLS, deadlines, response limits and redaction. No real outbound probe before this and admission evidence. |
-| S06.2 | C | R09 uncertain-send proof: provider-observed concurrency, aliases/revisions, cap reductions, crashes before/after send, cancellation/timeout and audited reset. Strict retained occupancy pending verified termination/reset. |
-| S06.3 | C | Implement sole Gateway for durable authorized admin operations, pinned credentials/config, global/pool/endpoint/model admission, effects/receipts and redacted diagnostics. Independent principal gate before real traffic. No direct admin HTTP or parallel provider owner. |
-| S06.4 | C | Extend the same Gateway with job-fenced sends and stable logical effect identity. Test atomic order with lease rollover, receipt reuse, uncertainty and shared capacity. Complete provider-bound isolated execution conformance cases feasible here; retain actual producer/UI and cross-workload cases for S08/S11. |
-| S06.5 | H | Actual admin verification/discovery action and operation results through the admitted Gateway. Run authorized real reachability/auth/model identity/chat/tool-calling, dense, learned-sparse and rerank and other required operation-specific checks. Separate configured/verified/active, prove persistence and denied/stale/capacity paths. Owner sees actual registry workflow. |
+| S06.1 | C | Extend the same S04.5c Gateway with S05 job-fenced sends and stable logical effect identity. Test atomic ordering with lease rollover, receipt reuse, uncertainty, shared capacity, current authority and eligible retries. Complete provider-bound isolated execution conformance feasible here; retain actual producer/UI and cross-workload cases for S08/S11. |
+| S06.2 | H | Integrated MS0 acceptance: repeat targeted real admin/registry and required authorized provider operation evidence on final integrated path, prove shared job/admin admission and current policy, redacted persisted results, denied/stale/capacity paths and accepted actual Workbench. No separate adapter or UI. |
 
-References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), [knowledge acceptance](execution/KNOWLEDGE-ACCEPTANCE.md); R09/R14, A02/A06, [foundation acceptance](execution/FOUNDATION-ACCEPTANCE.md). Full MS0 only after required live evidence; no blanket inference enablement. If an unavailable endpoint prevents acceptance, record exact blocked operation and obtain explicit owner sequencing decision; do not silently waive or jump. Deterministic library work is technically independent, not a reason to postpone verification by default.
+References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), [knowledge acceptance](execution/KNOWLEDGE-ACCEPTANCE.md); R09/R14, A02/A06, [foundation acceptance](execution/FOUNDATION-ACCEPTANCE.md). Full MS0 only after required live chat/tool, dense, learned-sparse and rerank evidence and job-fenced conformance; no blanket inference enablement. If unavailable endpoint prevents acceptance, record exact blocked operation and obtain explicit owner sequencing decision; do not silently waive or jump. Deterministic library work is technically independent, not a reason to postpone verification by default.
 
 ## S07 — Research heterogeneous graph, storage and retrieval; then implement collections
 

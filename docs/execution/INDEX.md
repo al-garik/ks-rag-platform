@@ -18,14 +18,14 @@
 | S03.2 | Owner accepted Teams on 2026-12-18. Complete on `main` at `785e669353e0251d344c77cf6283703550520712` (delivery before this acceptance record). [Acceptance and evidence](S03.2-TEAMS.md#final-owner-acceptance-and-integration). |
 | S03.3 | Complete and owner-accepted on 2026-12-18. Accepted implementation at `6302ce9`, including owner feedback follow-up. [Acceptance and verification](S03.3-INVITATIONS.md#final-owner-acceptance-and-integration). |
 
-S04 remains inactive; next task S04.1, followed by S04.2a/b, S04.3, S04.4a/b and S04.5. See [CURRENT](CURRENT.md) and [registry contract](S04-REGISTRY-CONTRACT.md).
+S04 remains inactive; next task S04.1. The revised sequence adds S04.1b adapter proof, S04.2a/b and S04.3–4 minimal registry, S04.5a–d admitted live administrator vertical, then S04.6a/b profiles/import. S05 job authority and S06 job-fenced calls/integrated MS0 follow. See [CURRENT](CURRENT.md) and [registry contract](S04-REGISTRY-CONTRACT.md).
 
 ## Carried-forward prerequisites
 
 - **VM memory budget:** the [pre-S02.3 measurements](PRE-S02.3-FOLLOW-UPS.md#compose-memory-observation) supported the current concurrent workflow; the summed ceiling now produces an advisory warning. Preserve individual limits and reassess measured capacity for larger workloads or a different host.
-- **S04.5** must use trusted credential loading and verify presence of required bearer credentials when testing the real local seed. S00.1 confirmed the env file exists and left its values unread.
-- **S06.1** must establish the endpoint classification and egress policy. Every local seed endpoint currently declares `unverified`.
-- **S06.5** must verify authorized live reachability, authentication where required, identity, chat and tool calling, dense embeddings, learned-sparse embeddings and reranking through the admitted Gateway. Live acceptance is blocked pending that evidence.
+- **S04.6b** must use trusted credential loading and verify presence of required bearer credentials when testing the real local seed. S00.1 confirmed the env file exists and left its values unread.
+- **S04.5a** must establish the endpoint classification and egress policy. Every local seed endpoint currently declares `unverified`.
+- **S04.5d / S04.6b** must verify authorized live reachability, authentication where required, identity, chat and tool calling, dense embeddings, learned-sparse embeddings and reranking through the admitted Gateway. MS0 (S06.2) is blocked pending that evidence.
 - **Corpus-consuming inference from S07 onward** requires an approved local runtime route for Confidential data. Applicable corpus tasks must establish fixture suitability and independent expected outcomes. [Declaration inventory](S00.1-READINESS.md#product-endpoint-declaration-inventory), [corpus policy](../18-PRIVATE-TEST-CORPUS.md).
 
 ## Verified technical baseline (recorded 2026-12-11–14)
