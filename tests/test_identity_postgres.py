@@ -103,6 +103,17 @@ async def wait_blocked(service):
     pytest.fail('expected a real PostgreSQL lock wait')
 
 
+def test_s041_identity_bootstrap_and_login_without_provider_keys(target):
+    # Fresh managed installation: only PostgreSQL and ordinary identity setup
+    # are supplied. No provider credential schema, seed or key files are provisioned.
+    async def run():
+        async with rig(target) as (service, browser, _):
+            await initialized(service, browser)
+            assert (await login(browser)).status_code == 200
+            assert (await browser.get(PREFIX + '/account')).status_code == 200
+    asyncio.run(run())
+
+
 def test_bootstrap_initialization_concurrent_claim_and_irreversible(target):
     async def run():
         async with rig(target) as (service, browser, _):
