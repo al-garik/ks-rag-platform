@@ -1,6 +1,6 @@
 # Runtime model endpoints: development bootstrap and persistent registry
 
-This is distinct from the Codex engineering provider. The project does not assume that the engineering LiteLLM endpoint, credentials, subscription or aliases can serve the product. The owner supplies authorized product test endpoints for LLM/chat, dense embeddings, learned sparse embeddings and rerank for the required initial retrieval scope, plus optional tools. Do not discover private hosts or send test data without authorization.
+This is distinct from the Codex engineering provider. The project does not assume that the engineering LiteLLM endpoint, credentials, subscription or aliases can serve the product. The owner supplies authorized product test endpoints for LLM/chat, dense embeddings, learned sparse embeddings and rerank for the required initial retrieval scope, plus optional tools. Do not discover private hosts or send test data without authorization. Existing user-configured LiteLLM endpoints are supported via their exposed, verified API contracts just like other endpoints. LiteLLM is not a product dependency or bundled service; neither development nor installation of this product requires LiteLLM software, SDK, proxy, router, container or user deployment.
 
 ## Before the application exists
 
