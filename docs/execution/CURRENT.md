@@ -1,6 +1,6 @@
-# S03.2 — Teams ready for owner inspection
+# S03.2 — Teams complete and owner-accepted
 
-Owner authorized activation on 2026-12-17. Implementation and applicable technical and independent reviews passed. See the [execution record and live handoff](S03.2-TEAMS.md#owner-inspection-handoff). Owner acceptance is pending. S03.3 remains inactive.
+The owner accepted S03.2 on 2026-12-18. Integrated delivery: `785e669353e0251d344c77cf6283703550520712` on `main`. See [final acceptance and verification](S03.2-TEAMS.md#final-owner-acceptance-and-integration). The next ordered task is S03.3 (Invitations and recovery administration), **inactive** pending explicit activation.
 
 ## S03.1 — Complete and owner-accepted
 

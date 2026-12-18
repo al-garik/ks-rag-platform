@@ -37,7 +37,7 @@ References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); [frontend a
 | Task | Complexity | Outcome and acceptance |
 |---|---|---|
 | S03.1 | C | User list/detail, role/state, session revocation and audit using actual identity authority. Every account edits its PostgreSQL-backed Unicode display name, optional contact email and bounded avatar; preserve immutable username/browser-local language/theme. Verify persistence, cross-account/ordinary-user denial and concurrent last-active-admin protection. Owner-directed Workbench correction within S03.1: complete shared compact visual/interaction foundation with actual Users, owner checkpoint, migrate existing screens, final [UI acceptance](execution/UI-ACCEPTANCE.md). Preserve functional implementation. **Complete:** [owner accepted 4a, 4b and the final UI on 2026-12-17](execution/S03.1-USERS.md#final-owner-acceptance-and-integration). |
-| S03.2 | H | **Ready for owner inspection; acceptance pending.** Team and membership management, disabled-team semantics and actual admin UX; test restart and membership changes. Collection grants are not invented here. |
+| S03.2 | H | **Complete:** [owner accepted on 2026-12-18](execution/S03.2-TEAMS.md#final-owner-acceptance-and-integration). Team and membership management, disabled-team semantics and admin audit verified with real PostgreSQL and Chromium. Collection grants remain out of scope. |
 | S03.3 | C | **Inactive.** Invitation creation/copy/revoke with role/team/expiry, recovery controls and audit. Complete actual admin-to-invitee browser journey and people administration negative/concurrency cases. Owner inspects real admin UI. |
 
 Reference: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), A01 and foundation identity/admin evidence.
