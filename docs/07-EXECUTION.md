@@ -51,6 +51,9 @@ Provisional correctness design: PostgreSQL transactional reservation rows with s
 Kill worker at every checkpoint, kill dispatcher after publish before ack, flush/restart Valkey, restart API while browser offline, duplicate deliveries, stale worker, pause during provider call, cancel vs final commit, provider timeout and uncertain capacity, grant revocation and endpoint cap change. Under concurrent ingestion and agents assert provider observed max concurrency <= configured cap when provider termination is known; verify uncertain call blocks slot. Compare durable ledger and UI after reload. Test large jobs with bounded RAM and disk, rate-limit, no endpoint capacity starvation. Exact ETA not a test; truthfulness, bounded error on stable synthetic throughput and unknown state are.
 
 ## Registry bootstrap
+
+[S04 registry contract](execution/S04-REGISTRY-CONTRACT.md) establishes stable pool, endpoint and model capacity identities before the Gateway exists, and one immutable model/profile resolution interface before jobs consume it. Current caps, eligibility, trust and credential authorization remain separate from pinned request settings. Capacity reductions and physical rebindings must respect existing occupancy including uncertain sends; S06.2 proves the safe transition and S06.3 enforces it. No capacity reservation or provider dispatch in S04.
+
 The early working administration milestone (MS0; seed import) imports the explicit local seed described in [16-TEST-ENDPOINTS.md](16-TEST-ENDPOINTS.md) into persistent PostgreSQL registry; no automatic overwrite. Secrets are server-side encrypted or external references. All real probes use bounded admission once gateway exists. Engineering Codex thread limits are unrelated to product capacity.
 
 ## Agent workflow checkpoints

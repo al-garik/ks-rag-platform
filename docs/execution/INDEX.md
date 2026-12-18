@@ -18,7 +18,7 @@
 | S03.2 | Owner accepted Teams on 2026-12-18. Complete on `main` at `785e669353e0251d344c77cf6283703550520712` (delivery before this acceptance record). [Acceptance and evidence](S03.2-TEAMS.md#final-owner-acceptance-and-integration). |
 | S03.3 | Complete and owner-accepted on 2026-12-18. Accepted implementation at `6302ce9`, including owner feedback follow-up. [Acceptance and verification](S03.3-INVITATIONS.md#final-owner-acceptance-and-integration). |
 
-S04 remains inactive. See [CURRENT](CURRENT.md).
+S04 remains inactive; next task S04.1, followed by S04.2a/b, S04.3, S04.4a/b and S04.5. See [CURRENT](CURRENT.md) and [registry contract](S04-REGISTRY-CONTRACT.md).
 
 ## Carried-forward prerequisites
 

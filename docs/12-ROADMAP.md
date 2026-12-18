@@ -46,13 +46,15 @@ Reference: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), A01 and foun
 
 | Task | Complexity | Outcome and acceptance |
 |---|---|---|
-| S04.1 | C | Select and prove credential custody (independent recoverable trust anchor, authenticated encryption or approved secret refs), including wrong/missing key, rotation/recovery and redaction. Decide before persistent credential schema. |
-| S04.2 | C | Implement versioned endpoint resources, write-only credentials, trust/protocol settings and actual UI using the verified custody mechanism. Restart, edit/replace, denial, rotation and leakage tests; no outbound calls. |
-| S04.3 | H | Real models and operation-specific capability settings, versioning, configuration vs discovery vs verification and dependency checks. No outbound calls yet; no invented availability. |
-| S04.4 | C | Real profiles, physical shared capacity pools and endpoint/model limits with stable identities across revisions; pinned immutable effective configuration, edits, conflicts, disablement. Distinguish model selection profiles from collection retrieval/index profiles. |
-| S04.5 | M | Explicit local operator seed import through registry authority, no startup overwrite or second registry. Repeat/conflict/secret/restart cases; actual admin UI inspection. |
+| S04.1 | C | Select and prove credential custody before persistent credential schema. Start with vetted authenticated encryption and independent recoverable key material; bounded synthetic restart, wrong/missing key, context binding, rotation/interruption/restore and redaction proof. ADR and independent Quality/Principal review. No UI or provider traffic. |
+| S04.2a | M | Persistent capacity pools with stable physical identities, positive current caps, lifecycle, version-aware writes, audit, actual admin UI and shared registry boundary. No runtime reservations or occupancy. |
+| S04.2b | C | Versioned endpoint resources referencing configured pools, endpoint caps, write-only credentials, trust/protocol/operation settings and real UI using S04.1 custody. Restart, edit/replace, denial, reference integrity, rotation and leakage tests; no outbound calls. |
+| S04.3 | H | Real models and operation-specific capability settings, stable model capacity identity, versioning and dependency checks. One actual exemplar then required chat/dense/sparse/rerank declarations and compatible multi-operation settings. No outbound calls or invented availability. |
+| S04.4a | H | Real versioned model selection profiles, explicit compatible model/operation and validated defaults/overrides, current dependencies and actual UI. No automatic model fallback; distinct from collection index/retrieval profiles. |
+| S04.4b | C | One immutable effective configuration resolver for direct model and profile use; coherent revision/credential references, stable capacity keys, current-state checks, restart and concurrent-edit proof, integrated registry acceptance. No runtime jobs/admission. |
+| S04.5 | M | Explicit local operator seed import through registry authority, no startup overwrite or second registry. Repeat/conflict/secret/interruption/restart cases; actual admin UI inspection. |
 
-References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); docs 07/08/16; A02 subset. Registry configuration is not live operation verification.
+Activate the seven ordered tasks independently; the suffixes split the original S04.2 and S04.4 without changing later numbering. [Registry implementation sequence and handoff contracts](execution/S04-REGISTRY-CONTRACT.md) owns task boundaries, current vs pinned semantics and individual acceptance. [Platform acceptance](execution/PLATFORM-ACCEPTANCE.md), docs 07/08/16 and A02 subset remain binding. Registry configuration is not live operation verification.
 
 ## S05 — Shared durable work
 

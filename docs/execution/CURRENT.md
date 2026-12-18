@@ -1,6 +1,6 @@
 # S03.3 — Invitations and recovery administration complete and owner-accepted
 
-The owner accepted the S03.3 UI on 2026-12-18 after the feedback follow-up at `6302ce9`. See [final acceptance and verification](S03.3-INVITATIONS.md#final-owner-acceptance-and-integration). S04 is next in roadmap order and remains inactive pending explicit activation.
+The owner accepted the S03.3 UI on 2026-12-18 after the feedback follow-up at `6302ce9`. See [final acceptance and verification](S03.3-INVITATIONS.md#final-owner-acceptance-and-integration). S04.1 (credential custody decision and executable proof) is next in roadmap order and remains inactive pending explicit activation. Follow the [S04 registry contract](S04-REGISTRY-CONTRACT.md) and revised [roadmap](../12-ROADMAP.md); S04.2a–5 remain inactive. Before changes run the one full S03.3 baseline browser regression described there, without reopening accepted S03.
 
 ## S03.2 — Teams complete and owner-accepted
 
