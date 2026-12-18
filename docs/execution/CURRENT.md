@@ -1,6 +1,6 @@
-# S04.1b — Integrated locally; awaiting owner acceptance
+# S04.1b — Complete and owner-accepted
 
-The [bounded adapter proof and evidence](S04.1b-ADAPTER-PROOF.md) is integrated on `main` at `d57478eb997ac0e606c8bd04e7fb1cd3c974fbf7`. Independent Quality review passed. The proofs use controlled synthetic wire fixtures; owner-endpoint dialects and permanent egress/admission remain unverified. No application wiring, registry, UI or Gateway was added. **Stop for owner acceptance. S04.2a remains inactive.**
+The owner accepted the [bounded adapter proof](S04.1b-ADAPTER-PROOF.md#owner-lan-and-existing-litellm-routes) on 2026-12-18, conditional on readiness for existing local LiteLLM routes and direct LAN endpoints without keys. The explicit no-key proof is integrated locally at `b0f92c7583849f1b187bf86b86056fd205d71349`; independent Quality passed. The owner endpoints and permanent egress/admission remain unverified. No registry, app wiring, UI or Gateway was added. **S04.2a is next and remains inactive pending explicit activation in a fresh session.**
 
 # S04.1 — Complete and owner-accepted
 
