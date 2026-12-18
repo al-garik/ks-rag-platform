@@ -1,6 +1,6 @@
-# S04.2b — Endpoint configuration and credentials active
+# S04.2b — Integrated locally; awaiting owner acceptance
 
-Owner-started from clean `c2f7e29ed18c1d0c95738a33663c4cd6ca8edbe2` on `main` and `upstream/main`. See [scope and evidence](S04.2b-ENDPOINTS.md). No provider calls; S04.3 and later remain inactive.
+Implementation `a73b4d054de143840723a06dcb0504e7c9d72caa` on `main`, from accepted S04.2a baseline `c2f7e29ed18c1d0c95738a33663c4cd6ca8edbe2`. Managed integration, Chromium, and independent Quality, rendered UX and Principal reviews passed. See [evidence and owner preview checks](S04.2b-ENDPOINTS.md#owner-checkpoint). No provider calls; S04.3 and later remain inactive. Stop for owner acceptance; no push authorized.
 
 # S04.2a — Complete and owner-accepted
 
