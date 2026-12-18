@@ -80,13 +80,14 @@ class Body(httpx.AsyncByteStream):
 
 
 class Wire:
-    def __init__(self, manifest, *replies, base=BASE, path=None, secret=SECRET):
+    def __init__(self, manifest, *replies, base=BASE, path=None, secret=SECRET, auth=None):
         self.handoffs = []
         self.replies = iter(replies)
         self.manifest = manifest
         self.base = base
         self.path = path or manifest.path
-        self.secret = secret
+        self.auth = auth if auth is not None else manifest.auth_modes[0]
+        self.secret = None if auth is None and manifest == TEI_SPARSE else secret
 
     async def observe(self, request):
         self.handoffs.append(request)
@@ -99,7 +100,7 @@ class Wire:
 
     def attempt(self):
         return ApprovedAttempt(httpx.MockTransport(self.observe), base_url=self.base, path=self.path,
-                               secret=self.secret if self.manifest != TEI_SPARSE else None)
+                               auth=self.auth, secret=self.secret)
 
     def check(self, index, path, payload, *, streaming=False):
         r = self.handoffs[index]
@@ -112,8 +113,10 @@ class Wire:
         expected = {"host": "adapter-fixture.invalid:8443", "content-type": "application/json", "accept-encoding": "identity",
                     "accept": "text/event-stream" if streaming else "application/json"}
         if self.manifest == ANTHROPIC_CHAT:
-            expected |= {"x-api-key": "synthetic-wire-key", "anthropic-version": "2023-06-01"}
-        elif self.manifest != TEI_SPARSE:
+            expected["anthropic-version"] = "2023-06-01"
+        if self.auth == "anthropic_key":
+            expected["x-api-key"] = "synthetic-wire-key"
+        elif self.auth == "bearer":
             expected["authorization"] = "Bearer synthetic-wire-key"
         assert headers == expected
 
@@ -428,12 +431,12 @@ def test_reject_unexpected_media_or_content_encoding(headers):
 
 
 def test_manifest_and_unsupported_or_unapproved_inputs_never_send():
-    assert [(m.id, m.version, m.operation, m.path, m.auth) for m in MANIFESTS] == [
-        ("openai-compatible-chat-completions", 1, Operation.CHAT, "chat/completions", "bearer"),
-        ("anthropic-messages", 1, Operation.CHAT, "messages", "anthropic_key"),
-        ("openai-compatible-embeddings", 1, Operation.DENSE, "embeddings", "bearer"),
-        ("tei-embed-sparse", 1, Operation.SPARSE, "embed_sparse", "none"),
-        ("cohere-v2-rerank", 1, Operation.RERANK, "rerank", "bearer"),
+    assert [(m.id, m.version, m.operation, m.path, m.auth_modes) for m in MANIFESTS] == [
+        ("openai-compatible-chat-completions", 1, Operation.CHAT, "chat/completions", ("bearer", "none")),
+        ("anthropic-messages", 1, Operation.CHAT, "messages", ("anthropic_key", "none")),
+        ("openai-compatible-embeddings", 1, Operation.DENSE, "embeddings", ("bearer", "none")),
+        ("tei-embed-sparse", 1, Operation.SPARSE, "embed_sparse", ("none",)),
+        ("cohere-v2-rerank", 1, Operation.RERANK, "rerank", ("bearer", "none")),
     ]
     for manifest, model in zip(MANIFESTS, (ChatRequest, ChatRequest, DenseRequest, SparseRequest, RerankRequest), strict=True):
         assert set(manifest.parameters) == set(model.model_fields) - {"operation"}
@@ -509,3 +512,54 @@ def test_oversized_request_rejected_without_transport():
     with pytest.raises(AdapterError, match="invalid_request"):
         run(invoke(OPENAI_DENSE, oversized, wire.attempt()))
     assert wire.handoffs == []
+
+
+@pytest.mark.parametrize("manifest,request_value,data,path,expected", [
+    (OPENAI_CHAT, CHAT, None, "chat/completions", chat_body(OPENAI_CHAT, [{"role": "user", "content": "Здравствуйте"}])),
+    (ANTHROPIC_CHAT, CHAT, None, "messages", chat_body(ANTHROPIC_CHAT, [{"role": "user", "content": "Здравствуйте"}])),
+    (OPENAI_DENSE, DENSE, {"data": [{"index": 0, "embedding": [1, 0]}, {"index": 1, "embedding": [0, 1]}]},
+     "embeddings", {"input": ["d: one", "d: two"], "model": "dense-fixture", "encoding_format": "float"}),
+    (COHERE_RERANK, RERANK, {"results": [{"index": 1, "relevance_score": .9}, {"index": 0, "relevance_score": .3}]},
+     "rerank", {"model": "rerank-fixture", "query": "one", "top_n": 2, "documents": ["same", "same", "other"],
+                "max_tokens_per_doc": 120}),
+])
+def test_explicit_no_auth_compatible_lan_dialects(manifest, request_value, data, path, expected, monkeypatch):
+    # Compatible existing proxy/direct routes, not a live service or a LiteLLM installation.
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-ambient-key")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "synthetic-ambient-key")
+    response = chat_reply(manifest, "fixture") if data is None else reply(data)
+    wire = Wire(manifest, response, auth="none", secret=None)
+    run(invoke(manifest, request_value, wire.attempt()))
+    wire.check(0, path, expected)
+    assert len(wire.handoffs) == 1
+
+
+@pytest.mark.parametrize("manifest,req,auth,secret,code", [
+    (OPENAI_CHAT, CHAT, "none", SECRET, Failure.INVALID_REQUEST),
+    (OPENAI_CHAT, CHAT, "bearer", None, Failure.INVALID_REQUEST),
+    (OPENAI_CHAT, CHAT, "anthropic_key", SECRET, Failure.UNSUPPORTED),
+    (ANTHROPIC_CHAT, CHAT, "bearer", SECRET, Failure.UNSUPPORTED),
+    (TEI_SPARSE, SPARSE, "bearer", SECRET, Failure.UNSUPPORTED),
+])
+def test_auth_mode_and_key_mismatch_never_sends(manifest, req, auth, secret, code):
+    wire = Wire(manifest, auth=auth, secret=secret)
+    with pytest.raises(AdapterError) as caught:
+        run(invoke(manifest, req, wire.attempt()))
+    assert caught.value.code == code and wire.handoffs == []
+
+
+def test_no_auth_is_not_fallback_after_provider_auth_failure():
+    wire = Wire(OPENAI_CHAT, httpx.Response(401))
+    with pytest.raises(AdapterError, match="provider_auth"):
+        run(invoke(OPENAI_CHAT, CHAT, wire.attempt()))
+    assert len(wire.handoffs) == 1
+    assert wire.handoffs[0].headers["authorization"] == "Bearer synthetic-wire-key"
+
+
+@pytest.mark.parametrize("manifest", [OPENAI_CHAT, ANTHROPIC_CHAT])
+def test_no_auth_stream_has_no_credential_headers(manifest):
+    body = Body(stream_frames(manifest))
+    wire = Wire(manifest, sse(body), auth="none", secret=None)
+    assert run(consume(manifest, wire))[-1] == ChatComplete(result=ChatResult(text="Привет!", finish="stop"))
+    wire.check(0, manifest.path, chat_body(manifest, [{"role": "user", "content": "Здравствуйте"}], stream=True), streaming=True)
+    assert len(wire.handoffs) == 1 and body.closed

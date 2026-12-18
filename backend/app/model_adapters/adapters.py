@@ -5,7 +5,6 @@ import json
 import math
 from contextlib import aclosing, asynccontextmanager
 from dataclasses import dataclass
-from typing import Literal
 
 from pydantic import ValidationError
 
@@ -14,7 +13,7 @@ from .operations import (
     Operation, RankedCandidate, RerankRequest, RerankResult, SparseRequest, SparseResult,
     SparseWeight, TextDelta, ToolCall, ToolResult, UserMessage,
 )
-from .wire import AdapterError, ApprovedAttempt, Failure, decode_json, events, read_json
+from .wire import AdapterError, ApprovedAttempt, AuthMode, Failure, decode_json, events, read_json
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,7 +22,7 @@ class AdapterManifest:
     version: int
     operation: Operation
     path: str  # Relative to the approved base prefix (including any provider version prefix).
-    auth: Literal["bearer", "anthropic_key", "none"]
+    auth_modes: tuple[AuthMode, ...]
     parameters: tuple[str, ...]
     features: frozenset[str] = frozenset()
 
@@ -32,14 +31,14 @@ _CHAT_FEATURES = frozenset({"system_text", "tool_calls", "tool_result_text", "in
                             "structured_scalar_object", "text_stream"})
 _CHAT_PARAMETERS = ("model", "messages", "system", "max_output_tokens", "tools", "structured")
 OPENAI_CHAT = AdapterManifest("openai-compatible-chat-completions", 1, Operation.CHAT,
-                              "chat/completions", "bearer", _CHAT_PARAMETERS, _CHAT_FEATURES)
+                              "chat/completions", ("bearer", "none"), _CHAT_PARAMETERS, _CHAT_FEATURES)
 ANTHROPIC_CHAT = AdapterManifest("anthropic-messages", 1, Operation.CHAT,
-                                 "messages", "anthropic_key", _CHAT_PARAMETERS, _CHAT_FEATURES)
-OPENAI_DENSE = AdapterManifest("openai-compatible-embeddings", 1, Operation.DENSE, "embeddings", "bearer",
+                                 "messages", ("anthropic_key", "none"), _CHAT_PARAMETERS, _CHAT_FEATURES)
+OPENAI_DENSE = AdapterManifest("openai-compatible-embeddings", 1, Operation.DENSE, "embeddings", ("bearer", "none"),
                                ("model", "space", "input_kind", "texts", "send_dimensions"))
-TEI_SPARSE = AdapterManifest("tei-embed-sparse", 1, Operation.SPARSE, "embed_sparse", "none",
+TEI_SPARSE = AdapterManifest("tei-embed-sparse", 1, Operation.SPARSE, "embed_sparse", ("none",),
                              ("space", "input_kind", "texts"))
-COHERE_RERANK = AdapterManifest("cohere-v2-rerank", 1, Operation.RERANK, "rerank", "bearer",
+COHERE_RERANK = AdapterManifest("cohere-v2-rerank", 1, Operation.RERANK, "rerank", ("bearer", "none"),
                                  ("model", "query", "candidates", "top_n", "max_tokens_per_doc"))
 MANIFESTS = (OPENAI_CHAT, ANTHROPIC_CHAT, OPENAI_DENSE, TEI_SPARSE, COHERE_RERANK)
 
@@ -85,7 +84,8 @@ async def invoke(manifest: AdapterManifest, request: OperationRequest, attempt: 
                    "documents": [item.text for item in request.candidates]}
         if request.max_tokens_per_doc is not None:
             payload["max_tokens_per_doc"] = request.max_tokens_per_doc
-    async with attempt.response(path=manifest.path, auth=manifest.auth, payload=payload) as response:
+    async with attempt.response(path=manifest.path, auth_modes=manifest.auth_modes, payload=payload,
+                                anthropic_version=manifest == ANTHROPIC_CHAT) as response:
         data = await read_json(response)
     if manifest.operation == Operation.CHAT:
         return _chat_result(manifest, request, data)
@@ -101,7 +101,8 @@ async def stream_chat(manifest: AdapterManifest, request: ChatRequest, attempt: 
     require_support(manifest, Operation.CHAT, frozenset({"text_stream"}))
     _check_request(manifest, request)
     payload = _chat_payload(manifest, request, stream=True)
-    async with attempt.response(path=manifest.path, auth=manifest.auth, payload=payload, stream=True) as response:
+    async with attempt.response(path=manifest.path, auth_modes=manifest.auth_modes, payload=payload,
+                                anthropic_version=manifest == ANTHROPIC_CHAT, stream=True) as response:
         async with aclosing(events(response)) as frames, aclosing(_chat_stream(manifest, frames)) as stream:
             yield stream
 

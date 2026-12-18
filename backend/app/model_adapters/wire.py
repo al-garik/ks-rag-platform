@@ -8,7 +8,7 @@ import json
 import re
 from contextlib import asynccontextmanager
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 from anyio import CancelScope
@@ -44,6 +44,9 @@ EVENT_COUNT = 8192
 _RELATIVE_PATH = re.compile(r"[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*")
 
 
+AuthMode = Literal["bearer", "anthropic_key", "none"]
+
+
 class ApprovedAttempt:
     """Server-owned synthetic capability for one operation/path; never comes from request data.
 
@@ -52,7 +55,7 @@ class ApprovedAttempt:
     """
 
     def __init__(self, transport: httpx.AsyncBaseTransport, *, base_url: str,
-                 path: str, secret: SecretStr | None):
+                 path: str, auth: AuthMode, secret: SecretStr | None):
         url = None
         try:
             url = httpx.URL(base_url)
@@ -64,17 +67,24 @@ class ApprovedAttempt:
         self._transport = transport
         self._url = url.copy_with(raw_path=url.raw_path.rstrip(b"/") + b"/" + path.encode("ascii"))
         self._path = path
+        self._auth = auth
         self._secret = secret
         self._used = False
 
     @asynccontextmanager
-    async def response(self, *, path: str, auth: str, payload: dict, stream: bool = False):
+    async def response(self, *, path: str, auth_modes: tuple[AuthMode, ...], payload: dict,
+                       anthropic_version: bool = False, stream: bool = False):
         if self._used:
             raise AdapterError(Failure.ATTEMPT_USED)
         if self._path != path:
             raise AdapterError(Failure.INVALID_REQUEST)
         headers = {"Content-Type": "application/json", "Accept-Encoding": "identity",
                    "Accept": "text/event-stream" if stream else "application/json"}
+        auth = self._auth
+        if auth not in auth_modes:
+            raise AdapterError(Failure.UNSUPPORTED)
+        if anthropic_version:
+            headers["anthropic-version"] = "2023-06-01"
         if auth == "none":
             if self._secret is not None:
                 raise AdapterError(Failure.INVALID_REQUEST)
@@ -85,7 +95,7 @@ class ApprovedAttempt:
             if auth == "bearer":
                 headers["Authorization"] = f"Bearer {key}"
             elif auth == "anthropic_key":
-                headers.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
+                headers["x-api-key"] = key
             else:
                 raise AdapterError(Failure.UNSUPPORTED)
         content = None
