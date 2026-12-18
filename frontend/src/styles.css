@@ -98,6 +98,8 @@ svg { flex: 0 0 auto; }
   min-height: var(--button-height); max-width: 100%; height: auto; font-size: .8125rem; border-radius: var(--control-radius);
   padding: var(--sp-1) var(--sp-2);
 }
+/* A button paired with a search field or filter shares that control's height. */
+.button.inline-control { padding-block: 0; min-block-size: var(--editable-height); }
 .button .mantine-Button-label { white-space: normal; }
 .button.primary { --button-bg: var(--primary); --button-hover: var(--primary-hover); --button-color: var(--primary-text); }
 .button.secondary { background: var(--surface); color: var(--text); border-color: var(--control-border); }

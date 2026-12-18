@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Button, PasswordInput, Radio, TextInput } from '@mantine/core'
-import { useBlocker } from 'react-router'
+import { Link, useBlocker } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { identity, newOperationId, validLogin, type LinkKind, type LinkReceipt, type LinkRecord, type Role, type TeamCursor } from '../identity/api'
 import { useSecretForm } from '../identity/AccountEntry'
@@ -196,7 +196,7 @@ function ShareResult({ kind, receipt, close }: { kind: LinkKind; receipt: LinkRe
 function Picker({ kind, value, select, disabled, snapshot, verify }: Pick<LinkProps, 'snapshot' | 'verify'> & {
   kind: 'team' | 'account'; value?: Choice; select: (choice?: Choice) => void; disabled: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const team = kind === 'team'
   const field = useRef<HTMLInputElement>(null)
   const clear = useRef<HTMLButtonElement>(null)
@@ -216,11 +216,12 @@ function Picker({ kind, value, select, disabled, snapshot, verify }: Pick<LinkPr
     void revision
     if (team) {
       const { teams, next } = await identity.teams(query ?? '', typeof after === 'object' ? after : null, snapshot.csrf, signal)
-      return { next, choices: teams.filter((team) => team.active).map(({ id, name }): Choice => ({ id, label: name, hint: id.slice(0, 8) })) }
+      return { next, choices: teams.filter((team) => team.active).map(({ id, name, member_count }): Choice => ({ id, label: name,
+        hint: t('rosterCount', { count: member_count, total: new Intl.NumberFormat(i18n.language).format(member_count) }) })) }
     }
     const { targets, next } = await identity.recoveryTargets(query ?? '', typeof after === 'string' ? after : '', snapshot.csrf, signal)
     return { next, choices: targets.map(({ id, login, display_name }): Choice => ({ id, label: login, hint: display_name })) }
-  }, [team, query, after, snapshot.csrf, revision])
+  }, [team, query, after, snapshot.csrf, revision, t, i18n.language])
   const result = useLinkRead(read, verify, query !== undefined)
   const search = () => { if (!disabled) { setPages([]); setQuery(draft.trim()); setRevision(revision + 1) } }
   return <div className="link-picker" aria-label={t(team ? 'optionalInviteTeam' : 'resetTarget')}>
@@ -233,7 +234,7 @@ function Picker({ kind, value, select, disabled, snapshot, verify }: Pick<LinkPr
           size={fieldSize} classNames={textClasses} value={draft} maxLength={128} disabled={disabled} onChange={(event) => setDraft(event.currentTarget.value)} onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); search() }
           }} />
-        <Button className="button secondary" type="button" onClick={search} disabled={disabled}>{t('search')}</Button>
+        <Button className="button secondary inline-control" type="button" onClick={search} disabled={disabled}>{t('search')}</Button>
       </div>
       {query !== undefined && !result && <p role="status">{t('linksLoading')}</p>}
       {result?.failure && <Callout>{t(result.failure)}</Callout>}
@@ -241,6 +242,10 @@ function Picker({ kind, value, select, disabled, snapshot, verify }: Pick<LinkPr
         <ul className="link-choices">{result.value.choices.map((choice) => <li key={choice.id}>
           <Button className="button secondary" type="button" disabled={disabled} onClick={() => { moveFocus.current = true; select(choice) }}><bdi>{choice.label}</bdi>
             {choice.hint && <small><bdi>{choice.hint}</bdi></small>}</Button>
+          {team && !disabled && <Link to={`/admin/teams/${choice.id}`} target="_blank" rel="noopener noreferrer" className="link-inspect-team"
+            aria-label={`${t('inspectInviteTeam')}: ${choice.label}`}>
+            {t('inspectInviteTeam')}
+          </Link>}
         </li>)}</ul>
         {!result.value.choices.length && <p>{t('noLinkChoices')}</p>}
         {(pages.length > 0 || result.value.next) && <div className="links-pages">

@@ -13,7 +13,7 @@ export type Snapshot = { account: Account; csrf: string; fresh: boolean }
 export type AdminCommand = 'make-admin' | 'make-user' | 'enable' | 'disable' | 'revoke-sessions'
 export type AdminSearch = { search: string; role: Role | ''; state: 'active' | 'disabled' | ''; after: string }
 export type AdminUser = Omit<Account, 'profile'> & { active: boolean; profile: Omit<Profile, 'contact_email'> }
-export type AdminDetail = { user: AdminUser & { profile: Profile; version: string }; audit: AuditEvent[] }
+export type AdminDetail = { user: AdminUser & { profile: Profile; version: string }; audit: AuditEvent[]; teams: Pick<Team, 'id' | 'name' | 'active'>[] }
 type AuditEvent = { action: 'role-change' | 'account-disable' | 'account-enable' | 'sessions-revoke'; role: Role | null; actor: string; at: string }
 type AdminPage = { users: AdminUser[]; next: string | null }
 export type Team = { id: string; name: string; active: boolean; member_count: number; version: string }
@@ -95,14 +95,19 @@ function adminUser(data: unknown): AdminUser {
 }
 
 function adminDetail(data: unknown): AdminDetail {
-  const { user, audit } = object(data)
+  const { user, audit, teams } = object(data)
   const rawUser = object(user)
   const { version } = rawUser
   const { contact_email } = object(rawUser.profile)
   if (typeof version !== 'string' || !/^\d{1,19}$/.test(version) || (contact_email !== null && typeof contact_email !== 'string')
-      || !Array.isArray(audit) || audit.length > 20) throw new IdentityError('unavailable')
+      || !Array.isArray(audit) || audit.length > 20 || !Array.isArray(teams)) throw new IdentityError('unavailable')
   const parsed = adminUser(user)
-  return { user: { ...parsed, version, profile: { ...parsed.profile, contact_email } }, audit: audit.map((value): AuditEvent => {
+  const memberships = teams.map((value) => {
+    const { id, name, active } = object(value)
+    if (!validId(id) || typeof name !== 'string' || typeof active !== 'boolean') throw new IdentityError('unavailable')
+    return { id, name, active }
+  })
+  return { user: { ...parsed, version, profile: { ...parsed.profile, contact_email } }, teams: memberships, audit: audit.map((value): AuditEvent => {
     const { action, actor, role, at } = object(value)
     if (!option(['role-change', 'account-disable', 'account-enable', 'sessions-revoke'], action)
         || (role !== 'admin' && role !== 'user' && role !== null) || (action === 'role-change') !== (role !== null)

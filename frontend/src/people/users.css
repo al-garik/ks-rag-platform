@@ -14,7 +14,7 @@
 .users-toolbar .field-label { display: block; font-size: .75rem; margin-bottom: 2px; color: var(--muted); }
 .users-table { container-type: inline-size; min-height: 0; flex: 1; overflow: auto; border-top: 1px solid var(--divider); }
 .users-table:focus-visible { outline-offset: -2px; }
-.users-table table { width: 100%; border-spacing: 0; table-layout: fixed; }
+.users-table table { width: 100%; max-inline-size: 72rem; border-spacing: 0; table-layout: fixed; }
 .users-table th, .users-table td { text-align: start; padding: 0 var(--sp-2); overflow-wrap: anywhere; }
 .users-table th { position: sticky; inset-block-start: 0; z-index: 1; height: 28px; font-size: .75rem; background: var(--chrome); color: var(--muted); }
 .users-table th:first-child { width: 53%; }
@@ -48,6 +48,7 @@
 .user-state[data-active=true] { color: var(--success); }
 .user-state[data-active=true]::before { background: currentColor; }
 .users-pagination {
+  max-inline-size: 72rem;
   min-height: 32px; border-top: 1px solid var(--divider); color: var(--muted); background: var(--surface); font-size: .75rem;
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-1); padding: var(--sp-1) var(--sp-3);
 }
@@ -93,3 +94,8 @@
   .users-workspace .user-link, .users-workspace td { min-height: 44px; height: 44px; }
   .users-table th:last-child { width: 60px; }
 }
+
+.user-memberships { margin-top: var(--sp-4); }
+.user-memberships h2 { font-size: .875rem; margin-bottom: var(--sp-1); }
+.user-memberships ul { display: grid; gap: var(--sp-1); list-style: none; padding: 0; margin: 0; }
+.user-memberships li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); overflow-wrap: anywhere; }

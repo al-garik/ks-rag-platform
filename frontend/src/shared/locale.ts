@@ -2,6 +2,10 @@ import i18next from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
 const en = {
+  inspectInviteTeam: 'View roster (new tab)',
+  userTeams: 'Team memberships', noUserTeams: 'Not a member of any team.',
+  linkAutoUpdates: 'Statuses update automatically while this page is visible.',
+  linkUpdatesPaused: 'Status updates are unavailable. The page will retry automatically.',
   linkReconcileTitle: "Unconfirmed issuance",
   linkReconcileFound: "The link was created. Its original URL can’t be shown again. Inspect it or revoke it if still pending.",
   linkReconcileMissing: "No record found for this reference. This does not confirm the original request failed. Refresh to check again.",
@@ -245,6 +249,10 @@ const en = {
 } as const
 
 const ru: Record<keyof typeof en, string> = {
+  inspectInviteTeam: 'Состав команды (новая вкладка)',
+  userTeams: 'Участие в командах', noUserTeams: 'Пользователь не состоит ни в одной команде.',
+  linkAutoUpdates: 'Статусы обновляются автоматически, пока страница открыта.',
+  linkUpdatesPaused: 'Статусы сейчас недоступны. Страница повторит запрос автоматически.',
   linkReconcileTitle: "Неподтверждённый выпуск",
   linkReconcileFound: "Ссылка создана. Исходный адрес нельзя показать снова. Проверьте историю или отзовите неиспользованную ссылку.",
   linkReconcileMissing: "Запись с этим номером не найдена. Это не означает, что запрос не выполнен. Обновите список, чтобы проверить ещё раз.",

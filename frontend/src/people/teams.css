@@ -13,13 +13,13 @@
 .teams-roster-label, .teams-roster-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .teams-roster-label h2 { font-size: .875rem; }
 .teams-disabled { padding: 0 var(--sp-3) var(--sp-2); }
-.teams-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--sp-2); padding: 0 var(--sp-3) var(--sp-2); }
+.teams-toolbar { max-inline-size: 72rem; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--sp-2); padding: 0 var(--sp-3) var(--sp-2); }
 .teams-search { --editable-height: var(--button-height); display: flex; align-items: flex-end; gap: var(--sp-2); }
 .teams-toolbar > .teams-search { flex: 1 1 17rem; min-width: 0; }
 .teams-search > :first-child { flex: 1 1 14rem; max-width: 24rem; min-width: 0; }
 .teams-table-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; border-top: 1px solid var(--divider); }
 .teams-table-scroll:focus-visible { outline-offset: -2px; }
-.teams-table { width: 100%; border-spacing: 0; table-layout: fixed; }
+.teams-table { width: 100%; max-inline-size: 72rem; border-spacing: 0; table-layout: fixed; }
 .teams-table th, .teams-table td { text-align: start; padding: 0 var(--sp-3); overflow-wrap: anywhere; }
 .teams-table th { position: sticky; inset-block-start: 0; z-index: 1; background: var(--chrome); color: var(--muted); font-size: .75rem; height: 28px; }
 .teams-table td { border-bottom: 1px solid var(--divider); height: 33px; }
@@ -33,7 +33,6 @@
 .teams-record { min-height: 32px; text-decoration: none; }
 .teams-record:hover bdi { text-decoration: underline; }
 .teams-record small, .teams-person small, .teams-target small { display: block; font-size: .75rem; color: var(--muted); font-weight: 400; }
-.teams-record .team-reference { display: inline-block; margin-inline-start: var(--sp-2); font-variant-numeric: tabular-nums; }
 .teams-state { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--muted); }
 .teams-state::before { content: ''; width: 6px; height: 6px; flex: 0 0 auto; border: 1px solid currentColor; border-radius: 50%; }
 .teams-state[data-active=true] { color: var(--success); }
@@ -57,7 +56,6 @@
 .team-candidate-picker .teams-pages { padding: 0; border-top: 0; }
 @media (max-width: 560px) {
   .teams-table th, .teams-table td { padding-inline: var(--sp-2); }
-  .teams-record .team-reference { display: block; margin-inline-start: 0; }
   .teams-state::before { display: none; }
 }
 @media (pointer: coarse) {

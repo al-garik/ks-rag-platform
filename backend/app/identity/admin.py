@@ -95,7 +95,14 @@ class AdminUsers:
                 AND h.action IN ('role-change', 'account-disable', 'account-enable', 'sessions-revoke')
             ORDER BY h.id DESC LIMIT :limit
         """), {"installation": install.id, "target": target, "limit": PAGE_SIZE})).all()
-        return {"user": projection(row, detail=True), "audit": [
+        memberships = (await connection.execute(text("""
+            SELECT t.id, t.name, t.active FROM identity_team t
+            JOIN identity_membership m ON m.team_id = t.id
+            WHERE m.account_id = :target ORDER BY t.name, t.id
+        """), {"target": target})).all()
+        return {"user": projection(row, detail=True),
+                "teams": [{"id": str(team.id), "name": team.name, "active": team.active} for team in memberships],
+                "audit": [
             {"action": item.action, "role": item.assigned_role, "actor": item.login, "at": item.occurred_at.isoformat()}
             for item in audit
         ]}

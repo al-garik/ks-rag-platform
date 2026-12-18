@@ -5,6 +5,7 @@
 .links-sections a { display: inline-flex; align-items: center; min-height: var(--button-height); border-bottom: 2px solid transparent; }
 .links-sections a[aria-current] { border-color: currentColor; font-weight: 650; }
 .link-ledger:not([hidden]) { display: grid; gap: var(--sp-2); }
+.link-ledger > :is(.links-lead, .links-toolbar, .link-records, .link-reconciliation, .links-empty) { width: 100%; max-inline-size: 72rem; }
 .links-lead, .links-toolbar, .link-actions, .links-pages, .link-roles { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .links-lead { justify-content: space-between; margin-block-start: var(--sp-2); }
 .links-lead p { max-inline-size: 64ch; margin: 0; }
@@ -38,3 +39,10 @@
   padding: var(--sp-2); overflow-wrap: anywhere; }
 .link-reconciliation p { margin: 0; }
 .link-form .mantine-InputWrapper-description { color: var(--muted); }
+
+.link-refresh-note { margin: 0; color: var(--muted); font-size: .75rem; }
+.link-search { --editable-height: var(--button-height); }
+
+.link-choices li:has(.link-inspect-team) { display: flex; align-items: center; gap: var(--sp-2); }
+.link-choices li:has(.link-inspect-team) .button { flex: 1 1 0; min-width: 0; }
+.link-inspect-team { flex: 0 1 auto; overflow-wrap: anywhere; }

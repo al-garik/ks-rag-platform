@@ -115,7 +115,7 @@ export function TeamDialog({ intent, snapshot, verify, reauthenticate, change, c
     : kind === 'remove' ? 'removeMemberHelp' : null
   return <WorkbenchDialog busy={attempt.busy} opened onClose={requestClose} returnFocus={false} title={t(title)}>
     <div className="teams-dialog">
-      {'team' in intent && <p className="teams-target"><bdi>{intent.team.name}</bdi> <small>· {intent.team.id.slice(0, 8)}</small></p>}
+      {'team' in intent && <p className="teams-target"><bdi>{intent.team.name}</bdi></p>}
       {intent.kind === 'remove' && <p className="teams-target"><PersonLabel person={intent.person} /></p>}
       {explanation && <p>{t(explanation)}</p>}
       {kind === 'add' && <CandidatePicker team={intent.team} snapshot={snapshot} verify={verify}

@@ -54,7 +54,7 @@ export function TeamSearch({ label, pages, disabled = false, onSearch }: {
   return <form className="teams-search" onSubmit={(event) => { pages.submit(event); onSearch?.() }}>
     <TextInput classNames={textClasses} size={fieldSize} aria-label={t(label)} placeholder={t(label)} leftSection={<Icon name="search" />}
       value={pages.draft} maxLength={128} disabled={disabled} onChange={(event) => pages.setDraft(event.currentTarget.value)} />
-    <Button className="button secondary" type="submit" disabled={disabled}>{t('search')}</Button>
+    <Button className="button secondary inline-control" type="submit" disabled={disabled}>{t('search')}</Button>
   </form>
 }
 

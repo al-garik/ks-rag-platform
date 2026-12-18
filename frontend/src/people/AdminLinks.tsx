@@ -60,12 +60,12 @@ function Ledger({ kind, active, snapshot, verify, ...props }: LinkProps & { kind
     void revision // explicit refresh even when the query parameters have not changed
     return identity.links(kind, state, after, snapshot.csrf, signal)
   }, [kind, state, after, snapshot.csrf, revision])
-  const result = useLinkRead(load, verify, active)
+  const result = useLinkRead(load, verify, active, 5000)
   const checkReference = useCallback((signal: AbortSignal) => {
     void revision
     return identity.linkStatus(kind, reference!, snapshot.csrf, signal)
   }, [kind, reference, snapshot.csrf, revision])
-  const reconciled = useLinkRead(checkReference, verify, active && !!reference)
+  const reconciled = useLinkRead(checkReference, verify, active && !!reference, 5000)
   useEffect(() => {
     if (!active) { setMenu(undefined); setIntent(undefined); setHistory(undefined); refresh() }
   }, [active])
@@ -80,7 +80,7 @@ function Ledger({ kind, active, snapshot, verify, ...props }: LinkProps & { kind
       <WorkbenchSelect aria-label={t('linkStatus')} value={state || 'all'} data={[{ value: 'all', label: t('allLinkStates') },
         ...linkStates.map((value) => ({ value, label: t(recovery && value === 'accepted' ? 'resetCompleted' : stateLabel[value]) }))]}
         onChange={(value) => { setPages([]); setState(value === 'all' ? '' : value as LinkState) }} />
-      <Button className="button secondary" ref={refreshButton} onClick={() => refresh()}>{t('refreshLinks')}</Button>
+      <Button className="button secondary inline-control" ref={refreshButton} onClick={() => refresh()}>{t('refreshLinks')}</Button>
       {(pages.length > 0 || result?.value?.next) && <nav aria-label={t('linkPages')} className="links-pages">
         <Button className="button secondary" disabled={!pages.length || !result} onClick={() => setPages(pages.slice(0, -1))}>{t('previousPage')}</Button>
         <Button className="button secondary" disabled={!result?.value?.next} onClick={() => {
@@ -105,6 +105,7 @@ function Ledger({ kind, active, snapshot, verify, ...props }: LinkProps & { kind
       </div> : <Button className="button secondary" onClick={() => setConfirmDismiss(true)}>{t('linkDismiss')}</Button>}
     </aside>}
     {revokeReference && <Callout kind="notice">{t('linkReconcileRef')} <code>{revokeReference}</code></Callout>}
+    <p className="link-refresh-note">{t(result?.failure ? 'linkUpdatesPaused' : 'linkAutoUpdates')}</p>
     {!result && <p role="status">{t('linksLoading')}</p>}
     {result?.failure && <Callout>{t(result.failure)}</Callout>}
     {result?.value && !result.value.links.length && <p className="links-empty">{t(state ? 'noLinksState' : recovery ? 'noResetLinks' : 'noInviteLinks')}</p>}
@@ -149,7 +150,7 @@ function LinkRow({ row, recovery, opened, setOpen, openHistory, revoke }: {
   return <li className="link-record" onContextMenu={context} onKeyDown={context}>
     <div className="link-assignment">
       <strong><bdi>{row.login ?? t('inviteAnyLogin')}</bdi></strong>
-      {!recovery && <span>{t(row.role === 'admin' ? 'linkAdminRole' : 'linkUserRole')}{' · '}<bdi>{row.team ?? t('inviteNoTeam')}</bdi>{row.team_id && <> <code title={row.team_id}>{row.team_id.slice(0, 8)}</code></>}</span>}
+      {!recovery && <span>{t(row.role === 'admin' ? 'linkAdminRole' : 'linkUserRole')}{' · '}<bdi>{row.team ?? t('inviteNoTeam')}</bdi></span>}
       <span>{t('linkRef')} <code title={row.id}>{row.id.slice(0, 8)}</code></span>
     </div>
     <div className="link-dates">
@@ -189,7 +190,7 @@ function History({ kind, row, snapshot, verify, close }: Pick<LinkProps, 'snapsh
       <div>{t('linkActor')} <bdi>{event.actor ?? t('linkHolder')}</bdi>
         {event.target && <> · {t('linkTarget')} <bdi>{event.target}</bdi></>}
       </div>
-      {event.role && <div>{t(event.role === 'admin' ? 'linkAdminRole' : 'linkUserRole')} · <bdi>{event.team ?? t('inviteNoTeam')}</bdi>{event.team_id && <> <code title={event.team_id}>{event.team_id.slice(0, 8)}</code></>} · <bdi>{event.login ?? t('inviteAnyLogin')}</bdi></div>}
+      {event.role && <div>{t(event.role === 'admin' ? 'linkAdminRole' : 'linkUserRole')} · <bdi>{event.team ?? t('inviteNoTeam')}</bdi> · <bdi>{event.login ?? t('inviteAnyLogin')}</bdi></div>}
     </li>)}</ul>
   </WorkbenchDialog>
 }

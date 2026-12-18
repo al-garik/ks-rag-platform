@@ -213,7 +213,7 @@ export function AdminUsers({ active, id, layout, snapshot, verify, reauthenticat
           dropdownOpened={active && listShown && filterMenu === 'state'} onDropdownOpen={() => setFilterMenu('state')} onDropdownClose={() => setFilterMenu(undefined)}
           value={filters.state || 'all'} data={[{ value: 'all', label: t('allStates') }, { value: 'active', label: t('accountActive') }, { value: 'disabled', label: t('accountDisabled') }]}
           onChange={(value) => setFilters({ ...filters, state: value === 'active' || value === 'disabled' ? value : '' })} />
-        <Button type="submit" className="button secondary">{t('search')}</Button>
+        <Button type="submit" className="button secondary inline-control">{t('search')}</Button>
       </form>
       {listShown && feedback}
       <div className="users-table" ref={table} role="region" aria-label={t('users')} tabIndex={0} aria-busy={list.loading}>
@@ -334,6 +334,13 @@ function UserDetail({ id, revision, refresh, verify, checkOnReveal, narrow, hide
           <dt>{t('accountState')}</dt><dd><span className="user-state" data-active={data.user.active}>{t(stateLabel(data.user.active))}</span></dd>
           <dt>{t('contactEmailShort')}</dt><dd>{data.user.profile.contact_email ?? t('notProvided')}</dd>
         </dl>
+        <section className="user-memberships">
+          <h2>{t('userTeams')}</h2>
+          {data.teams.length ? <ul>{data.teams.map((team) => <li key={team.id}>
+            <Link to={`/admin/teams/${team.id}`}><bdi>{team.name}</bdi></Link>
+            {!team.active && <span className="user-state">{t('teamDisabled')}</span>}
+          </li>)}</ul> : <p>{t('noUserTeams')}</p>}
+        </section>
         <section className="user-audit">
           <h2>{t('userAudit')}</h2>
           {data.audit.length ? <ul>{data.audit.map((event, index) => <li key={`${event.at}-${index}`}>

@@ -98,8 +98,18 @@ def test_teams_lifecycle_persistence_and_audit(target, caplog):
             assert (await change(admin, csrf, team, 'rename', 3, name='Disabled Север')).status_code == 204
             renamed = (await detail(admin, team))['team']
             assert (renamed['active'], renamed['name'], renamed['member_count']) == (False, 'Disabled Север', 1)
+            account_url = f'{PREFIX}/admin/users/{person}'
+            assert (await guest.get(account_url)).status_code == 403
+            user_detail = await admin.get(account_url)
+            assert user_detail.status_code == 200 and user_detail.json()['teams'] == [
+                {'id': str(team), 'name': 'Disabled Север', 'active': False},
+                {'id': str(another), 'name': 'Other team', 'active': True},
+            ]
             assert (await change(admin, csrf, team, 'remove', 4, member=str(person))).status_code == 204
             assert (await change(admin, csrf, team, 'enable', 5)).status_code == 204
+            assert (await admin.get(account_url)).json()['teams'] == [
+                {'id': str(another), 'name': 'Other team', 'active': True},
+            ]
             assert (await post(guest, '/register', {'login': 'not-revived', 'password': PASSWORD, 'proof': invite.proof})).status_code == 400
             assert await sql(service, 'SELECT closed_as FROM identity_entry_proof WHERE id=:id', {'id': invite.id}) == [('revoked',)]
             assert (await roster(admin, csrf, team))['people'] == [] and (await guest.get(PREFIX+'/account')).status_code == 200

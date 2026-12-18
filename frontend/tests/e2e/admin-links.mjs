@@ -42,6 +42,16 @@ export async function verifyAdminLinks({ origin, page, context, browser, adminLo
   const scrubbed = async (target, proof) => assert.equal(await target.evaluate((secret) =>
     !location.hash && !JSON.stringify(history.state).includes(secret) && !JSON.stringify({ local: localStorage, session: sessionStorage }).includes(secret)
     && !document.documentElement.outerHTML.includes(secret), proof), true)
+  const aligned = async (input, control) => {
+    const [field, action] = await Promise.all([input.boundingBox(), control.boundingBox()])
+    assert.ok(field && action && Math.abs(field.height - action.height) <= 1 && Math.abs(field.y - action.y) <= 1,
+      `Control heights: input ${field?.height}, button ${action?.height}`)
+  }
+  const bounded = async (surface) => {
+    await surface.waitFor()
+    const box = await surface.boundingBox()
+    assert.ok(box && box.width <= 1200, `Content width at 3440px: ${box?.width}`)
+  }
   async function share(kind) {
     const result = dialog('Share one-time link')
     const field = result.getByRole('textbox', { name: 'One-time link' })
@@ -72,13 +82,38 @@ export async function verifyAdminLinks({ origin, page, context, browser, adminLo
     const fixtureTeam = await page.request.post(`${api}/admin/teams`, { data: { name: teamName }, headers: {
       Origin: origin, 'X-KSRAG-Request': 'identity', 'X-KSRAG-CSRF': token,
     } })
+    const duplicateTeam = await page.request.post(`${api}/admin/teams`, { data: { name: teamName }, headers: {
+      Origin: origin, 'X-KSRAG-Request': 'identity', 'X-KSRAG-CSRF': token,
+    } })
+    assert.equal(duplicateTeam.status(), 201)
+    const duplicateId = (await duplicateTeam.json()).id
     assert.equal(fixtureTeam.status(), 201)
+    const teamId = (await fixtureTeam.json()).id
+    stage('Teams: readable ultrawide table, human team names and aligned search')
+    await page.setViewportSize({ width: 3440, height: 1100 })
     await page.goto(`${origin}/admin/teams`)
     await page.getByRole('heading', { name: 'Teams', exact: true }).waitFor()
+    const teamLink = page.getByRole('link', { name: teamName, exact: true }).and(page.locator(`[href="/admin/teams/${teamId}"]`))
+    await teamLink.waitFor()
+    assert.equal((await teamLink.textContent()).includes(teamId.slice(0, 8)), false)
+    await bounded(page.locator('.teams-directory'))
+    await aligned(page.getByRole('textbox', { name: 'Search teams by name' }), button('Search'))
+    stage('Users: readable ultrawide table in the full workspace and aligned search')
+    await page.goto(`${origin}/admin/users`)
+    await page.getByRole('heading', { name: 'Users', exact: true }).waitFor()
+    await bounded(page.locator('.users-table table'))
+    const split = await page.locator('.users-workspace').boundingBox()
+    assert.ok(split && split.x + split.width >= 3438, 'Users workspace reaches the right edge')
+    await aligned(page.getByRole('textbox', { name: 'Find users' }), button('Search'))
+    await page.screenshot({ path: `${visual}/users-en-light-3440.png` })
+    stage('Invitations: readable ultrawide ledger and aligned filter toolbar')
     const nav = page.getByRole('link', { name: 'Invitations', exact: true })
     if (!await nav.isVisible()) await button('Show explorer').click()
     await nav.click()
     await page.getByRole('heading', { name: 'Invitations', exact: true }).waitFor()
+    await bounded(page.locator('.links-lead:visible'))
+    await aligned(page.getByRole('combobox', { name: 'Filter by status' }), button('Refresh'))
+    await page.setViewportSize({ width: 1440, height: 900 })
     await checkA11y(page)
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin })
 
@@ -88,9 +123,13 @@ export async function verifyAdminLinks({ origin, page, context, browser, adminLo
     await issue.getByRole('textbox', { name: 'Username' }).fill(username)
     await issue.getByRole('textbox', { name: 'Lifetime (minutes)' }).fill('15')
     const teams = issue.getByRole('textbox', { name: 'Search teams by name' })
+    await aligned(teams, button('Search', issue))
     await teams.fill(teamName)
     await teams.press('Enter')
-    await issue.getByRole('button', { name: new RegExp(teamName) }).press('Enter')
+    const original = issue.locator('.link-choices li').filter({ has: page.locator(`[href="/admin/teams/${teamId}"]`) })
+    await original.getByRole('link', { name: /View roster/ }).waitFor()
+    assert.equal(await issue.locator(`[href="/admin/teams/${duplicateId}"]`).getAttribute('target'), '_blank')
+    await original.getByRole('button', { name: new RegExp(teamName) }).press('Enter')
     const clearTeam = button('Clear selection', issue)
     await page.waitForFunction((node) => document.activeElement === node, await clearTeam.elementHandle())
     await checkA11y(page)
@@ -98,6 +137,9 @@ export async function verifyAdminLinks({ origin, page, context, browser, adminLo
     await button('Create invitation', issue).click()
     const link = await share('register')
     await row(username).getByText('Pending', { exact: true }).waitFor()
+    await page.setViewportSize({ width: 3440, height: 1100 })
+    await bounded(page.locator('.link-records:visible'))
+    await page.setViewportSize({ width: 1440, height: 900 })
     assert.equal(await row(username).getByText(new RegExp(teamName)).count(), 1)
 
     stage('Invitations: actual non-consuming invitee open, registration, separate sign-in and audit')
@@ -119,8 +161,7 @@ export async function verifyAdminLinks({ origin, page, context, browser, adminLo
     await guest.goto(path)
     await guest.getByRole('heading', { name: 'Administration unavailable' }).waitFor()
     await page.bringToFront()
-    await button('Refresh').click()
-    await row(username).getByText('Accepted', { exact: true }).waitFor()
+    await row(username).getByText('Accepted', { exact: true }).waitFor({ timeout: 12000 })
     const actions = row(username).getByRole('button', { name: /Actions for link/ })
     await row(username).getByText(username, { exact: true }).click({ button: 'right' })
     const historyCommand = page.getByRole('menuitem', { name: 'History', exact: true })
@@ -224,14 +265,29 @@ export async function verifyAdminLinks({ origin, page, context, browser, adminLo
       assert.equal((await guest.request.get(`${api}/account`)).status(), 401)
       assert.equal((await resetPage.request.get(`${api}/account`)).status(), 401)
     } finally { await receiver.close() }
-    await button('Refresh').click()
-    await row(username).getByText('Password reset', { exact: true }).waitFor()
+    await row(username).getByText('Password reset', { exact: true }).waitFor({ timeout: 12000 })
     await page.getByRole('link', { name: 'Invitation links' }).click()
     await row('lost-browser-link').getByText('Revoked', { exact: true }).waitFor()
     assert.equal(await row(username).count(), 0)
     await choose(page, 'Filter by status', 'All statuses')
     await row(username).getByText('Accepted', { exact: true }).waitFor()
     await page.screenshot({ path: `${visual}/ledger-en-light.png` })
+
+    stage('Users: team membership visible and linked after invitation redemption')
+    await page.setViewportSize({ width: 3440, height: 1100 })
+    await page.goto(`${origin}/admin/users/${recipient.account.id}`)
+    await page.getByRole('heading', { name: 'Team memberships' }).waitFor()
+    const detail = await page.locator('#users-detail').boundingBox()
+    assert.ok(detail && detail.x + detail.width >= 3438, 'User details reach the right edge')
+    await bounded(page.locator('.users-table table'))
+    await page.screenshot({ path: `${visual}/users-with-details-en-light-3440.png` })
+    const membership = page.getByRole('link', { name: teamName, exact: true })
+    assert.equal(await membership.getAttribute('href'), `/admin/teams/${teamId}`)
+    await membership.click()
+    await page.getByRole('heading', { name: teamName, exact: true }).waitFor()
+    await page.locator('.team-members').waitFor()
+    await bounded(page.locator('.team-members'))
+    await page.setViewportSize({ width: 1440, height: 900 })
 
     stage('Invitations: Russian dark narrow layout, zoom and proof-free DOM/storage')
     await page.goto(`${origin}/account/preferences`)

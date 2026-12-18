@@ -104,7 +104,7 @@ function TeamDirectory({ active, snapshot, verify, revision, refresh, edit, head
           setOpen={(open) => setMenu(open ? team.id : undefined)} disabled={loading} label={t('teamActions', { name: team.name })}
           items={(source) => <TeamMenuItems team={team} edit={edit} source={source} />}>
           <td><Link className="teams-record" to={`${teamsRoute}/${team.id}`} data-return-target={returned === team.id || undefined}>
-            <bdi>{team.name}</bdi><small className="team-reference">{team.id.slice(0, 8)}</small></Link></td>
+            <bdi>{team.name}</bdi></Link></td>
           <td><StateLabel active={team.active}>{t(team.active ? 'teamEnabled' : 'teamDisabled')}</StateLabel></td>
           <td className="teams-number">{new Intl.NumberFormat(i18n.language).format(team.member_count)}</td>
         </CommandRow>)}</tbody>
