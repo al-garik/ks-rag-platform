@@ -1,6 +1,10 @@
+# S04.2a — Integrated locally; awaiting owner acceptance
+
+Capacity pool configuration is integrated on local `main` at `7cd3d17`. Technical verification and independent Quality/rendered UX review passed. See [evidence and owner preview checks](S04.2a-CAPACITY-POOLS.md#owner-checkpoint). Stop for explicit owner acceptance; S04.2b and later tasks are inactive.
+
 # S04.1b — Complete and owner-accepted
 
-The owner accepted the [bounded adapter proof](S04.1b-ADAPTER-PROOF.md#owner-lan-and-existing-litellm-routes) on 2026-12-18, conditional on readiness for existing local LiteLLM routes and direct LAN endpoints without keys. The explicit no-key proof is integrated locally at `b0f92c7583849f1b187bf86b86056fd205d71349`; independent Quality passed. The owner endpoints and permanent egress/admission remain unverified. No registry, app wiring, UI or Gateway was added. **S04.2a is next and remains inactive pending explicit activation in a fresh session.**
+The owner accepted the [bounded adapter proof](S04.1b-ADAPTER-PROOF.md#owner-lan-and-existing-litellm-routes) on 2026-12-18, conditional on readiness for existing local LiteLLM routes and direct LAN endpoints without keys. The explicit no-key proof is integrated locally at `b0f92c7583849f1b187bf86b86056fd205d71349`; independent Quality passed. The owner endpoints and permanent egress/admission remain unverified. No registry, app wiring, UI or Gateway was added. S04.2a has since been explicitly activated above.
 
 # S04.1 — Complete and owner-accepted
 
