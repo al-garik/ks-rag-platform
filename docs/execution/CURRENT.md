@@ -2,6 +2,8 @@
 
 Implementation `a73b4d054de143840723a06dcb0504e7c9d72caa` on `main`, from accepted S04.2a baseline `c2f7e29ed18c1d0c95738a33663c4cd6ca8edbe2`. Managed integration, Chromium, and independent Quality, rendered UX and Principal reviews passed. See [evidence and owner preview checks](S04.2b-ENDPOINTS.md#owner-checkpoint). No provider calls; S04.3 and later remain inactive. Stop for owner acceptance; no push authorized.
 
+Owner feedback correction: connection-only editor, read-only details and bidirectional pool assignment visibility, credential-only step-up, and binding-level operation decisions. See [correction evidence](S04.2b-ENDPOINTS.md#owner-feedback-correction--connection-relationships-and-read-only-inspection).
+
 # S04.2a — Complete and owner-accepted
 
 The owner explicitly accepted the capacity pool configuration and layout follow-up. Implementation `7cd3d17`; layout and visual standards `3dd14b1`. See [verification and acceptance](S04.2a-CAPACITY-POOLS.md#final-owner-acceptance). S04.2b was subsequently activated above.

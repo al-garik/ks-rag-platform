@@ -1,23 +1,21 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Button, Checkbox, PasswordInput, TextInput } from '@mantine/core'
+import { Button, PasswordInput, TextInput } from '@mantine/core'
 import { useBeforeUnload, useBlocker } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useSecretForm } from '../identity/AccountEntry'
 import { useAttempt } from '../identity/Entry'
-import { authModes, identity, IdentityError, type Adapter, type AuthMode, type Endpoint, type EndpointChange,
+import { authModes, identity, IdentityError, type AuthMode, type Endpoint, type EndpointChange,
   type Pool, type PoolCursor, type Snapshot } from '../identity/api'
 import { fieldSize, passwordClasses, textClasses, WorkbenchSelect } from '../shared/controls'
 import type { Message } from '../shared/locale'
 import { WorkbenchDialog } from '../shared/overlays'
 import { Callout } from '../shared/ui'
 
-const reference = (item: Pick<Adapter, 'adapter' | 'version'>) => `${item.adapter}@${item.version}`
 const authLabel: Record<AuthMode, Message> = { none: 'endpointKeyless', bearer: 'endpointBearer', anthropic_key: 'endpointAnthropic' }
-const operationLabel: Record<string, Message> = { chat: 'endpointChat', dense_embedding: 'endpointDense', learned_sparse_embedding: 'endpointSparse', rerank: 'endpointRerank' }
 const invalidText = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u
 
-export function EndpointDialog({ endpoint, adapters, snapshot, verify, change, reauthenticate, close, complete }: {
-  endpoint?: Endpoint; adapters: Adapter[]; snapshot: Snapshot; verify: () => Promise<void>
+export function EndpointDialog({ endpoint, credentialStorageAvailable, snapshot, verify, change, reauthenticate, close, complete }: {
+  endpoint?: Endpoint; credentialStorageAvailable: boolean; snapshot: Snapshot; verify: () => Promise<void>
   change: (change: EndpointChange) => Promise<void>; reauthenticate: (password: string) => Promise<void>
   close: (reload: boolean) => void; complete: () => void
 }) {
@@ -28,7 +26,6 @@ export function EndpointDialog({ endpoint, adapters, snapshot, verify, change, r
     retries: String(endpoint?.retries ?? '0') })
   const [auth, setAuth] = useState<AuthMode | null>(endpoint?.auth ?? null)
   const [trust, setTrust] = useState<EndpointChange['trust'] | null>(endpoint?.trust ?? null)
-  const [routes, setRoutes] = useState(() => endpoint?.operations.map(reference) ?? [])
   const [credential, setCredential] = useState<EndpointChange['credential_action']>('unchanged')
   const [chosenPool, setChosenPool] = useState<Endpoint['pool']>(endpoint?.pool ?? null)
   const [poolHistory, setPoolHistory] = useState<PoolCursor[]>([])
@@ -62,7 +59,8 @@ export function EndpointDialog({ endpoint, adapters, snapshot, verify, change, r
   const alive = useRef(false)
   const wasChanged = useRef(false)
   const dirty = wasChanged.current || credential !== 'unchanged'
-  const needsPassword = forcedPassword || !snapshot.fresh
+  const needsPassword = credential !== 'unchanged' && (forcedPassword || !snapshot.fresh)
+  const [advanced, setAdvanced] = useState(false)
   const blocked = useBlocker(({ currentLocation, nextLocation }) => (dirty || attempt.busy) && currentLocation.pathname !== nextLocation.pathname)
   const leaving = blocked.state === 'blocked'
   const decided = leaving || discard
@@ -111,20 +109,20 @@ export function EndpointDialog({ endpoint, adapters, snapshot, verify, change, r
         trust === 'external' && !values.base_url.startsWith('https://')) invalid.base_url = 'endpointInvalidBase'
     if (!trust) invalid.trust = 'endpointRequired'
     if (!auth) invalid.auth = 'endpointRequired'
-    if (!routes.length) invalid.operations = 'endpointOperationsRequired'
     for (const [field, min, max] of [['cap', 1, 2147483647], ['queue', 1, 300000], ['transport', 1, 900000],
       ['rate', 1, 1000000], ['retries', 0, 3]] as const) {
       const value = values[field]
       if (field === 'rate' && !value) continue
       if (!/^\d+$/.test(value) || Number(value) < min || Number(value) > max) invalid[field] = field === 'cap' ? 'invalidPoolCap' : 'endpointInvalidBudget'
     }
-    if (auth === 'none' && (credential === 'replace' || endpoint?.credential_configured && credential !== 'remove') ||
-        auth && auth !== 'none' && !endpoint?.credential_configured && credential !== 'replace') invalid.credential = 'endpointCredentialConflict'
+    if (auth === 'none' && (credential === 'replace' || endpoint?.credential_configured && credential !== 'remove')) invalid.credential = 'endpointCredentialConflict'
+    if (credential === 'replace' && !credentialStorageAvailable) invalid.credential = 'endpointNoCredentialStorage'
     if (credential === 'replace' && !/^[!-~]{1,1024}$/.test(secretInput?.value ?? '')) invalid['credential-secret'] = 'endpointInvalidSecret'
     setErrors(invalid)
     if (Object.keys(invalid).length || !trust || !auth) {
       const name = Object.keys(invalid)[0]
-      element.querySelector<HTMLElement>(`[name="${name}"], [data-field="${name}"] input:not([type=hidden])`)?.focus()
+      if (['queue', 'transport', 'rate', 'retries'].includes(name)) setAdvanced(true)
+      requestAnimationFrame(() => element.querySelector<HTMLElement>(`[name="${name}"], [data-field="${name}"] input:not([type=hidden])`)?.focus())
       return
     }
     await attempt.run(async () => {
@@ -133,8 +131,7 @@ export function EndpointDialog({ endpoint, adapters, snapshot, verify, change, r
       await change({ endpoint, name: values.name, base_url: values.base_url, trust, auth,
         concurrency_cap: Number(values.cap), queue_ms: Number(values.queue), transport_ms: Number(values.transport),
         retries: Number(values.retries), rate_per_minute: values.rate ? Number(values.rate) : null,
-        pool_id: chosenPool?.id ?? '', credential_action: credential, secret,
-        operations: adapters.filter((item) => routes.includes(reference(item))).map(({ adapter, version, path }) => ({ adapter, version, path })) })
+        pool_id: chosenPool?.id ?? '', credential_action: credential, secret })
       if (alive.current) finish.current()
     }, (error) => {
       if (!alive.current) return
@@ -155,7 +152,7 @@ export function EndpointDialog({ endpoint, adapters, snapshot, verify, change, r
       error={errors[key] && t(errors[key])} onChange={(event) => { mark(key); setValues({ ...values, [key]: event.currentTarget.value }) }} />
   }
   const pools = [...(poolPage?.pools ?? [])]
-  if (chosenPool && !pools.some((pool) => pool.id === chosenPool.id)) pools.unshift({ ...chosenPool, description: '', version: '', concurrency_cap: 0 })
+  if (chosenPool && !pools.some((pool) => pool.id === chosenPool.id)) pools.unshift({ ...chosenPool, description: '', version: '', concurrency_cap: 0, endpoint_count: 0 })
   const choices = [{ value: 'no-pool', label: t('endpointNoPool') }, ...pools.map((pool) => ({ value: pool.id,
     label: `${pool.name} · ${pool.id.slice(0, 8)}${pool.enabled ? '' : ` · ${t('poolDisabled')}`}`,
     disabled: !pool.enabled && pool.id !== chosenPool?.id }))]
@@ -164,6 +161,7 @@ export function EndpointDialog({ endpoint, adapters, snapshot, verify, change, r
   return <WorkbenchDialog opened title={t(endpoint ? 'editEndpoint' : 'createEndpoint')} onClose={cancel} busy={attempt.busy} returnFocus={false}>
     <form method="post" ref={form} className="endpoint-form" aria-busy={attempt.busy} onSubmit={(event) => { void submit(event) }} noValidate>
       <div className="pools-form endpoint-form-fields">
+        <p className="field-description">{t('endpointSaveOnly')}</p>
         {endpoint && <p className="pool-reference">{t('endpointId')}: <code>{endpoint.id}</code> · {t('endpointRevision')}: {endpoint.version}</p>}
         {field('name', 'endpointName')}
         {field('base_url', 'endpointBase', 'endpointBaseHelp')}
@@ -177,35 +175,21 @@ export function EndpointDialog({ endpoint, adapters, snapshot, verify, change, r
               if (!authModes.some((mode) => mode === value)) return
               const mode = value as AuthMode
               mark('auth'); setAuth(mode)
-              if (!endpoint) setCredential(mode === 'none' ? 'unchanged' : 'replace')
+              if (!endpoint) setCredential(mode === 'none' || !credentialStorageAvailable ? 'unchanged' : 'replace')
               else if (mode === 'none' && credential === 'replace') setCredential('unchanged')
-              setRoutes((existing) => existing.filter((ref) => adapters.some((adapter) => reference(adapter) === ref && adapter.auth_modes.includes(mode))))
             }} />
         </div>
-        <fieldset className="endpoint-fields" data-field="operations" aria-describedby="endpoint-operations-help">
-          <legend className="field-label">{t('endpointOperations')}</legend>
-          <p id="endpoint-operations-help" className="field-description">{t(auth ? 'endpointOperationsHelp' : 'endpointOperationsPickAuth')}</p>
-          {auth && adapters.filter((adapter) => adapter.auth_modes.includes(auth)).map((item) => <Checkbox key={reference(item)} size="xs"
-            label={<>{t(operationLabel[item.operation] ?? 'endpointOperations')} · <code>{item.path}</code></>}
-            description={`${item.adapter} · v${item.version}`} disabled={locked} checked={routes.includes(reference(item))}
-            onChange={(event) => {
-              const checked = event.currentTarget.checked
-              mark('operations')
-              setRoutes((existing) => [...existing.filter((ref) => !adapters.some((adapter) => reference(adapter) === ref && adapter.operation === item.operation)),
-                ...(checked ? [reference(item)] : [])])
-            }} />)}
-          {errors.operations && <p className="field-error" role="alert">{t(errors.operations)}</p>}
-        </fieldset>
         {(endpoint || auth) && <fieldset className="endpoint-fields">
           <legend className="field-label">{t('endpointCredential')}</legend>
           {endpoint ? <p className="field-description">{t('endpointSavedCredential', { status: t(currentCredential) })}</p>
             : auth === 'none' && <p className="field-description">{t('endpointNoCredentialRequired')}</p>}
+          {auth && auth !== 'none' && !credentialStorageAvailable && <Callout kind="notice">{t('endpointNoCredentialStorage')}</Callout>}
           {endpoint && <WorkbenchSelect inDialog data-field="credential" label={t('endpointCredentialAction')} disabled={locked || !auth} value={credential}
             error={errors.credential && t(errors.credential)} data={[{ value: 'unchanged', label: t('endpointUnchanged') },
-              ...(auth !== 'none' ? [{ value: 'replace', label: t('endpointReplace') }] : []),
+              ...(auth !== 'none' && credentialStorageAvailable ? [{ value: 'replace', label: t('endpointReplace') }] : []),
               ...(configured ? [{ value: 'remove', label: t('endpointRemove') }] : [])]}
             onChange={(value) => { if (value === 'unchanged' || value === 'replace' || value === 'remove') { mark('credential'); setCredential(value) } }} />}
-          {credential === 'replace' && <PasswordInput name="credential-secret" label={t('endpointNewSecret')} description={t('endpointSecretHelp')}
+          {credential === 'replace' && credentialStorageAvailable && <PasswordInput name="credential-secret" label={t('endpointNewSecret')} description={t('endpointSecretHelp')}
             size={fieldSize} classNames={passwordClasses} required readOnly={locked} autoComplete="new-password" maxLength={1024}
             error={errors['credential-secret'] && t(errors['credential-secret'])} visibilityToggleFocusable
             visibilityToggleButtonProps={{ 'aria-label': t('endpointToggleSecret') }} />}
@@ -228,12 +212,15 @@ export function EndpointDialog({ endpoint, adapters, snapshot, verify, change, r
               if (poolPage?.next) { setPoolHistory([...poolHistory, poolPage.next]); setPoolPage(undefined) }
             }}>{t('endpointMorePools')}</Button>
           </div>}
-          <div className="endpoint-field-grid">
+          <details open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)}>
+            <summary>{t('endpointAdvanced')}</summary>
+            <div className="endpoint-field-grid">
             {field('queue', 'endpointQueue', 'endpointQueueHelp', true)}{field('transport', 'endpointTransport', 'endpointTransportHelp', true)}
             {field('rate', 'endpointRate', 'endpointRateHelp', true)}{field('retries', 'endpointRetries', 'endpointRetriesHelp', true)}
-          </div>
+            </div>
+          </details>
         </fieldset>
-        {needsPassword && !terminal && <PasswordInput name="password" label={t('currentPassword')} description={t('adminFreshPasswordHelp')}
+        {needsPassword && !terminal && <PasswordInput name="password" label={t('endpointWorkbenchPassword')} description={t('endpointFreshHelp')}
           size={fieldSize} classNames={passwordClasses} required readOnly={locked} autoComplete="current-password"
           visibilityToggleFocusable visibilityToggleButtonProps={{ 'aria-label': t('toggleCurrentPassword') }} />}
       </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@mantine/core'
+import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { identity, IdentityError, type Pool, type PoolChange, type PoolCursor, type Snapshot } from '../identity/api'
 import { useFeedback } from '../shared/overlays'
@@ -22,9 +23,27 @@ export function PoolWorkspace({ active, snapshot, verify, reauthenticate, change
   const [loading, setLoading] = useState(true)
   const [failure, setFailure] = useState<'poolDenied' | 'poolReadFailed'>()
   const [intent, setIntent] = useState<{ pool?: Pool; source: HTMLElement }>()
+  const [assignment, setAssignment] = useState<string>()
+  const [endpointHistory, setEndpointHistory] = useState<string[]>([])
+  const [assigned, setAssigned] = useState<Awaited<ReturnType<typeof identity.endpoints>>>()
+  const [assignmentFailed, setAssignmentFailed] = useState(false)
+  const assignedAfter = endpointHistory.at(-1) ?? ''
+  useEffect(() => {
+    if (!active || !assignment) return
+    const controller = new AbortController()
+    void identity.endpoints(assignedAfter, snapshot.csrf, controller.signal, { pool_id: assignment }).then((result) => {
+      if (!controller.signal.aborted) setAssigned(result)
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return
+      if (error instanceof IdentityError && (error.kind === 'denied' || error.kind === 'unauthenticated')) {
+        setAssignment(undefined); void verify()
+      } else setAssignmentFailed(true)
+    })
+    return () => controller.abort()
+  }, [active, assignment, assignedAfter, snapshot.csrf, verify, revision])
   const heading = useRef<HTMLHeadingElement>(null)
   const at = history.at(-1)
-  const refresh = () => { setLoading(true); setRevision((value) => value + 1) }
+  const refresh = () => { setLoading(true); setAssigned(undefined); setAssignmentFailed(false); setRevision((value) => value + 1) }
   useEffect(() => {
     if (active) heading.current?.focus({ preventScroll: true })
   }, [active])
@@ -41,7 +60,7 @@ export function PoolWorkspace({ active, snapshot, verify, reauthenticate, change
       if (controller.signal.aborted) return
       const denied = error instanceof IdentityError && (error.kind === 'denied' || error.kind === 'unauthenticated')
       setPage(undefined)
-      if (denied) { setIntent(undefined); void verify() }
+      if (denied) { setIntent(undefined); setAssignment(undefined); setAssigned(undefined); void verify() }
       setFailure(denied ? 'poolDenied' : 'poolReadFailed')
       setLoading(false)
     })
@@ -74,9 +93,31 @@ export function PoolWorkspace({ active, snapshot, verify, reauthenticate, change
           <div className="pool-summary"><strong><bdi>{pool.name}</bdi></strong>
             {pool.description && <span><bdi>{pool.description}</bdi></span>}</div>
           <dl className="pool-settings"><div><dt>{t('poolCap')}</dt><dd>{formatCap.format(pool.concurrency_cap)}</dd></div>
-            <div><dt>{t('poolState')}</dt><dd data-enabled={pool.enabled}>{t(pool.enabled ? 'poolEnabled' : 'poolDisabled')}</dd></div></dl>
+            <div><dt>{t('poolState')}</dt><dd data-enabled={pool.enabled}>{t(pool.enabled ? 'poolEnabled' : 'poolDisabled')}</dd></div>
+            <div><dt>{t('poolAssignedEndpoints')}</dt><dd>{formatCap.format(pool.endpoint_count)}</dd></div></dl>
+          <div className="registry-row-actions">
+            <Button className="button secondary" disabled={loading} aria-label={t('poolViewNamed', { name: pool.name })}
+              aria-expanded={assignment === pool.id} aria-controls={assignment === pool.id ? 'pool-assignments' : undefined}
+              onClick={() => { setAssignment(assignment === pool.id ? undefined : pool.id); setEndpointHistory([]); setAssigned(undefined); setAssignmentFailed(false) }}
+            >{t('registryDetails')}</Button>
           <Button className="button secondary" aria-label={t('editNamedPool', { name: pool.name })} disabled={loading}
             onClick={(event) => setIntent({ pool, source: event.currentTarget })}>{t('editPool')}</Button>
+          </div>
+          {assignment === pool.id && <section id="pool-assignments" className="registry-detail" aria-label={t('poolAssignedEndpoints')}>
+            <strong>{t('poolAssignedEndpoints')}</strong>
+            <p>{t('poolAssignmentsHelp')}</p>
+            {assignmentFailed ? <Callout>{t('endpointReadFailed')}</Callout> : assigned ? <>
+              {assigned.endpoints.length ? <ul>{assigned.endpoints.map((endpoint) => <li key={endpoint.id}>
+                <Link to={`/admin/model-services/endpoints?endpoint=${encodeURIComponent(endpoint.id)}`}><bdi>{endpoint.name}</bdi></Link>
+              </li>)}</ul> : <p>{t('poolNoAssignments')}</p>}
+              {(endpointHistory.length > 0 || assigned.next) && <div className="pools-controls">
+                <Button className="button secondary" disabled={!endpointHistory.length}
+                  onClick={() => { setEndpointHistory(endpointHistory.slice(0, -1)); setAssigned(undefined) }}>{t('previousPage')}</Button>
+                <Button className="button secondary" disabled={!assigned.next}
+                  onClick={() => { if (assigned.next) { setEndpointHistory([...endpointHistory, assigned.next]); setAssigned(undefined) } }}>{t('nextPage')}</Button>
+              </div>}
+            </> : <p role="status">{t('linksLoading')}</p>}
+          </section>}
         </li>)}
       </ul>}
     </div>

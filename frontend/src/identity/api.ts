@@ -39,7 +39,7 @@ export type LinkReceipt = { id: string; proof: string; expires_at: string }
 export type LinkChange = { kind: LinkKind; id: string } & ({ action: 'revoke' } | { action: 'issue'; fields: Record<string, string> })
 type LinksPath = `admin/${LinkKind}/${'list' | 'history' | 'issue' | 'status' | 'revoke'}` | 'admin/recovery/targets'
 export type PoolValues = { name: string; description: string; concurrency_cap: number; enabled: boolean }
-export type Pool = PoolValues & { id: string; version: string }
+export type Pool = PoolValues & { id: string; version: string; endpoint_count: number }
 export type PoolCursor = Pick<Pool, 'name' | 'id'>
 export type PoolChange = PoolValues & { pool?: Pick<Pool, 'id' | 'version'> }
 const poolsPath = 'admin/model-services/pools'
@@ -48,14 +48,12 @@ const endpointsPath = 'admin/model-services/endpoints'
 type EndpointsPath = typeof endpointsPath | `${typeof endpointsPath}/${string}`
 export const authModes = ['none', 'bearer', 'anthropic_key'] as const
 export type AuthMode = typeof authModes[number]
-export type Adapter = { adapter: string; version: number; path: string; operation: string; auth_modes: AuthMode[] }
-export type EndpointOperation = Omit<Adapter, 'auth_modes'>
 export type EndpointValues = { name: string; base_url: string; trust: 'local' | 'external'; auth: AuthMode;
   concurrency_cap: number; queue_ms: number; transport_ms: number; rate_per_minute: number | null; retries: number }
-export type Endpoint = EndpointValues & { id: string; version: string; operations: EndpointOperation[];
+export type Endpoint = EndpointValues & { id: string; version: string;
   pool: Pick<Pool, 'id' | 'name' | 'enabled'> | null; credential_configured: boolean }
 export type EndpointChange = EndpointValues & { endpoint?: Pick<Endpoint, 'id' | 'version'>;
-  operations: Omit<EndpointOperation, 'operation'>[]; pool_id: string; credential_action: 'unchanged' | 'replace' | 'remove'; secret: string }
+  pool_id: string; credential_action: 'unchanged' | 'replace' | 'remove'; secret: string }
 type TeamsPath = 'admin/teams' | `admin/teams/${string}`
 export type Credentials = { login: string; password: string }
 export type ProofEntry = Credentials & { proof: string }
@@ -346,27 +344,16 @@ export const identity = {
     }
     return { id, expires_at, proof }
   },
-  async endpoints(after: string, csrf: string, signal: AbortSignal): Promise<{ endpoints: Endpoint[]; adapters: Adapter[]; next: string | null }> {
-    const { endpoints, adapters, next } = object(await (await request(`${endpointsPath}/list`, { after_id: after }, csrf, signal)).json())
-    if (!Array.isArray(endpoints) || endpoints.length > 20 || !Array.isArray(adapters) || adapters.length > 20 ||
+  async endpoints(after: string, csrf: string, signal: AbortSignal, scope?: { pool_id: string } | { endpoint_id: string }):
+      Promise<{ endpoints: Endpoint[]; credentialStorageAvailable: boolean; next: string | null }> {
+    const { endpoints, credential_storage_available, next } = object(await (await request(`${endpointsPath}/list`, { after_id: after, ...scope }, csrf, signal)).json())
+    if (!Array.isArray(endpoints) || endpoints.length > 20 || typeof credential_storage_available !== 'boolean' ||
         (next !== null && !validId(next))) throw new IdentityError('unavailable')
-    function operationRow(value: unknown): EndpointOperation {
-      const { adapter, version, path, operation } = object(value)
-      if (typeof adapter !== 'string' || typeof version !== 'number' || typeof path !== 'string' || typeof operation !== 'string') {
-        throw new IdentityError('unavailable')
-      }
-      return { adapter, version, path, operation }
-    }
-    const manifest = adapters.map((value): Adapter => {
-      const { auth_modes } = object(value)
-      if (!Array.isArray(auth_modes) || !auth_modes.every((mode) => option(authModes, mode))) throw new IdentityError('unavailable')
-      return { ...operationRow(value), auth_modes }
-    })
     const records = endpoints.map((value): Endpoint => {
-      const { id, version, name, base_url, trust, auth, operations, pool, credential_configured, concurrency_cap,
+      const { id, version, name, base_url, trust, auth, pool, credential_configured, concurrency_cap,
         queue_ms, transport_ms, rate_per_minute, retries } = object(value)
       if (!validId(id) || !versionString(version) || typeof name !== 'string' || typeof base_url !== 'string' ||
-          trust !== 'local' && trust !== 'external' || !option(authModes, auth) || !Array.isArray(operations) ||
+          trust !== 'local' && trust !== 'external' || !option(authModes, auth) ||
           typeof credential_configured !== 'boolean' || typeof concurrency_cap !== 'number' || typeof queue_ms !== 'number' ||
           typeof transport_ms !== 'number' || rate_per_minute !== null && typeof rate_per_minute !== 'number' || typeof retries !== 'number') {
         throw new IdentityError('unavailable')
@@ -375,12 +362,12 @@ export const identity = {
       if (selected !== null && (!validId(selected.id) || typeof selected.name !== 'string' || typeof selected.enabled !== 'boolean')) {
         throw new IdentityError('unavailable')
       }
-      return { id, version, name, base_url, trust, auth, operations: operations.map(operationRow),
+      return { id, version, name, base_url, trust, auth,
         pool: selected && { id: selected.id as string, name: selected.name as string, enabled: selected.enabled as boolean },
         credential_configured, concurrency_cap, queue_ms, transport_ms, rate_per_minute, retries }
     })
     if (next !== null && records.at(-1)?.id !== next) throw new IdentityError('unavailable')
-    return { endpoints: records, adapters: manifest, next }
+    return { endpoints: records, credentialStorageAvailable: credential_storage_available, next }
   },
   async endpointChange({ endpoint, ...values }: EndpointChange, csrf: string) {
     if (endpoint) {
@@ -394,11 +381,11 @@ export const identity = {
     }, csrf, signal)).json())
     if (!Array.isArray(pools) || pools.length > 20) throw new IdentityError('unavailable')
     const records = pools.map((value): Pool => {
-      const { id, version, name, description, concurrency_cap, enabled } = object(value)
+      const { id, version, name, description, concurrency_cap, enabled, endpoint_count } = object(value)
       if (!validId(id) || !versionString(version) || typeof name !== 'string' || typeof description !== 'string'
         || typeof concurrency_cap !== 'number' || !Number.isInteger(concurrency_cap) || concurrency_cap < 1
-        || concurrency_cap > 2147483647 || typeof enabled !== 'boolean') throw new IdentityError('unavailable')
-      return { id, version, name, description, concurrency_cap, enabled }
+        || concurrency_cap > 2147483647 || typeof enabled !== 'boolean' || typeof endpoint_count !== 'number' || !Number.isSafeInteger(endpoint_count) || endpoint_count < 0) throw new IdentityError('unavailable')
+      return { id, version, name, description, concurrency_cap, enabled, endpoint_count }
     })
     if (next === null) return { pools: records, next }
     const { id, name } = object(next)

@@ -15,13 +15,12 @@ from test_account_entry_postgres import ordinary, sign_in
 from test_admin_teams_postgres import invited_admin
 from test_identity_postgres import (COOKIE, HEADERS, ORIGIN, PASSWORD, PREFIX, client, initialized, post,
                                     pytestmark, rig, sql, target, wait_blocked)
-from test_model_capacity_pools_postgres import create as create_pool, save as save_pool
+from test_model_capacity_pools_postgres import create as create_pool, page as pool_page, save as save_pool
 
 URL = '/admin/model-services/endpoints'
 CHAT = {'adapter': 'openai-compatible-chat-completions', 'version': 1, 'path': 'chat/completions'}
-DENSE = {'adapter': 'openai-compatible-embeddings', 'version': 1, 'path': 'embeddings'}
 VALUES = {'name': 'Synthetic endpoint', 'base_url': 'http://127.0.0.1:8000/local/v1/', 'trust': 'local', 'auth': 'none',
-          'operations': [CHAT, DENSE], 'pool_id': '', 'concurrency_cap': 7, 'queue_ms': 100, 'transport_ms': 200,
+          'pool_id': '', 'concurrency_cap': 7, 'queue_ms': 100, 'transport_ms': 200,
           'rate_per_minute': None, 'retries': 0, 'credential_action': 'unchanged', 'secret': ''}
 SENTINEL = 'synthetic-only-s042b-sentinel'
 
@@ -73,7 +72,8 @@ def test_upgrade_and_restart_with_exact_credential_ref(target, tmp_path, caplog)
                 admin.cookies.set(COOKIE, cookie, domain='127.0.0.1')
                 assert (await admin.get(PREFIX + '/account')).json()['session']['csrf'] == csrf
                 if step == 1:
-                    assert (await page(admin, csrf))['endpoints'] == []
+                    empty = await page(admin, csrf)
+                    assert empty['endpoints'] == [] and empty['credential_storage_available']
                     creation = await save(admin, csrf, pool_id=str(pool), auth='bearer', credential_action='replace', secret=SENTINEL)
                     assert creation.status_code == 201 and SENTINEL not in creation.text
                     endpoint = uuid.UUID(creation.json()['id'])
@@ -129,12 +129,22 @@ def test_authority_invalid_inputs_and_pool_relationships(target):
             assert (await save_pool(admin, csrf, pool=pool, enabled=False)).status_code == 204
             assert (await save(admin, csrf, pool_id=str(pool))).status_code == 409
             assert (await page(admin, csrf))['endpoints'][0]['pool']['enabled'] is False
+            assert (await pool_page(admin, csrf))['pools'][0]['endpoint_count'] == 1
+            for scope in ({'pool_id': str(pool)}, {'endpoint_id': endpoint}):
+                result = await post(admin, URL + '/list', {'after_id': '', **scope}, csrf=csrf)
+                assert [row['id'] for row in result.json()['endpoints']] == [endpoint]
             assert (await save(admin, csrf, endpoint, pool_id=str(pool), concurrency_cap=10)).status_code == 204
             assert (await save(admin, csrf, endpoint, version='2', pool_id='')).status_code == 204
+            assert (await pool_page(admin, csrf))['pools'][0]['endpoint_count'] == 0
             assert await sql(service, 'SELECT version,concurrency_cap,pool_id FROM model_endpoint_revision ORDER BY version') == [
                 (1, 7, pool), (2, 10, pool), (3, 7, None)]
             await sql(service, "UPDATE identity_session SET fresh_until=clock_timestamp()-interval '1 second'")
-            assert (await save(admin, csrf)).json() == {'status': 'fresh-password-required'}
+            assert (await save(admin, csrf)).status_code == 201
+            assert (await save(admin, csrf, auth='bearer', credential_action='replace', secret=SENTINEL)).json() == {'status': 'fresh-password-required'}
+            keyed = await save(admin, csrf, auth='bearer')
+            assert keyed.status_code == 201
+            assert any(row['id'] == keyed.json()['id'] and row['auth'] == 'bearer' and not row['credential_configured']
+                       for row in (await page(admin, csrf))['endpoints'])
     asyncio.run(run())
 
 
@@ -148,14 +158,14 @@ def test_missing_wrong_replacement_revocation_and_transaction_rollback(target, t
             async def replace(endpoint=None, version='1'):
                 return await save(admin, csrf, endpoint, version, auth='bearer', credential_action='replace', secret=SENTINEL + version)
             assert (await replace()).json() == {'status': 'endpoint-custody-unavailable'}
-            assert (await save(admin, csrf, auth='bearer')).json() == {'status': 'endpoint-credential-conflict'}
             assert (await save(admin, csrf, credential_action='replace', secret=SENTINEL)).status_code == 409
-            assert (await page(admin, csrf))['endpoints'] == []
+            empty = await page(admin, csrf)
+            assert empty['endpoints'] == [] and not empty['credential_storage_available']
             ring = registry.keys = keys(tmp_path)
             endpoint = (await replace()).json()['id']
             assert (await save(admin, csrf, endpoint, auth='bearer', base_url='https://other.invalid/v1')).json() == {
                 'status': 'endpoint-credential-conflict'}
-            assert (await save(admin, csrf, endpoint, auth='bearer', operations=[CHAT])).status_code == 409
+            assert (await save(admin, csrf, endpoint, auth='bearer', operations=[CHAT])).status_code == 400
             for unavailable in (OperatorKeys(None, {}), keys(tmp_path, wrong=True, key_id=ring.active)):
                 registry.keys = unavailable
                 assert (await save(admin, csrf, endpoint, auth='bearer')).status_code == 503

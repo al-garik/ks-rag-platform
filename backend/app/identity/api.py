@@ -137,7 +137,7 @@ def fields(items):
 
 
 async def read_json(request: Request, names: set[str], *, nullable: frozenset[str] = frozenset(),
-                    types: dict[str, type] | None = None, limit: int = MAX_BODY_BYTES):
+                    types: dict[str, type] | None = None, optional: frozenset[str] = frozenset(), limit: int = MAX_BODY_BYTES):
     body = bytearray()
     size = header(request, b"content-length", limit=8)
     if size is not None and (not size.isdecimal() or int(size) > limit):
@@ -151,7 +151,7 @@ async def read_json(request: Request, names: set[str], *, nullable: frozenset[st
         result = json.loads(body.decode("utf-8"), object_pairs_hook=fields)
     except (ValueError, RecursionError, TimeoutError, ClientDisconnect):
         raise crypto.Invalid from None
-    if (not isinstance(result, dict) or result.keys() != names
+    if (not isinstance(result, dict) or not names <= result.keys() <= names | optional
             or any(type(value) is not (types or {}).get(key, str) and not (key in nullable and value is None)
                    for key, value in result.items())):
         raise crypto.Invalid
@@ -316,16 +316,17 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
             return AccountResponse(identity, key, status=201, not_after=issued.expires_at,
                 read=partial(link_admin.receipt, entry, purpose=purpose, issued=issued, csrf=csrf, fresh=fresh))
         if action == "endpoints-list":
-            cursor = (await read_json(request, {"after_id"}))["after_id"]
+            values = await read_json(request, {"after_id"}, optional=frozenset({"pool_id", "endpoint_id"}))
+            cursor, pool, endpoint = values["after_id"], values.get("pool_id"), values.get("endpoint_id")
             return AccountResponse(identity, key, read=partial(identity.endpoints.list,
-                after=account_id(cursor) if cursor else None, csrf=csrf))
+                after=account_id(cursor) if cursor else None, pool=account_id(pool) if pool else None,
+                endpoint=account_id(endpoint) if endpoint else None, csrf=csrf))
         if action in {"endpoint-create", "endpoint-edit"}:
             editing = action == "endpoint-edit"
-            names = {"name", "base_url", "trust", "auth", "operations", "pool_id", "concurrency_cap", "queue_ms",
+            names = {"name", "base_url", "trust", "auth", "pool_id", "concurrency_cap", "queue_ms",
                      "transport_ms", "rate_per_minute", "retries", "credential_action", "secret"}
             values = await read_json(request, names | ({"version"} if editing else set()),
-                                     types={"operations": list, **dict.fromkeys(("concurrency_cap", "queue_ms",
-                                            "transport_ms", "rate_per_minute", "retries"), int)},
+                                     types=dict.fromkeys(("concurrency_cap", "queue_ms", "transport_ms", "rate_per_minute", "retries"), int),
                                      nullable=frozenset({"rate_per_minute"}), limit=8192)
             version = int(read_version(values.pop("version"))) if editing else None
             if version is not None and not 1 <= version <= VERSION_MAX:

@@ -63,9 +63,13 @@ class ModelRegistry:
         AdminUsers.require_admin(actor)
         self.identity.synchronize(actor, csrf)
         rows = (await connection.execute(text(f"""
-            SELECT {FIELDS} FROM model_capacity_pool
-            WHERE CAST(:id AS uuid) IS NULL OR (name, id) > (:name, :id)
-            ORDER BY name, id LIMIT :limit
+            SELECT page.*, (SELECT count(*) FROM model_endpoint e JOIN model_endpoint_revision r
+                             ON (r.endpoint_id,r.version)=(e.id,e.version)
+                             WHERE r.pool_id=page.id) AS endpoint_count
+            FROM (SELECT {FIELDS} FROM model_capacity_pool
+                  WHERE CAST(:id AS uuid) IS NULL OR (name, id) > (:name, :id)
+                  ORDER BY name, id LIMIT :limit) AS page
+            ORDER BY page.name, page.id
         """), {"id": after[1], "name": after[0], "limit": PAGE_SIZE + 1})).all()
         last = rows[PAGE_SIZE-1] if len(rows) > PAGE_SIZE else None
         return {"pools": [projection(row) for row in rows[:PAGE_SIZE]],

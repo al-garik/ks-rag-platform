@@ -118,6 +118,13 @@ class OperatorKeys:
             raise CustodyError('credential key unavailable')
         return Custody({key_id: self.files[key_id]})
 
+    def can_store(self) -> bool:
+        try:
+            self.for_key(self.active)
+        except CustodyError:
+            return False
+        return True
+
     def seal(self, ref: CredentialRef, secret: bytes) -> Envelope:
         return self.for_key(self.active).seal(ref, self.active, secret)
 

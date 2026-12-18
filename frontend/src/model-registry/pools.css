@@ -24,3 +24,8 @@
   .pool-row { grid-template-columns: minmax(0, 1fr); justify-items: start; }
 }
 .pools-state-options { display: flex; flex-wrap: wrap; gap: var(--sp-3); padding-block-start: var(--sp-1); }
+
+.registry-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-1); }
+.registry-detail { grid-column: 1 / -1; display: grid; gap: var(--sp-2); padding: var(--sp-2); border-top: 1px solid var(--divider); min-inline-size: 0; overflow-wrap: anywhere; }
+.registry-detail ul { margin-block: 0; padding-inline-start: var(--sp-3); }
+@container (max-width: 575px) { .registry-row-actions { grid-column: 1 / -1; justify-content: flex-start; } }

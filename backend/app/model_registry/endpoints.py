@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from ..identity import crypto
 from ..identity.admin import AdminUsers
-from ..model_adapters import MANIFESTS
+from ..identity.service import ExpiredFreshness
 from ..model_adapters.wire import AuthMode
 from .custody import CredentialRef, CustodyError, Envelope
 from .pools import CAP_MAX, PAGE_SIZE, VERSION_MAX, pool_text
@@ -82,20 +82,11 @@ def base_prefix(value: str, trust: str) -> str:
 
 
 @dataclass(frozen=True)
-class EndpointOperation:
-    adapter: str
-    version: int
-    operation: str
-    path: str
-
-
-@dataclass(frozen=True)
 class EndpointConfig:
     name: str
     base_url: str
     trust: str
     auth: AuthMode
-    operations: tuple[EndpointOperation, ...]
     queue_ms: int
     transport_ms: int
     rate_per_minute: int | None
@@ -106,28 +97,15 @@ class EndpointConfig:
         auth, trust = values['auth'], values['trust']
         if trust not in ('local', 'external') or auth not in ('none', 'bearer', 'anthropic_key'):
             raise crypto.Invalid
-        operations = values['operations']
-        if not 1 <= len(operations) <= len(MANIFESTS):
-            raise crypto.Invalid
-        supported = []
-        for item in operations:
-            if (not isinstance(item, dict) or item.keys() != {'adapter', 'version', 'path'}
-                    or type(item['version']) is not int):
-                raise crypto.Invalid
-            match = next((m for m in MANIFESTS if (m.id, m.version, m.path) ==
-                          (item['adapter'], item['version'], item['path'])), None)
-            if match is None or auth not in match.auth_modes or any(o.operation == match.operation for o in supported):
-                raise crypto.Invalid
-            supported.append(EndpointOperation(match.id, match.version, match.operation.value, match.path))
         queue, transport, rate, retries = (values[n] for n in ('queue_ms', 'transport_ms', 'rate_per_minute', 'retries'))
         if (not 1 <= queue <= 300_000 or not 1 <= transport <= 900_000 or not 0 <= retries <= 3
                 or rate is not None and not 1 <= rate <= 1_000_000):
             raise crypto.Invalid
         return cls(pool_text(values['name'], 128, required=True), base_prefix(values['base_url'], trust), trust,
-                   auth, tuple(sorted(supported, key=lambda o: o.operation)), queue, transport, rate, retries)
+                   auth, queue, transport, rate, retries)
 
 
-AUDIENCE = ('base_url', 'trust', 'auth', 'operations')
+AUDIENCE = ('base_url', 'trust', 'auth')
 
 
 def credential_edit(values):
@@ -143,18 +121,13 @@ def credential_edit(values):
     return action, None
 
 
-def catalog():
-    return [{'adapter': m.id, 'version': m.version, 'operation': m.operation.value,
-             'path': m.path, 'auth_modes': list(m.auth_modes)} for m in MANIFESTS]
-
-
 class EndpointRegistry:
     def __init__(self, entry, keys):
         self.entry = entry
         self.identity = entry.identity
         self.keys = keys
 
-    async def list(self, connection, _install, actor, *, after, csrf):
+    async def list(self, connection, _install, actor, *, after, csrf, pool=None, endpoint=None):
         AdminUsers.require_admin(actor)
         self.identity.synchronize(actor, csrf)
         rows = (await connection.execute(text('''
@@ -162,10 +135,13 @@ class EndpointRegistry:
                    p.enabled AS pool_enabled, r.credential_version IS NOT NULL AS credential_configured
             FROM model_endpoint e JOIN model_endpoint_revision r ON (r.endpoint_id,r.version)=(e.id,e.version)
             LEFT JOIN model_capacity_pool p ON p.id=r.pool_id
-            WHERE CAST(:after AS uuid) IS NULL OR e.id > :after ORDER BY e.id LIMIT :limit
-        '''), {'after': after, 'limit': PAGE_SIZE + 1})).all()
-        return {'adapters': catalog(), 'next': str(rows[PAGE_SIZE-1].id) if len(rows) > PAGE_SIZE else None,
-                'endpoints': [{**json.loads(r.config), 'id': str(r.id), 'version': str(r.version),
+            WHERE (CAST(:after AS uuid) IS NULL OR e.id > :after)
+              AND (CAST(:pool AS uuid) IS NULL OR r.pool_id = :pool)
+              AND (CAST(:endpoint AS uuid) IS NULL OR e.id = :endpoint)
+            ORDER BY e.id LIMIT :limit
+        '''), {'after': after, 'pool': pool, 'endpoint': endpoint, 'limit': PAGE_SIZE + 1})).all()
+        return {'credential_storage_available': self.keys.can_store(), 'next': str(rows[PAGE_SIZE-1].id) if len(rows) > PAGE_SIZE else None,
+                'endpoints': [{**{k: v for k, v in json.loads(r.config).items() if k != 'operations'}, 'id': str(r.id), 'version': str(r.version),
                                'concurrency_cap': r.concurrency_cap, 'credential_configured': r.credential_configured,
                                'pool': {'id': str(r.pool_id), 'name': r.pool_name, 'enabled': r.pool_enabled}
                                if r.pool_id is not None else None} for r in rows[:PAGE_SIZE]]}
@@ -173,7 +149,7 @@ class EndpointRegistry:
     async def save(self, key, csrf, values, *, endpoint=None, expected=None):
         async with self.identity.db() as connection:
             await self.identity.installation(connection, lock=True, initialized=True)
-            actor, _ = await self.entry.admin(connection, key, csrf, fresh=True)
+            actor, now = await self.entry.admin(connection, key, csrf, fresh=False)
             config = json.loads(json.dumps(asdict(EndpointConfig.parse(values))))
             cap = values['concurrency_cap']
             if not 1 <= cap <= CAP_MAX:
@@ -181,18 +157,21 @@ class EndpointRegistry:
             pool = canonical_id(values['pool_id']) if values['pool_id'] else None
             action, secret = credential_edit(values)
             identifier = endpoint or uuid.uuid4()
-            async with self.identity.finish_before(connection, *self.entry.session_deadlines(actor, fresh=True)):
-                previous = None
-                if endpoint is not None:
-                    previous = (await connection.execute(text('''
-                        SELECT e.version, CAST(r.config AS text) AS config, r.pool_id, r.credential_version
-                        FROM model_endpoint e JOIN model_endpoint_revision r ON (r.endpoint_id,r.version)=(e.id,e.version)
-                        WHERE e.id=:id FOR UPDATE OF e
-                    '''), {'id': endpoint})).one_or_none()
-                    if previous is None:
-                        raise EndpointMissing
-                    if previous.version != expected or previous.version >= VERSION_MAX:
-                        raise EndpointChanged
+            previous = None
+            if endpoint is not None:
+                previous = (await connection.execute(text('''
+                    SELECT e.version, CAST(r.config AS text) AS config, r.pool_id, r.credential_version
+                    FROM model_endpoint e JOIN model_endpoint_revision r ON (r.endpoint_id,r.version)=(e.id,e.version)
+                    WHERE e.id=:id FOR UPDATE OF e
+                '''), {'id': endpoint})).one_or_none()
+                if previous is None:
+                    raise EndpointMissing
+                if previous.version != expected or previous.version >= VERSION_MAX:
+                    raise EndpointChanged
+            fresh = action != 'unchanged'
+            if fresh and actor.fresh_until <= now:
+                raise ExpiredFreshness
+            async with self.identity.finish_before(connection, *self.entry.session_deadlines(actor, fresh=fresh)):
                 if pool is not None and (previous is None or pool != previous.pool_id):
                     enabled = await connection.scalar(text('SELECT enabled FROM model_capacity_pool WHERE id=:id FOR SHARE'), {'id': pool})
                     if enabled is not True:
@@ -216,7 +195,7 @@ class EndpointRegistry:
         current = previous.credential_version if previous else None
         keyed = config['auth'] != 'none'
         if (action == 'replace' and not keyed or action == 'remove' and current is None
-                or action == 'unchanged' and keyed != (current is not None)):
+                or action == 'unchanged' and not keyed and current is not None):
             raise EndpointCredentialConflict
         if current is not None and action == 'unchanged':
             old = json.loads(previous.config)

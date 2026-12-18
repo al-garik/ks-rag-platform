@@ -61,12 +61,12 @@ def test_upgrade_from_accepted_head_preserves_identity_and_pool_state_survives_r
             assert (await admin.get(PREFIX + '/account')).json()['session']['csrf'] == csrf
             assert await page(admin, csrf) == {'pools': [], 'next': None}
             pool = await create(admin, csrf, name='  GPU cafe\u0301  ')
-            assert await page(admin, csrf) == {'pools': [{**POOL, 'name': 'GPU café', 'id': str(pool), 'version': '1'}], 'next': None}
+            assert await page(admin, csrf) == {'pools': [{**POOL, 'endpoint_count': 0, 'name': 'GPU café', 'id': str(pool), 'version': '1'}], 'next': None}
             assert (await save(admin, csrf, pool=pool, enabled=True)).status_code == 204
             assert (await save(admin, csrf, pool=pool, version='2', concurrency_cap=1, description='Revised quota')).status_code == 204
         async with rig(target) as (service, admin, _):
             admin.cookies.set(COOKIE, cookie, domain='127.0.0.1')
-            assert await page(admin, csrf) == {'pools': [{**POOL, 'id': str(pool), 'version': '3', 'concurrency_cap': 1,
+            assert await page(admin, csrf) == {'pools': [{**POOL, 'endpoint_count': 0, 'id': str(pool), 'version': '3', 'concurrency_cap': 1,
                                                    'description': 'Revised quota'}], 'next': None}
             assert await sql(service, '''SELECT version, actor_id, name, description, concurrency_cap, enabled,
                 occurred_at IS NOT NULL FROM model_capacity_pool_audit WHERE pool_id=:id ORDER BY version''', {'id': pool}) == [
@@ -110,7 +110,7 @@ def test_denial_invalid_cap_and_audit_rollback(target):
             await sql(service, 'ALTER TABLE model_capacity_pool_audit ADD CONSTRAINT fixture_reject_edit CHECK (NOT enabled)')
             assert (await save(admin, csrf, pool=pool, enabled=True)).status_code == 503
             assert (await save(admin, csrf, enabled=True)).status_code == 503
-            assert (await page(admin, csrf))['pools'] == [{**POOL, 'id': str(pool), 'version': '1'}]
+            assert (await page(admin, csrf))['pools'] == [{**POOL, 'endpoint_count': 0, 'id': str(pool), 'version': '1'}]
             assert await sql(service, 'SELECT version FROM model_capacity_pool_audit') == [(1,)]
             await sql(service, "UPDATE identity_session SET fresh_until=clock_timestamp()-interval '1 second' WHERE account_id=(SELECT id FROM identity_account WHERE login='admin-01')")
             denied = await save(admin, csrf, pool=pool, enabled=True)
@@ -155,7 +155,7 @@ def test_two_admins_wait_and_only_one_expected_version_commits(target, monkeypat
             assert (winner.result().status_code, waiter.result().status_code) == (204, 409)
             assert waiter.result().json() == {'status': 'pool-changed'}
             assert (await save(first, csrf, pool=pool)).status_code == 409
-            assert (await page(first, csrf))['pools'] == [{**POOL, 'id': str(pool), 'version': '2', 'enabled': True, 'concurrency_cap': 5}]
+            assert (await page(first, csrf))['pools'] == [{**POOL, 'endpoint_count': 0, 'id': str(pool), 'version': '2', 'enabled': True, 'concurrency_cap': 5}]
             assert await sql(service, 'SELECT version, actor_id, concurrency_cap FROM model_capacity_pool_audit ORDER BY version') == [
                 (1, actor, 3), (2, actor, 5)]
     asyncio.run(run())
