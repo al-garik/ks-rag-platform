@@ -18,6 +18,8 @@ import stat
 import subprocess
 import sys
 import time
+import tempfile
+import uuid
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -657,7 +659,8 @@ def identity_environment(test: bool) -> dict[str, str]:
     }
 
 
-def start_backend(name: str, target: tuple[str, str], profile: str | None = None) -> dict[str, Any]:
+def start_backend(name: str, target: tuple[str, str], profile: str | None = None, *,
+                  fixture_keys: dict[str, str] | None = None) -> dict[str, Any]:
     api_command = [
         "uv", "run", "--locked", "--directory", "backend", "uvicorn", "app.main:app",
         "--host", "127.0.0.1", "--port", str(PORTS[name]), "--reload",
@@ -665,13 +668,14 @@ def start_backend(name: str, target: tuple[str, str], profile: str | None = None
     ]
     test = name == "test_backend"
     identity = identity_environment(test)
-    record = start_process(name, api_command, {**postgres_environment(test, target, profile), **identity}, ROOT)
+    record = start_process(name, api_command, {**postgres_environment(test, target, profile), **identity, **(fixture_keys or {})}, ROOT)
     record["postgres_target"] = list(target)
     record["identity_origin"] = identity.get("RAG_IDENTITY_ORIGIN")
     return record
 
 
-def start_app_processes(*, test: bool = False, on_start: Any = None, profile: str | None = None) -> dict[str, dict[str, Any]]:
+def start_app_processes(*, test: bool = False, on_start: Any = None, profile: str | None = None,
+                        fixture_keys: dict[str, str] | None = None) -> dict[str, dict[str, Any]]:
     backend_name = "test_backend" if test else "backend"
     frontend_name = "test_frontend" if test else "frontend"
     backend_port = PORTS[backend_name]
@@ -684,7 +688,7 @@ def start_app_processes(*, test: bool = False, on_start: Any = None, profile: st
     target = managed_postgres(TEST_PROJECT if test else DEV_PROJECT)
     records: dict[str, dict[str, Any]] = {}
     try:
-        records[backend_name] = start_backend(backend_name, target, profile)
+        records[backend_name] = start_backend(backend_name, target, profile, **({"fixture_keys": fixture_keys} if fixture_keys else {}))
         if on_start:
             on_start(backend_name, records[backend_name])
         records[frontend_name] = start_process(frontend_name, frontend_command, app_environment(test), ROOT)
@@ -970,7 +974,8 @@ def run_test_command(command: list[str], env: dict[str, str], lock_fd: int) -> i
             raise
 
 
-def run_test_slot(command: list[str], *, browser: bool, lock_fd: int, postgres_acceptance: bool = False) -> None:
+def run_test_slot(command: list[str], *, browser: bool, lock_fd: int, postgres_acceptance: bool = False,
+                  fixture_keys: dict[str, str] | None = None) -> None:
     data = read_ledger()
     processes = data.setdefault("processes", {})
     test_names = ["test_frontend", "test_backend"]
@@ -1010,7 +1015,8 @@ def run_test_slot(command: list[str], *, browser: bool, lock_fd: int, postgres_a
             )
             if status:
                 raise LifecycleError(f"test PostgreSQL migration failed with exit status {status}")
-            started = start_app_processes(test=True, on_start=persist_test_process, profile=profile)
+            started = start_app_processes(test=True, on_start=persist_test_process, profile=profile,
+                                          **({"fixture_keys": fixture_keys} if fixture_keys else {}))
         data.setdefault("projects", {})[TEST_PROJECT] = project_record(
             TEST_PROJECT, compose_snapshot(TEST_PROJECT)
         )
@@ -1111,7 +1117,19 @@ def test_e2e(args: argparse.Namespace) -> None:
         command.append("--links-only")
     if args.pools_only:
         command.append("--pools-only")
-    run_test_slot(command, browser=True, lock_fd=args.lifecycle_fd)
+    if not args.endpoints_only:
+        run_test_slot(command, browser=True, lock_fd=args.lifecycle_fd)
+        return
+    command.append("--endpoints-only")
+    with tempfile.TemporaryDirectory(prefix="ks-rag-synthetic-custody-", dir="/tmp") as directory:
+        path = Path(directory) / "key"
+        with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as key:
+            key.write(secrets.token_bytes(32))
+        key_id = str(uuid.uuid4())
+        run_test_slot(command, browser=True, lock_fd=args.lifecycle_fd, fixture_keys={
+            "KS_RAG_CREDENTIAL_ACTIVE_KEY": key_id,
+            "KS_RAG_CREDENTIAL_KEY_FILES": json.dumps({key_id: str(path)}),
+        })
 
 
 def main() -> int:
@@ -1128,6 +1146,7 @@ def main() -> int:
     commands.add_parser("test-s011")
     e2e = commands.add_parser("test-e2e").add_mutually_exclusive_group()
     e2e.add_argument("--links-only", action="store_true", help="run setup and the S03.3 browser journey")
+    e2e.add_argument("--endpoints-only", action="store_true", help="run setup and the S04.2b browser journey")
     e2e.add_argument("--pools-only", action="store_true", help="run setup and the S04.2a browser journey")
     commands.add_parser("db-upgrade")
     operator = commands.add_parser("identity").add_subparsers(dest="operation_action", required=True)

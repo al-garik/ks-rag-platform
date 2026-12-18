@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { identity, IdentityError, type AdminCommand, type Credentials, type LinkChange, type PasswordChange, type PoolChange, type Profile, type Snapshot, type TeamChange } from './api'
+import { identity, IdentityError, type AdminCommand, type Credentials, type EndpointChange, type LinkChange, type PasswordChange, type PoolChange, type Profile, type Snapshot, type TeamChange } from './api'
 
 export type Notice = 'sessionEnded' | 'signedOut' | 'sessionNotEstablished' | 'passwordChanged' | 'passwordChangeUnconfirmed'
 type State =
@@ -283,14 +283,14 @@ export function useSession() {
     return receipt
   }, [stopReads, verify])
 
-  const poolChange = useCallback(async (change: PoolChange) => {
+  const registryChange = useCallback(async (command: (csrf: string) => Promise<void>) => {
     const previous = current.current
     if (mutation.current || previous.kind !== 'ready' || previous.snapshot.account.role !== 'admin') throw new IdentityError('unavailable')
     mutation.current = true
     stopReads()
     let reconcile = false
     try {
-      await identity.poolChange(change, previous.snapshot.csrf)
+      await command(previous.snapshot.csrf)
     } catch (error) {
       reconcile = error instanceof IdentityError && (error.kind === 'unauthenticated' || error.kind === 'denied')
       throw error
@@ -302,6 +302,9 @@ export function useSession() {
     }
     if (current.current.kind !== 'ready' || current.current.generation !== previous.generation) throw new IdentityError('unavailable')
   }, [stopReads, verify])
+
+  const poolChange = useCallback((change: PoolChange) => registryChange((csrf) => identity.poolChange(change, csrf)), [registryChange])
+  const endpointChange = useCallback((change: EndpointChange) => registryChange((csrf) => identity.endpointChange(change, csrf)), [registryChange])
 
   const changePassword = useCallback(async (body: PasswordChange) => {
     if (mutation.current || current.current.kind !== 'ready') throw new IdentityError('unavailable')
@@ -343,5 +346,5 @@ export function useSession() {
     }).finally(() => { if (touch.current === controller) touch.current = null })
   }, [verify])
 
-  return { state, verify, signIn, signOut, changePassword, saveProfile, profileSaving, reauthenticate, adminCommand, teamChange, linkChange, poolChange, activity }
+  return { state, verify, signIn, signOut, changePassword, saveProfile, profileSaving, reauthenticate, adminCommand, teamChange, linkChange, poolChange, endpointChange, activity }
 }

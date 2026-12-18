@@ -1,0 +1,11 @@
+.task-dialog:has(.endpoint-form) { display: flex; flex-direction: column; overflow: hidden; }
+.task-dialog:has(.endpoint-form) .mantine-Modal-body,
+.endpoint-form { display: flex; flex-direction: column; min-block-size: 0; }
+.endpoint-form-fields { min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px; margin: -2px; }
+.endpoint-form > :not(.endpoint-form-fields) { flex-shrink: 0; }
+.endpoint-fields { display: grid; gap: var(--sp-2); min-inline-size: 0; margin: 0; padding: var(--sp-2) 0 0; border: 0; border-top: 1px solid var(--divider); }
+.endpoint-fields legend { padding-inline-end: var(--sp-2); }
+.endpoint-fields p { margin: 0; }
+.endpoint-field-grid { display: grid; gap: var(--sp-2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.endpoint-fields .mantine-Checkbox-description { color: var(--muted); overflow-wrap: anywhere; }
+.endpoint-fields code { overflow-wrap: anywhere; }

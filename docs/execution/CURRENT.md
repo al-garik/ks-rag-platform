@@ -1,6 +1,10 @@
+# S04.2b — Endpoint configuration and credentials active
+
+Owner-started from clean `c2f7e29ed18c1d0c95738a33663c4cd6ca8edbe2` on `main` and `upstream/main`. See [scope and evidence](S04.2b-ENDPOINTS.md). No provider calls; S04.3 and later remain inactive.
+
 # S04.2a — Complete and owner-accepted
 
-The owner explicitly accepted the capacity pool configuration and layout follow-up. Implementation `7cd3d17`; layout and visual standards `3dd14b1`. See [verification and acceptance](S04.2a-CAPACITY-POOLS.md#final-owner-acceptance). S04.2b (endpoint configuration and credentials) is next, but not active until explicitly started in a fresh session. S04.3 and later remain inactive.
+The owner explicitly accepted the capacity pool configuration and layout follow-up. Implementation `7cd3d17`; layout and visual standards `3dd14b1`. See [verification and acceptance](S04.2a-CAPACITY-POOLS.md#final-owner-acceptance). S04.2b was subsequently activated above.
 
 # S04.1b — Complete and owner-accepted
 

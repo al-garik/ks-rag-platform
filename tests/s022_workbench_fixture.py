@@ -39,7 +39,8 @@ async def run():
             raise RuntimeError("fixture must start uninitialized")
         proof = await identity.arm(installation, uuid.uuid4(), "initial-setup")
         password = secrets.token_urlsafe(24) + " é У  "
-        protected = [proof, password]
+        credential = secrets.token_urlsafe(27) if "--endpoints-only" in sys.argv else None
+        protected = [proof, password] + ([credential] if credential else [])
         entry = AccountEntry(identity)
         admin = None
         child = await asyncio.create_subprocess_exec(
@@ -47,7 +48,7 @@ async def run():
             stdout=asyncio.subprocess.PIPE, env={**os.environ, "DEBUG": ""},
         )
         try:
-            child.stdin.write((json.dumps(dict(proof=proof, password=password, chromium=chromium)) + "\n").encode())
+            child.stdin.write((json.dumps(dict(proof=proof, password=password, chromium=chromium, credential=credential)) + "\n").encode())
             await child.stdin.drain()
             async for line in child.stdout:
                 if line == b"expire-session\n":

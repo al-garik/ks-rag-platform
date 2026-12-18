@@ -315,7 +315,9 @@ dependencies = [
     { name = "argon2-cffi" },
     { name = "argon2-cffi-bindings" },
     { name = "asyncpg" },
+    { name = "cryptography" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "pydantic" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "uvicorn" },
@@ -324,8 +326,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "anyio" },
-    { name = "cryptography" },
-    { name = "httpx" },
     { name = "pytest" },
 ]
 
@@ -335,7 +335,9 @@ requires-dist = [
     { name = "argon2-cffi", specifier = "==25.1.0" },
     { name = "argon2-cffi-bindings", specifier = "==26.2.0" },
     { name = "asyncpg", specifier = "==0.32.0" },
+    { name = "cryptography", specifier = "==51.0.1" },
     { name = "fastapi", specifier = "==0.167.0" },
+    { name = "httpx", specifier = "==0.29.0" },
     { name = "pydantic", specifier = "==2.14.4" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = "==2.1.10" },
     { name = "uvicorn", specifier = "==0.56.0" },
@@ -344,8 +346,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "anyio", specifier = "==4.16.0" },
-    { name = "cryptography", specifier = "==51.0.1" },
-    { name = "httpx", specifier = "==0.29.0" },
     { name = "pytest", specifier = ">=8.4,<9" },
 ]
 

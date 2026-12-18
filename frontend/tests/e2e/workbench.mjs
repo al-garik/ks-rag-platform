@@ -1,3 +1,4 @@
+import { verifyEndpoints } from './model-endpoints.mjs'
 import { verifyPools } from './model-pools.mjs'
 import { verifyAdminLinks } from './admin-links.mjs'
 import { choose, skipToEntry } from './controls.mjs'
@@ -52,6 +53,15 @@ try {
     if (req.method() === 'POST' && req.url().startsWith(`${origin}/api/identity/`)) posts.push(new URL(req.url()).pathname)
     if (req.url().includes(input.proof) || (req.headers().referer ?? '').includes(input.proof)) leaks.push('request')
   })
+  if (input.credential) {
+    context.on('request', (req) => {
+      const includesCredential = (value) => value.includes(input.credential)
+      if (includesCredential(req.url()) || Object.values(req.headers()).some(includesCredential)) leaks.push('credential URL/header')
+      if (includesCredential(req.postData() ?? '') && !(req.method() === 'POST' &&
+          req.url().startsWith(`${origin}/api/identity/admin/model-services/endpoints/`))) leaks.push('credential request body')
+    })
+    context.on('console', (message) => { if (message.text().includes(input.credential)) leaks.push('credential console') })
+  }
   page.on('pageerror', () => { errors++ })
   await mkdir(visual, { recursive: true, mode: 0o700 })
   stage = 'unauthorized deep link'
@@ -154,7 +164,13 @@ try {
   await page.screenshot({ path: `${visual}/account-en-light-1440x900.png` })
   console.error('PASS protected deep link, non-consuming fragment, validation, setup, sign-in and current account')
 
-  if (process.argv.includes('--pools-only')) {
+  if (process.argv.includes('--endpoints-only')) {
+    await verifyEndpoints({ origin, page, context, checkLayout, checkA11y, credential: input.credential, stage: (name) => { stage = name }, fixture: async (method) => {
+      process.stdout.write(method + '\n')
+      return JSON.parse((await messages.next()).value)
+    } })
+    assert.equal(errors + leaks.length, 0)
+  } else if (process.argv.includes('--pools-only')) {
     await verifyPools({ origin, page, context, checkLayout, checkA11y, stage: (name) => { stage = name }, fixture: async (method) => {
       process.stdout.write(method + '\n')
       return JSON.parse((await messages.next()).value)
@@ -344,8 +360,9 @@ try {
 } catch (error) {
   // Report only a fixed stage and axe rule IDs; errors can contain selectors, payloads or proof-bearing URLs.
   const ruleIds = /^Accessibility rules: [a-z0-9,-]+$/.test(error?.message ?? '') ? ` (${error.message})` : ''
-  const testLine = String(error?.stack ?? '').match(/(?:workbench|admin-users|admin-teams|admin-links|users-workbench|profile|account-entry|controls|model-pools)\.mjs:\d+/)?.[0]
-  console.error(`FAIL Workbench browser workflow: ${stage}${ruleIds}${testLine ? ` [${testLine}]` : ''}`)
+  const testLine = String(error?.stack ?? '').match(/(?:workbench|admin-users|admin-teams|admin-links|users-workbench|profile|account-entry|controls|model-pools|model-endpoints)\.mjs:\d+/)?.[0]
+  const endpointLine = String(error?.stack ?? '').match(/model-endpoints\.mjs:\d+/)?.[0]
+  console.error(`FAIL Workbench browser workflow: ${stage}${ruleIds}${testLine ? ` [${testLine}]` : ''}${endpointLine && endpointLine !== testLine ? ` [${endpointLine}]` : ''}`)
   process.exitCode = 1
 } finally {
   await context?.close()

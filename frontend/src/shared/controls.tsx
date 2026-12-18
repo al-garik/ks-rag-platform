@@ -8,6 +8,6 @@ export const passwordClasses = { ...textClasses, innerInput: 'password-inner', v
 const selectClasses = { ...textClasses, dropdown: 'workbench-menu', option: 'workbench-option' }
 const selectPopup = { portalProps: overlayPortal, zIndex: 480, transitionProps: { duration: 0 } }
 
-export function WorkbenchSelect(props: SelectProps) {
-  return <Select {...props} classNames={selectClasses} size={fieldSize} comboboxProps={selectPopup} allowDeselect={false} />
+export function WorkbenchSelect({ inDialog = false, ...props }: SelectProps & { inDialog?: boolean }) {
+  return <Select {...props} classNames={selectClasses} size={fieldSize} comboboxProps={inDialog ? { ...selectPopup, zIndex: 620 } : selectPopup} allowDeselect={false} />
 }

@@ -44,12 +44,24 @@ export type PoolCursor = Pick<Pool, 'name' | 'id'>
 export type PoolChange = PoolValues & { pool?: Pick<Pool, 'id' | 'version'> }
 const poolsPath = 'admin/model-services/pools'
 type PoolsPath = typeof poolsPath | `${typeof poolsPath}/${string}`
+const endpointsPath = 'admin/model-services/endpoints'
+type EndpointsPath = typeof endpointsPath | `${typeof endpointsPath}/${string}`
+export const authModes = ['none', 'bearer', 'anthropic_key'] as const
+export type AuthMode = typeof authModes[number]
+export type Adapter = { adapter: string; version: number; path: string; operation: string; auth_modes: AuthMode[] }
+export type EndpointOperation = Omit<Adapter, 'auth_modes'>
+export type EndpointValues = { name: string; base_url: string; trust: 'local' | 'external'; auth: AuthMode;
+  concurrency_cap: number; queue_ms: number; transport_ms: number; rate_per_minute: number | null; retries: number }
+export type Endpoint = EndpointValues & { id: string; version: string; operations: EndpointOperation[];
+  pool: Pick<Pool, 'id' | 'name' | 'enabled'> | null; credential_configured: boolean }
+export type EndpointChange = EndpointValues & { endpoint?: Pick<Endpoint, 'id' | 'version'>;
+  operations: Omit<EndpointOperation, 'operation'>[]; pool_id: string; credential_action: 'unchanged' | 'replace' | 'remove'; secret: string }
 type TeamsPath = 'admin/teams' | `admin/teams/${string}`
 export type Credentials = { login: string; password: string }
 export type ProofEntry = Credentials & { proof: string }
 export type Setup = ProofEntry & { operation_id: string }
 export type PasswordChange = { current_password: string; new_password: string }
-export type Failure = 'unauthenticated' | 'credentials' | 'incorrect-current-password' | 'invalid' | 'invalid-profile-display_name' | 'invalid-profile-contact_email' | 'invalid-profile-avatar' | 'throttled' | 'unavailable' | 'freshness' | 'missing' | 'account-changed' | 'last-admin' | 'team-changed' | 'member-ineligible' | 'already-issued' | 'pool-changed' | 'denied'
+export type Failure = 'unauthenticated' | 'credentials' | 'incorrect-current-password' | 'invalid' | 'invalid-profile-display_name' | 'invalid-profile-contact_email' | 'invalid-profile-avatar' | 'throttled' | 'unavailable' | 'freshness' | 'missing' | 'account-changed' | 'last-admin' | 'team-changed' | 'member-ineligible' | 'already-issued' | 'pool-changed' | 'endpoint-changed' | 'endpoint-pool-unavailable' | 'endpoint-credential-conflict' | 'endpoint-custody-unavailable' | 'denied'
 
 export class IdentityError extends Error {
   constructor(readonly kind: Failure, readonly retrySeconds?: number) {
@@ -172,8 +184,8 @@ function linkEvent(value: unknown): LinkEvent {
   return { action, at, actor, target, outcome, team, team_id, login, role }
 }
 
-async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activity' | 'register' | 'recover' | 'change-password' | 'profile' | 'reauthenticate' | 'admin/users' | `admin/users/${string}` | TeamsPath | LinksPath | PoolsPath,
-                       body?: Credentials | Setup | ProofEntry | PasswordChange | Profile | AdminSearch | { command: AdminCommand; version: string } | { password: string } | Record<string, string> | (PoolValues & { version?: string }),
+async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activity' | 'register' | 'recover' | 'change-password' | 'profile' | 'reauthenticate' | 'admin/users' | `admin/users/${string}` | TeamsPath | LinksPath | PoolsPath | EndpointsPath,
+                       body?: Credentials | Setup | ProofEntry | PasswordChange | Profile | AdminSearch | { command: AdminCommand; version: string } | { password: string } | Record<string, string> | (PoolValues & { version?: string }) | (EndpointChange & { version?: string }),
                        csrf?: string, signal?: AbortSignal): Promise<Response> {
   try {
     const timeout = AbortSignal.timeout(10_000)
@@ -190,13 +202,13 @@ async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activ
     })
     const links = /^admin\/(invitations|recovery)\//.test(action)
     const issue = links && action.endsWith('/issue')
-    const expected = (action === poolsPath && body) || action === 'admin/teams' || issue ? 201 : !body || action === 'login' || action === 'reauthenticate' || action === 'admin/users'
-      || action === `${poolsPath}/list` || links && !action.endsWith('/revoke') || (action.startsWith('admin/teams/') && !action.includes('/commands/')) ? 200 : 204
+    const expected = ((action === poolsPath || action === endpointsPath) && body) || action === 'admin/teams' || issue ? 201 : !body || action === 'login' || action === 'reauthenticate' || action === 'admin/users'
+      || action === `${poolsPath}/list` || action === `${endpointsPath}/list` || links && !action.endsWith('/revoke') || (action.startsWith('admin/teams/') && !action.includes('/commands/')) ? 200 : 204
     if (response.status === expected) return response
     if (response.status === 401) throw new IdentityError(action === 'login' || action === 'reauthenticate' ? 'credentials' : 'unauthenticated')
     if (response.status === 429) {
       // Creation may have committed before its separate receipt handoff was throttled.
-      if (action === 'admin/teams' || issue || (action.startsWith(poolsPath) && action !== `${poolsPath}/list`)) throw new IdentityError('unavailable')
+      if (action === 'admin/teams' || action === endpointsPath || issue || (action.startsWith(poolsPath) && action !== `${poolsPath}/list`)) throw new IdentityError('unavailable')
       const retry = Number(response.headers.get('Retry-After'))
       throw new IdentityError('throttled', Number.isInteger(retry) && retry > 0 && retry <= 300 ? retry : 1)
     }
@@ -213,6 +225,15 @@ async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activ
     if (links) {
       if (response.status === 403 && object(await response.json()).status === 'fresh-password-required') throw new IdentityError('freshness')
       if (issue && response.status === 409 && object(await response.json()).status === 'already-issued') throw new IdentityError('already-issued')
+    }
+    if (action.startsWith(endpointsPath)) {
+      if (response.status === 403) throw new IdentityError(object(await response.json()).status === 'fresh-password-required' ? 'freshness' : 'denied')
+      if (response.status === 404) throw new IdentityError('missing')
+      if (response.status === 409 || response.status === 503) {
+        const { status } = object(await response.json())
+        if (status === 'endpoint-changed' || status === 'endpoint-pool-unavailable' || status === 'endpoint-credential-conflict'
+            || status === 'endpoint-custody-unavailable') throw new IdentityError(status)
+      }
     }
     if (action.startsWith(poolsPath)) {
       if (response.status === 403) throw new IdentityError(object(await response.json()).status === 'fresh-password-required' ? 'freshness' : 'denied')
@@ -324,6 +345,48 @@ export const identity = {
       throw new IdentityError('unavailable')
     }
     return { id, expires_at, proof }
+  },
+  async endpoints(after: string, csrf: string, signal: AbortSignal): Promise<{ endpoints: Endpoint[]; adapters: Adapter[]; next: string | null }> {
+    const { endpoints, adapters, next } = object(await (await request(`${endpointsPath}/list`, { after_id: after }, csrf, signal)).json())
+    if (!Array.isArray(endpoints) || endpoints.length > 20 || !Array.isArray(adapters) || adapters.length > 20 ||
+        (next !== null && !validId(next))) throw new IdentityError('unavailable')
+    function operationRow(value: unknown): EndpointOperation {
+      const { adapter, version, path, operation } = object(value)
+      if (typeof adapter !== 'string' || typeof version !== 'number' || typeof path !== 'string' || typeof operation !== 'string') {
+        throw new IdentityError('unavailable')
+      }
+      return { adapter, version, path, operation }
+    }
+    const manifest = adapters.map((value): Adapter => {
+      const { auth_modes } = object(value)
+      if (!Array.isArray(auth_modes) || !auth_modes.every((mode) => option(authModes, mode))) throw new IdentityError('unavailable')
+      return { ...operationRow(value), auth_modes }
+    })
+    const records = endpoints.map((value): Endpoint => {
+      const { id, version, name, base_url, trust, auth, operations, pool, credential_configured, concurrency_cap,
+        queue_ms, transport_ms, rate_per_minute, retries } = object(value)
+      if (!validId(id) || !versionString(version) || typeof name !== 'string' || typeof base_url !== 'string' ||
+          trust !== 'local' && trust !== 'external' || !option(authModes, auth) || !Array.isArray(operations) ||
+          typeof credential_configured !== 'boolean' || typeof concurrency_cap !== 'number' || typeof queue_ms !== 'number' ||
+          typeof transport_ms !== 'number' || rate_per_minute !== null && typeof rate_per_minute !== 'number' || typeof retries !== 'number') {
+        throw new IdentityError('unavailable')
+      }
+      const selected = pool === null ? null : object(pool)
+      if (selected !== null && (!validId(selected.id) || typeof selected.name !== 'string' || typeof selected.enabled !== 'boolean')) {
+        throw new IdentityError('unavailable')
+      }
+      return { id, version, name, base_url, trust, auth, operations: operations.map(operationRow),
+        pool: selected && { id: selected.id as string, name: selected.name as string, enabled: selected.enabled as boolean },
+        credential_configured, concurrency_cap, queue_ms, transport_ms, rate_per_minute, retries }
+    })
+    if (next !== null && records.at(-1)?.id !== next) throw new IdentityError('unavailable')
+    return { endpoints: records, adapters: manifest, next }
+  },
+  async endpointChange({ endpoint, ...values }: EndpointChange, csrf: string) {
+    if (endpoint) {
+      if (!validId(endpoint.id)) throw new IdentityError('missing')
+      await request(`${endpointsPath}/${endpoint.id}`, { ...values, version: endpoint.version }, csrf)
+    } else await request(endpointsPath, values, csrf)
   },
   async pools(after: PoolCursor | undefined, csrf: string, signal: AbortSignal): Promise<{ pools: Pool[]; next: PoolCursor | null }> {
     const { pools, next } = object(await (await request(`${poolsPath}/list`, {

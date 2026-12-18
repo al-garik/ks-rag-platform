@@ -13,6 +13,8 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
+from ..model_registry.custody import CustodyError
+from ..model_registry.endpoints import EndpointChanged, EndpointCredentialConflict, EndpointMissing, EndpointPoolUnavailable
 from ..model_registry.pools import PoolChanged, PoolMissing, VERSION_MAX, pool_text
 from . import admin, crypto, link_admin, profile, teams
 from .entry import AlreadyIssued
@@ -135,15 +137,15 @@ def fields(items):
 
 
 async def read_json(request: Request, names: set[str], *, nullable: frozenset[str] = frozenset(),
-                    types: dict[str, type] | None = None):
+                    types: dict[str, type] | None = None, limit: int = MAX_BODY_BYTES):
     body = bytearray()
     size = header(request, b"content-length", limit=8)
-    if size is not None and (not size.isdecimal() or int(size) > MAX_BODY_BYTES):
+    if size is not None and (not size.isdecimal() or int(size) > limit):
         raise crypto.Invalid
     try:
         async with asyncio.timeout(2):
             async for chunk in request.stream():
-                if len(body) + len(chunk) > MAX_BODY_BYTES:
+                if len(body) + len(chunk) > limit:
                     raise crypto.Invalid
                 body.extend(chunk)
         result = json.loads(body.decode("utf-8"), object_pairs_hook=fields)
@@ -187,7 +189,8 @@ async def admin_receipt(_connection, _install, actor, *, payload):
 
 async def dispatch(request: Request, action: str, *, user_id: str | None = None,
                    team_id: str | None = None, team_command: str | None = None,
-                   purpose: str | None = None, link_command: str | None = None, pool_id: str | None = None) -> Response:
+                   purpose: str | None = None, link_command: str | None = None, pool_id: str | None = None,
+                   endpoint_id: str | None = None) -> Response:
     identity = getattr(request.app.state, "identity", None)
     if identity is None:
         return failure(503, "temporarily-unavailable")
@@ -312,6 +315,26 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
                 fresh = True
             return AccountResponse(identity, key, status=201, not_after=issued.expires_at,
                 read=partial(link_admin.receipt, entry, purpose=purpose, issued=issued, csrf=csrf, fresh=fresh))
+        if action == "endpoints-list":
+            cursor = (await read_json(request, {"after_id"}))["after_id"]
+            return AccountResponse(identity, key, read=partial(identity.endpoints.list,
+                after=account_id(cursor) if cursor else None, csrf=csrf))
+        if action in {"endpoint-create", "endpoint-edit"}:
+            editing = action == "endpoint-edit"
+            names = {"name", "base_url", "trust", "auth", "operations", "pool_id", "concurrency_cap", "queue_ms",
+                     "transport_ms", "rate_per_minute", "retries", "credential_action", "secret"}
+            values = await read_json(request, names | ({"version"} if editing else set()),
+                                     types={"operations": list, **dict.fromkeys(("concurrency_cap", "queue_ms",
+                                            "transport_ms", "rate_per_minute", "retries"), int)},
+                                     nullable=frozenset({"rate_per_minute"}), limit=8192)
+            version = int(read_version(values.pop("version"))) if editing else None
+            if version is not None and not 1 <= version <= VERSION_MAX:
+                raise crypto.Invalid
+            endpoint = await identity.endpoints.save(key, csrf, values,
+                endpoint=account_id(endpoint_id) if editing else None, expected=version)
+            if editing:
+                return response
+            return AccountResponse(identity, key, status=201, read=partial(admin_receipt, payload={"id": str(endpoint)}))
         if action == "pools-list":
             cursor = await read_json(request, {"after_name", "after_id"})
             name, after = cursor["after_name"], cursor["after_id"]
@@ -384,6 +407,14 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
         return failure(404, "user-not-found")
     except admin.AccountChanged:
         return failure(409, "account-changed")
+    except (EndpointMissing, EndpointChanged, EndpointPoolUnavailable, EndpointCredentialConflict, CustodyError) as exc:
+        code, reason = {
+            EndpointMissing: (404, "endpoint-not-found"), EndpointChanged: (409, "endpoint-changed"),
+            EndpointPoolUnavailable: (409, "endpoint-pool-unavailable"),
+            EndpointCredentialConflict: (409, "endpoint-credential-conflict"),
+            CustodyError: (503, "endpoint-custody-unavailable"),
+        }[type(exc)]
+        return AccountResponse(identity, key, status=code, read=partial(admin_receipt, payload={"status": reason}))
     except PoolMissing:
         return AccountResponse(identity, key, status=404, read=partial(admin_receipt, payload={"status": "pool-not-found"}))
     except PoolChanged:
@@ -532,3 +563,18 @@ async def pool_create(request: Request):
 @router.post("/admin/model-services/pools/{pool_id}", status_code=204)
 async def pool_edit(request: Request, pool_id: str):
     return await dispatch(request, "pool-edit", pool_id=pool_id)
+
+
+@router.post("/admin/model-services/endpoints/list")
+async def endpoint_list(request: Request):
+    return await dispatch(request, "endpoints-list")
+
+
+@router.post("/admin/model-services/endpoints", status_code=201)
+async def endpoint_create(request: Request):
+    return await dispatch(request, "endpoint-create")
+
+
+@router.post("/admin/model-services/endpoints/{endpoint_id}", status_code=204)
+async def endpoint_edit(request: Request, endpoint_id: str):
+    return await dispatch(request, "endpoint-edit", endpoint_id=endpoint_id)

@@ -46,12 +46,14 @@ test('identity ingress allows only exact profile and admin route shapes and sing
     .map((command) => `/api/identity/admin/${area}/${command}`))
   const pools = '/api/identity/admin/model-services/pools'
   const pool = `${pools}/12345678-1234-1234-1234-123456789abc`
-  for (const route of [pools, `${pools}/list`, pool, profile, admin, detail, ...links, "/api/identity/admin/recovery/targets"]) {
+  const endpoints = '/api/identity/admin/model-services/endpoints'
+  const endpoint = `${endpoints}/12345678-1234-1234-1234-123456789abc`
+  for (const route of [endpoints, `${endpoints}/list`, endpoint, pools, `${pools}/list`, pool, profile, admin, detail, ...links, "/api/identity/admin/recovery/targets"]) {
     assert.equal(result(route), 'forwarded')
     assert.equal(result(`${route}?do-not-forward=1`), 403)
     assert.equal(result(route, ['Cookie', 'one=synthetic', 'cookie', 'two=synthetic']), 403)
   }
-  for (const route of [`${pools}/unknown`, `${pool}/audit`, `${pools}/list%2f`, `${admin}/unknown`, `${detail}/audit`, `${links[0]}/more`, `${links[0]}%2f`, `${admin}/%31${detail.slice(admin.length + 2)}`]) {
+  for (const route of [`${endpoints}/test`, `${endpoint}/credential`, `${endpoints}/list%2f`, `${pools}/unknown`, `${pool}/audit`, `${pools}/list%2f`, `${admin}/unknown`, `${detail}/audit`, `${links[0]}/more`, `${links[0]}%2f`, `${admin}/%31${detail.slice(admin.length + 2)}`]) {
     assert.equal(result(route), 403)
   }
 })
