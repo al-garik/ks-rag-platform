@@ -16,8 +16,9 @@
 | S02.3 | Owner accepted on 2026-12-15 after verifying password change and two-browser session behavior on the live preview. Independent Quality, UX and Principal reviews passed. Implementation `71036f9de8bea2b1ee05650dd0ea33c0dea618c6`. [Acceptance and evidence](S02.3-ACCOUNT-ENTRY.md). |
 | S03.1 | Owner inspected the integrated application and accepted S03.1 on 2026-12-17, including checkpoints 4a/4b and the final Workbench UI. Complete on `main` at PR #6 merge `0e6b8d1d5a5c6ef746a9ad2fa810b86f69cecfa4`. [Acceptance and evidence](S03.1-USERS.md#final-owner-acceptance-and-integration). |
 | S03.2 | Owner accepted Teams on 2026-12-18. Complete on `main` at `785e669353e0251d344c77cf6283703550520712` (delivery before this acceptance record). [Acceptance and evidence](S03.2-TEAMS.md#final-owner-acceptance-and-integration). |
+| S03.3 | Integrated locally at `82d5362` plus test-only follow-up `0b44399`. Full integration, Chromium and independent review evidence recorded; owner inspection and acceptance pending. [Evidence and preview](S03.3-INVITATIONS.md). |
 
-Next ordered task: S03.3 (Invitations and recovery administration), inactive. See [CURRENT](CURRENT.md).
+S04 remains inactive. See [CURRENT](CURRENT.md).
 
 ## Carried-forward prerequisites
 

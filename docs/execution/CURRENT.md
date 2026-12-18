@@ -1,6 +1,10 @@
-# S03.2 — Teams complete and owner-accepted
+# S03.3 — Invitations and recovery administration awaiting owner acceptance
 
-The owner accepted S03.2 on 2026-12-18. Integrated delivery: `785e669353e0251d344c77cf6283703550520712` on `main`. See [final acceptance and verification](S03.2-TEAMS.md#final-owner-acceptance-and-integration). The next ordered task is S03.3 (Invitations and recovery administration), **inactive** pending explicit activation.
+S03.3 is integrated locally on `main`; owner inspection and acceptance are pending. See [verification and preview handoff](S03.3-INVITATIONS.md#owner-inspection-pending). S04 remains inactive.
+
+## S03.2 — Teams complete and owner-accepted
+
+The owner accepted S03.2 on 2026-12-18. Integrated delivery: `785e669353e0251d344c77cf6283703550520712` on `main`. See [final acceptance and verification](S03.2-TEAMS.md#final-owner-acceptance-and-integration). The next ordered task is S03.3 (Invitations and recovery administration), now activated above.
 
 ## S03.1 — Complete and owner-accepted
 
