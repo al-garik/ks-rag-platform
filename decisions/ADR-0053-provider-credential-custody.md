@@ -1,6 +1,6 @@
 # ADR-0053 — Provider credential custody
 
-**Status:** Selected by S04.1 for owner acceptance; not deployed. Consumer: S04.2b.
+**Status:** Owner-accepted on 2026-12-18 as the S04.1 custody decision; not deployed. Consumer: S04.2b.
 
 ## Decision
 

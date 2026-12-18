@@ -1,6 +1,6 @@
-# S04.1 — Integrated locally; awaiting owner acceptance
+# S04.1 — Complete and owner-accepted
 
-The credential custody proof is integrated on `main` at `a74af701719434fc7727d1f33e6bfed388ffa9bf`. The required S03.3 baseline browser regression passed before changes. The independent Principal review passed the decision, and the independent Quality rerun passed the corrected managed proof. See the [execution evidence and owner checkpoint](S04.1-CREDENTIAL-CUSTODY.md) and [ADR-0053](../../decisions/ADR-0053-provider-credential-custody.md). No registry, app runtime wiring, UI or provider traffic was added. **Stop for owner acceptance. S04.1b and later tasks remain inactive.**
+The owner accepted S04.1 on 2026-12-18. The credential custody proof is integrated on `main` at `a74af701719434fc7727d1f33e6bfed388ffa9bf`. The required S03.3 baseline browser regression passed before changes. The independent Principal review passed the decision, and the independent Quality rerun passed the corrected managed proof. See the [execution evidence and owner acceptance](S04.1-CREDENTIAL-CUSTODY.md) and [ADR-0053](../../decisions/ADR-0053-provider-credential-custody.md). No registry, app runtime wiring, UI or provider traffic was added. **S04.1b is next and remains inactive pending explicit activation in a fresh session.**
 
 # S03.3 — Invitations and recovery administration complete and owner-accepted
 
