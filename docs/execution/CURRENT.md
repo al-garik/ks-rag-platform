@@ -1,6 +1,10 @@
+# S04.1b — Integrated locally; awaiting owner acceptance
+
+The [bounded adapter proof and evidence](S04.1b-ADAPTER-PROOF.md) is integrated on `main` at `d57478eb997ac0e606c8bd04e7fb1cd3c974fbf7`. Independent Quality review passed. The proofs use controlled synthetic wire fixtures; owner-endpoint dialects and permanent egress/admission remain unverified. No application wiring, registry, UI or Gateway was added. **Stop for owner acceptance. S04.2a remains inactive.**
+
 # S04.1 — Complete and owner-accepted
 
-The owner accepted S04.1 on 2026-12-18. The credential custody proof is integrated on `main` at `a74af701719434fc7727d1f33e6bfed388ffa9bf`. The required S03.3 baseline browser regression passed before changes. The independent Principal review passed the decision, and the independent Quality rerun passed the corrected managed proof. See the [execution evidence and owner acceptance](S04.1-CREDENTIAL-CUSTODY.md) and [ADR-0053](../../decisions/ADR-0053-provider-credential-custody.md). No registry, app runtime wiring, UI or provider traffic was added. **S04.1b is next and remains inactive pending explicit activation in a fresh session.**
+The owner accepted S04.1 on 2026-12-18. The credential custody proof is integrated on `main` at `a74af701719434fc7727d1f33e6bfed388ffa9bf`. The required S03.3 baseline browser regression passed before changes. The independent Principal review passed the decision, and the independent Quality rerun passed the corrected managed proof. See the [execution evidence and owner acceptance](S04.1-CREDENTIAL-CUSTODY.md) and [ADR-0053](../../decisions/ADR-0053-provider-credential-custody.md). No registry, app runtime wiring, UI or provider traffic was added. S04.1b was next and has since been explicitly activated above.
 
 # S03.3 — Invitations and recovery administration complete and owner-accepted
 
