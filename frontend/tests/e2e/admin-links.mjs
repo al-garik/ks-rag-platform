@@ -63,7 +63,10 @@ export async function verifyAdminLinks({ origin, page, context, browser, adminLo
     stage('Invitations: ordinary-role deep-link denial and admin explorer')
     await page.bringToFront()
     await page.goto(`${origin}/account/preferences`)
-    if (await page.getByRole('combobox', { name: 'Язык', exact: true }).isVisible()) await choose(page, 'Язык', 'English')
+    const russian = page.getByRole('combobox', { name: 'Язык', exact: true })
+    const english = page.getByRole('combobox', { name: 'Language', exact: true })
+    await russian.or(english).waitFor()
+    if (await russian.isVisible()) await choose(page, 'Язык', 'English')
     await choose(page, 'Appearance', 'Light')
     const token = (await (await page.request.get(`${api}/account`)).json()).session.csrf
     const fixtureTeam = await page.request.post(`${api}/admin/teams`, { data: { name: teamName }, headers: {
