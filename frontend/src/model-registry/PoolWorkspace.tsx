@@ -1,0 +1,102 @@
+import { useEffect, useRef, useState } from 'react'
+import { Button } from '@mantine/core'
+import { useTranslation } from 'react-i18next'
+import { identity, IdentityError, type Pool, type PoolChange, type PoolCursor, type Snapshot } from '../identity/api'
+import { useFeedback } from '../shared/overlays'
+import { Callout, Icon } from '../shared/ui'
+import { PoolDialog } from './PoolDialog'
+import './pools.css'
+
+export const modelServicesRoute = '/admin/model-services'
+type Page = Awaited<ReturnType<typeof identity.pools>>
+
+export function PoolWorkspace({ active, snapshot, verify, reauthenticate, change }: {
+  active: boolean; snapshot: Snapshot; verify: () => Promise<void>; reauthenticate: (password: string) => Promise<void>
+  change: (change: PoolChange) => Promise<void>
+}) {
+  const { t, i18n } = useTranslation()
+  const toast = useFeedback()
+  const [history, setHistory] = useState<PoolCursor[]>([])
+  const [revision, setRevision] = useState(0)
+  const [page, setPage] = useState<Page>()
+  const [loading, setLoading] = useState(true)
+  const [failure, setFailure] = useState<'poolDenied' | 'poolReadFailed'>()
+  const [intent, setIntent] = useState<{ pool?: Pool; source: HTMLElement }>()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const at = history.at(-1)
+  const refresh = () => { setLoading(true); setRevision((value) => value + 1) }
+  useEffect(() => {
+    if (active) heading.current?.focus({ preventScroll: true })
+  }, [active])
+  useEffect(() => {
+    if (!active) return
+    const controller = new AbortController()
+    setLoading(true)
+    setFailure(undefined)
+    void identity.pools(at, snapshot.csrf, controller.signal).then((value) => {
+      if (controller.signal.aborted) return
+      setPage(value)
+      setLoading(false)
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return
+      const denied = error instanceof IdentityError && (error.kind === 'denied' || error.kind === 'unauthenticated')
+      setPage(undefined)
+      if (denied) { setIntent(undefined); void verify() }
+      setFailure(denied ? 'poolDenied' : 'poolReadFailed')
+      setLoading(false)
+    })
+    return () => controller.abort()
+  }, [active, at, revision, snapshot.csrf, verify])
+  function close(reload: boolean) {
+    const trigger = intent?.source
+    setIntent(undefined)
+    if (reload) refresh()
+    requestAnimationFrame(() => {
+      if (!heading.current?.offsetWidth) return
+      if (!reload && trigger?.isConnected) trigger.focus({ preventScroll: true })
+      else heading.current.focus({ preventScroll: true })
+    })
+  }
+  const formatCap = new Intl.NumberFormat(i18n.language)
+  return <section className="pools-view" aria-labelledby="pools-heading">
+    <h1 id="pools-heading" ref={heading} tabIndex={-1}>{t('capacityPools')}</h1>
+    <div className="pools-toolbar">
+      <p>{t('poolsHelp')}</p>
+      <Button className="button primary" leftSection={<Icon name="plus" />} disabled={loading || !!failure}
+        onClick={(event) => setIntent({ source: event.currentTarget })}>{t('createPool')}</Button>
+    </div>
+    <div aria-busy={loading}>
+      {loading && <p role="status">{t('linksLoading')}</p>}
+      {failure && <Callout>{t(failure)}</Callout>}
+      {!loading && !failure && page?.pools.length === 0 && <p role="status">{t(at ? 'noPoolsPage' : 'noPools')}</p>}
+      {!!page?.pools.length && <ul className="pools-list" aria-label={t('capacityPools')}>
+        {page.pools.map((pool) => <li key={pool.id} className="pool-row">
+          <div className="pool-summary"><strong><bdi>{pool.name}</bdi></strong>
+            {pool.description && <span><bdi>{pool.description}</bdi></span>}</div>
+          <dl className="pool-settings"><div><dt>{t('poolCap')}</dt><dd>{formatCap.format(pool.concurrency_cap)}</dd></div>
+            <div><dt>{t('poolState')}</dt><dd data-enabled={pool.enabled}>{t(pool.enabled ? 'poolEnabled' : 'poolDisabled')}</dd></div></dl>
+          <Button className="button secondary" aria-label={t('editNamedPool', { name: pool.name })} disabled={loading}
+            onClick={(event) => setIntent({ pool, source: event.currentTarget })}>{t('editPool')}</Button>
+        </li>)}
+      </ul>}
+    </div>
+    {failure !== 'poolDenied' && <nav aria-label={t('poolListControls')} className="pools-controls">
+      <Button className="button secondary" disabled={loading} onClick={refresh}>{t('refreshLinks')}</Button>
+      {(!!history.length || page?.next) && <>
+        <Button className="button secondary" disabled={loading || !history.length} onClick={() => {
+          setLoading(true); setHistory((value) => value.slice(0, -1))
+        }}>{t('previousPage')}</Button>
+        <Button className="button secondary" disabled={loading || !page?.next} onClick={() => {
+          if (page?.next) { setLoading(true); setHistory([...history, page.next]) }
+        }}>{t('nextPage')}</Button>
+      </>}
+    </nav>}
+    {active && intent && <PoolDialog pool={intent.pool} fresh={snapshot.fresh} change={change} reauthenticate={reauthenticate}
+      close={close} complete={() => {
+        toast(intent.pool ? 'poolSaved' : 'poolCreated')
+        // A newly created name may sort onto another page. Start at the first page after creation.
+        if (!intent.pool) setHistory([])
+        close(true)
+      }} />}
+  </section>
+}

@@ -13,6 +13,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
+from ..model_registry.pools import PoolChanged, PoolMissing, VERSION_MAX, pool_text
 from . import admin, crypto, link_admin, profile, teams
 from .entry import AlreadyIssued
 from .service import Denied, ExpiredFreshness, IncorrectPassword, NotAuthenticated, Session, Throttled
@@ -133,7 +134,8 @@ def fields(items):
     return result
 
 
-async def read_json(request: Request, names: set[str], *, nullable: frozenset[str] = frozenset()):
+async def read_json(request: Request, names: set[str], *, nullable: frozenset[str] = frozenset(),
+                    types: dict[str, type] | None = None):
     body = bytearray()
     size = header(request, b"content-length", limit=8)
     if size is not None and (not size.isdecimal() or int(size) > MAX_BODY_BYTES):
@@ -148,7 +150,8 @@ async def read_json(request: Request, names: set[str], *, nullable: frozenset[st
     except (ValueError, RecursionError, TimeoutError, ClientDisconnect):
         raise crypto.Invalid from None
     if (not isinstance(result, dict) or result.keys() != names
-            or any(not isinstance(value, str) and not (key in nullable and value is None) for key, value in result.items())):
+            or any(type(value) is not (types or {}).get(key, str) and not (key in nullable and value is None)
+                   for key, value in result.items())):
         raise crypto.Invalid
     return result
 
@@ -176,7 +179,7 @@ def read_version(value):
     return value
 
 
-async def team_receipt(_connection, _install, actor, *, payload):
+async def admin_receipt(_connection, _install, actor, *, payload):
     # The command committed before this read; only current admin authority may receive its result.
     admin.AdminUsers.require_admin(actor)
     return payload
@@ -184,7 +187,7 @@ async def team_receipt(_connection, _install, actor, *, payload):
 
 async def dispatch(request: Request, action: str, *, user_id: str | None = None,
                    team_id: str | None = None, team_command: str | None = None,
-                   purpose: str | None = None, link_command: str | None = None) -> Response:
+                   purpose: str | None = None, link_command: str | None = None, pool_id: str | None = None) -> Response:
     identity = getattr(request.app.state, "identity", None)
     if identity is None:
         return failure(503, "temporarily-unavailable")
@@ -309,10 +312,30 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
                 fresh = True
             return AccountResponse(identity, key, status=201, not_after=issued.expires_at,
                 read=partial(link_admin.receipt, entry, purpose=purpose, issued=issued, csrf=csrf, fresh=fresh))
+        if action == "pools-list":
+            cursor = await read_json(request, {"after_name", "after_id"})
+            name, after = cursor["after_name"], cursor["after_id"]
+            if bool(name) != bool(after):
+                raise crypto.Invalid
+            keyset = (pool_text(name, 128, required=True), account_id(after)) if after else (None, None)
+            return AccountResponse(identity, key, read=partial(identity.registry.list_pools, after=keyset, csrf=csrf))
+        if action in {"pool-create", "pool-edit"}:
+            editing = action == "pool-edit"
+            names = {"name", "description", "concurrency_cap", "enabled"}
+            values = await read_json(request, names | ({"version"} if editing else set()),
+                                     types={"concurrency_cap": int, "enabled": bool})
+            version = int(read_version(values["version"])) if editing else None
+            if version is not None and not 1 <= version <= VERSION_MAX:
+                raise crypto.Invalid
+            pool = await identity.registry.save_pool(key, csrf, values,
+                                                     pool=account_id(pool_id) if editing else None, expected=version)
+            if editing:
+                return response
+            return AccountResponse(identity, key, status=201, read=partial(admin_receipt, payload={"id": str(pool)}))
         if action == "team-create":
             values = await read_json(request, {"name"})
             team = await identity.teams.create(key, csrf, teams.team_name(values["name"]))
-            return AccountResponse(identity, key, status=201, read=partial(team_receipt, payload={"id": str(team)}))
+            return AccountResponse(identity, key, status=201, read=partial(admin_receipt, payload={"id": str(team)}))
         if action == "team-command":
             if team_command not in teams.ACTIONS:
                 raise crypto.Invalid
@@ -361,14 +384,18 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
         return failure(404, "user-not-found")
     except admin.AccountChanged:
         return failure(409, "account-changed")
+    except PoolMissing:
+        return AccountResponse(identity, key, status=404, read=partial(admin_receipt, payload={"status": "pool-not-found"}))
+    except PoolChanged:
+        return AccountResponse(identity, key, status=409, read=partial(admin_receipt, payload={"status": "pool-changed"}))
     except teams.UnknownTeam:
-        return AccountResponse(identity, key, status=404, read=partial(team_receipt, payload={"status": "team-not-found"}))
+        return AccountResponse(identity, key, status=404, read=partial(admin_receipt, payload={"status": "team-not-found"}))
     except teams.TeamChanged:
-        return AccountResponse(identity, key, status=409, read=partial(team_receipt, payload={"status": "team-changed"}))
+        return AccountResponse(identity, key, status=409, read=partial(admin_receipt, payload={"status": "team-changed"}))
     except teams.IneligibleMember:
-        return AccountResponse(identity, key, status=409, read=partial(team_receipt, payload={"status": "member-ineligible"}))
+        return AccountResponse(identity, key, status=409, read=partial(admin_receipt, payload={"status": "member-ineligible"}))
     except AlreadyIssued:
-        return AccountResponse(identity, key, status=409, read=partial(team_receipt, payload={"status": "already-issued"}))
+        return AccountResponse(identity, key, status=409, read=partial(admin_receipt, payload={"status": "already-issued"}))
     except admin.LastAdministrator:
         return failure(409, "last-administrator")
     except Denied:
@@ -490,3 +517,18 @@ async def admin_invitations(request: Request, command: str):
 @router.post("/admin/recovery/{command}")
 async def admin_recovery(request: Request, command: str):
     return await dispatch(request, "admin-links", purpose="recovery", link_command=command)
+
+
+@router.post("/admin/model-services/pools/list")
+async def pool_list(request: Request):
+    return await dispatch(request, "pools-list")
+
+
+@router.post("/admin/model-services/pools", status_code=201)
+async def pool_create(request: Request):
+    return await dispatch(request, "pool-create")
+
+
+@router.post("/admin/model-services/pools/{pool_id}", status_code=204)
+async def pool_edit(request: Request, pool_id: str):
+    return await dispatch(request, "pool-edit", pool_id=pool_id)

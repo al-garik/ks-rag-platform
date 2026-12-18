@@ -9,6 +9,7 @@ import { ChangePasswordForm, RedeemForm } from './identity/AccountEntry'
 import { AdminUsers } from './people/AdminUsers'
 import { AdminLinks, invitationsRoute } from './people/AdminLinks'
 import { AdminTeams, teamsRoute } from './people/AdminTeams'
+import { PoolWorkspace, modelServicesRoute } from './model-registry/PoolWorkspace'
 import { useAdminTask, useUsersLayout, useUsersTask } from './people/users-layout'
 import type { Snapshot } from './identity/api'
 import { IconButton } from './shared/overlays'
@@ -52,7 +53,7 @@ function Protected() {
 
 // Built-in feature composition belongs at the route/session boundary, not in the shell or the split engine.
 function SignedIn({ snapshot }: { snapshot: Snapshot }) {
-  const { signOut, activity, saveProfile, profileSaving, verify, reauthenticate, adminCommand, teamChange, linkChange } = useIdentity()
+  const { signOut, activity, saveProfile, profileSaving, verify, reauthenticate, adminCommand, teamChange, linkChange, poolChange } = useIdentity()
   const { pathname } = useLocation()
   const { t } = useTranslation()
   const [focused, setFocused] = useState(false)
@@ -62,6 +63,7 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
   const invitations = useAdminTask(invitationsRoute, canAdmin)
   const activeAdmin = invitations.active ? 'invitations' : teams.active ? 'teams' : users.active ? 'users' : undefined
   const adminActive = !!activeAdmin
+  const pools = useAdminTask(modelServicesRoute, canAdmin)
   const [lastAdmin, rememberAdmin] = useState<'users' | 'teams' | 'invitations'>('users')
   useLayoutEffect(() => {
     if (activeAdmin) rememberAdmin(activeAdmin)
@@ -81,9 +83,12 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
   return <Workbench account={context.account} signOut={requestSignOut} profileSaving={profileSaving} activity={activity} focused={focused} setFocused={setFocused}
     activeLinks={[
       { href: '/account', label: 'account', icon: 'account', active: pathname.startsWith('/account') },
-      ...(canAdmin ? [{ href: adminHref, label: 'adminNav', icon: 'users', active: adminActive } as const] : []),
+      ...(canAdmin ? [{ href: adminHref, label: 'adminNav', icon: 'users', active: adminActive } as const,
+        { href: modelServicesRoute, label: 'modelServices', icon: 'server', active: pools.active } as const] : []),
     ]}
-    explorer={adminActive ? { label: 'adminNavigation', heading: 'peopleAccess', links: [
+    explorer={pools.active ? { label: 'modelServices', heading: 'modelServices', links: [
+      { href: modelServicesRoute, label: 'capacityPools', end: true },
+    ] } : adminActive ? { label: 'adminNavigation', heading: 'peopleAccess', links: [
       { href: users.href, label: 'users', icon: 'users' }, { href: teams.href, label: 'teams', icon: 'team' },
       { href: invitations.href, label: 'invitations' },
     ] } : {
@@ -102,7 +107,9 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
     {invitations.mounted && <div hidden={!invitations.active} className="links-task"><AdminLinks active={invitations.active}
       kind={invitations.id === 'recovery' ? 'recovery' : 'invitations'} snapshot={snapshot} verify={verify}
       reauthenticate={reauthenticate} change={linkChange} /></div>}
-    {!adminActive && <div className="settings-workspace" key={pathname}><Outlet context={context} /></div>}
+    {pools.mounted && <div hidden={!pools.active} className="pools-task"><PoolWorkspace active={pools.active}
+      snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={poolChange} /></div>}
+    {!adminActive && !pools.active && <div className="settings-workspace" key={pathname}><Outlet context={context} /></div>}
   </Workbench>
 }
 
@@ -116,7 +123,7 @@ function AdminRoute() {
   const { t } = useTranslation()
   if (state.kind !== 'ready') return null
   if (state.snapshot.account.role !== 'admin') return <div className="entry-result">
-    <Heading focus>{t('adminUnavailable')}</Heading><Callout>{t(pathname.startsWith(teamsRoute) ? 'teamsDenied' : 'adminDenied')}</Callout>
+    <Heading focus>{t('adminUnavailable')}</Heading><Callout>{t(pathname === modelServicesRoute ? 'poolDenied' : pathname.startsWith(teamsRoute) ? 'teamsDenied' : 'adminDenied')}</Callout>
     <NavButton to="/account">{t('myAccount')}</NavButton>
   </div>
   return null // SignedIn retains the authorized admin tasks independently of the outlet.
@@ -161,6 +168,7 @@ export function createRouter() {
           { path: 'security', element: <PasswordRoute /> },
         ] },
         { path: 'admin/users/:id?', element: <AdminRoute /> },
+        { path: 'admin/model-services', element: <AdminRoute /> },
         { path: 'admin/teams/:id?', element: <AdminRoute /> },
         { path: 'admin/invitations', element: <AdminRoute /> },
         { path: 'admin/invitations/recovery', element: <AdminRoute /> },

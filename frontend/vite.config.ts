@@ -2,10 +2,11 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
 const identityRoutes = new Set(
-  ['setup', 'login', 'account', 'activity', 'logout', 'reauthenticate', 'register', 'recover', 'change-password', 'profile', 'admin/users', 'admin/teams', 'admin/teams/search'].map((route) => `/api/identity/${route}`),
+  ['setup', 'login', 'account', 'activity', 'logout', 'reauthenticate', 'register', 'recover', 'change-password', 'profile', 'admin/users', 'admin/teams', 'admin/teams/search', 'admin/model-services/pools', 'admin/model-services/pools/list'].map((route) => `/api/identity/${route}`),
 )
 const userDetailRoute = /^\/api\/identity\/admin\/users\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 const teamDetailRoute = /^\/api\/identity\/admin\/teams\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/(?:members|candidates|commands\/(?:add|remove|rename|disable|enable)))?$/
+const poolEditRoute = /^\/api\/identity\/admin\/model-services\/pools\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 const linkRoute = /^\/api\/identity\/admin\/(?:(?:invitations|recovery)\/(?:list|history|status|issue|revoke)|recovery\/targets)$/
 const singularIdentityHeaders = new Set([
   'host', 'origin', 'cookie', 'content-type', 'content-length', 'sec-fetch-site', 'x-ksrag-request', 'x-ksrag-csrf',
@@ -34,7 +35,7 @@ function guardIdentityRequests(): Plugin {
           if (seen.has(name)) duplicate = true
           seen.add(name)
         }
-        if (!duplicate && (identityRoutes.has(url) || userDetailRoute.test(url) || teamDetailRoute.test(url) || linkRoute.test(url))) return next()
+        if (!duplicate && (identityRoutes.has(url) || userDetailRoute.test(url) || teamDetailRoute.test(url) || linkRoute.test(url) || poolEditRoute.test(url))) return next()
         response.writeHead(403, {
           'Cache-Control': 'no-store',
           'Referrer-Policy': 'no-referrer',

@@ -1,3 +1,4 @@
+import { verifyPools } from './model-pools.mjs'
 import { verifyAdminLinks } from './admin-links.mjs'
 import { choose, skipToEntry } from './controls.mjs'
 import assert from 'node:assert/strict'
@@ -153,7 +154,13 @@ try {
   await page.screenshot({ path: `${visual}/account-en-light-1440x900.png` })
   console.error('PASS protected deep link, non-consuming fragment, validation, setup, sign-in and current account')
 
-  if (process.argv.includes('--links-only')) {
+  if (process.argv.includes('--pools-only')) {
+    await verifyPools({ origin, page, context, checkLayout, checkA11y, stage: (name) => { stage = name }, fixture: async (method) => {
+      process.stdout.write(method + '\n')
+      return JSON.parse((await messages.next()).value)
+    } })
+    assert.equal(errors + leaks.length, 0)
+  } else if (process.argv.includes('--links-only')) {
     const browser = await chromium.launch({ executablePath: input.chromium })
     try {
       await verifyAdminLinks({ origin, page, context, browser, adminLogin: user, adminPassword: input.password, checkLayout, checkA11y,
@@ -337,7 +344,7 @@ try {
 } catch (error) {
   // Report only a fixed stage and axe rule IDs; errors can contain selectors, payloads or proof-bearing URLs.
   const ruleIds = /^Accessibility rules: [a-z0-9,-]+$/.test(error?.message ?? '') ? ` (${error.message})` : ''
-  const testLine = String(error?.stack ?? '').match(/(?:workbench|admin-users|admin-teams|admin-links|users-workbench|profile|account-entry|controls)\.mjs:\d+/)?.[0]
+  const testLine = String(error?.stack ?? '').match(/(?:workbench|admin-users|admin-teams|admin-links|users-workbench|profile|account-entry|controls|model-pools)\.mjs:\d+/)?.[0]
   console.error(`FAIL Workbench browser workflow: ${stage}${ruleIds}${testLine ? ` [${testLine}]` : ''}`)
   process.exitCode = 1
 } finally {

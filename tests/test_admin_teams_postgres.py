@@ -16,7 +16,7 @@ from backend.app.identity.entry import AccountEntry
 from backend.app.identity.service import Denied, Lifetimes
 from backend.app.identity.transport import BrowserPolicy
 from backend.app.main import create_app
-from backend.app.schema import migration_config
+from backend.app.schema import migration_config, schema_head
 from test_account_entry_postgres import key, ordinary, sign_in
 from test_admin_users_postgres import command as user_command, wait_for_installation_fence
 from test_identity_postgres import COOKIE, HEADERS, ORIGIN, PASSWORD, PREFIX, client, initialized, post, pytestmark, rig, sql, target
@@ -324,7 +324,7 @@ def test_upgrade_from_accepted_revision_keeps_real_accounts_team_memberships_ses
     async def run():
         old = migration_config()
         scripts = tmp_path / 'accepted-migrations'
-        shutil.copytree('backend/migrations', scripts, ignore=shutil.ignore_patterns('007_*', '__pycache__'))
+        shutil.copytree('backend/migrations', scripts, ignore=shutil.ignore_patterns('007_*', '008_*', '__pycache__'))
         old.set_main_option('script_location', str(scripts))
         await migrate.upgrade(target[0], old)
         app = create_app(settings_loader=lambda: target[0], config_loader=lambda: old,
@@ -341,7 +341,7 @@ def test_upgrade_from_accepted_revision_keeps_real_accounts_team_memberships_ses
             invite = await app.state.identity.entry.issue_invitation(key(admin), csrf, role='user', team=team, bound_login='before-upgrade')
             old_cookie = admin.cookies[COOKIE]
         async with rig(target) as (service, admin, app), client(app, '192.0.2.12') as guest:
-            assert await sql(service, 'SELECT version_num FROM alembic_version') == [('s032_teams',)]
+            assert await sql(service, 'SELECT version_num FROM alembic_version') == [(schema_head(migration_config()),)]
             assert (await service.operator_status())[0] == installation
             admin.cookies.set(COOKIE, old_cookie, domain='127.0.0.1')
             account = (await admin.get(PREFIX+'/account')).json()

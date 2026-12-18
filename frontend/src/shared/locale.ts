@@ -2,6 +2,24 @@ import i18next from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
 const en = {
+
+  modelServices: 'Model services', capacityPools: 'Capacity pools',
+  poolsHelp: 'Set one shared concurrent request limit for each constrained resource, such as a GPU group or service quota.',
+  poolListControls: 'Capacity pool list controls', noPools: 'No capacity pools yet.', noPoolsPage: 'No pools on this page. Go back or refresh.',
+  poolReadFailed: 'Could not load capacity pools. Refresh to try again.', poolDenied: 'Capacity pool configuration requires administrator access.',
+  createPool: 'Create pool', editPool: 'Edit pool', editNamedPool: 'Edit pool: {{name}}', savePool: 'Save pool',
+  poolName: 'Pool name', poolDescription: 'Description (optional)', poolId: 'Pool ID', poolCap: 'Concurrency cap',
+  poolCapHelp: 'Maximum requests this pool can handle at the same time. Enter a positive whole number.',
+  poolState: 'Status', poolEnabled: 'Enabled', poolDisabled: 'Disabled',
+  poolStateHelp: 'Disabling a pool preserves its ID and settings.',
+  invalidPoolName: 'Enter a name of 1–128 characters without control characters.',
+  invalidPoolDescription: 'Use up to 512 characters without control characters.',
+  invalidPoolCap: 'Enter a whole number from 1 to 2,147,483,647.',
+  poolCreated: 'Capacity pool created.', poolSaved: 'Capacity pool saved.',
+  poolChanged: 'This pool changed after you opened it. Your edits were not saved. Close and reopen the pool to review its latest settings.',
+  poolMissing: 'This pool is no longer available.',
+  poolUnconfirmed: 'The result was not confirmed. Check the current list before trying again.',
+  discardPoolDraft: 'Discard the unsaved changes to this pool?', closeRefreshPool: 'Close and refresh',
   inspectInviteTeam: 'View roster (new tab)',
   userTeams: 'Team memberships', noUserTeams: 'Not a member of any team.',
   linkAutoUpdates: 'Statuses update automatically while this page is visible.',
@@ -249,6 +267,24 @@ const en = {
 } as const
 
 const ru: Record<keyof typeof en, string> = {
+
+  modelServices: 'Модельные сервисы', capacityPools: 'Пулы ресурсов',
+  poolsHelp: 'Задайте общий лимит одновременных запросов для каждого ограниченного ресурса, например группы GPU или квоты сервиса.',
+  poolListControls: 'Управление списком пулов', noPools: 'Пулов ресурсов пока нет.', noPoolsPage: 'На этой странице нет пулов. Вернитесь назад или обновите список.',
+  poolReadFailed: 'Не удалось загрузить пулы ресурсов. Обновите список.', poolDenied: 'Настройка пулов ресурсов доступна только администраторам.',
+  createPool: 'Создать пул', editPool: 'Изменить пул', editNamedPool: 'Изменить пул: {{name}}', savePool: 'Сохранить пул',
+  poolName: 'Название пула', poolDescription: 'Описание (необязательно)', poolId: 'Идентификатор пула', poolCap: 'Лимит запросов',
+  poolCapHelp: 'Максимальное число одновременных запросов для пула. Введите целое положительное число.',
+  poolState: 'Состояние', poolEnabled: 'Включён', poolDisabled: 'Отключён',
+  poolStateHelp: 'При отключении пула его идентификатор и настройки сохраняются.',
+  invalidPoolName: 'Введите название от 1 до 128 символов без управляющих символов.',
+  invalidPoolDescription: 'Введите не более 512 символов без управляющих символов.',
+  invalidPoolCap: 'Введите целое число от 1 до 2 147 483 647.',
+  poolCreated: 'Пул ресурсов создан.', poolSaved: 'Настройки пула сохранены.',
+  poolChanged: 'Этот пул изменился, пока вы его редактировали. Изменения не сохранены. Закройте окно и откройте пул снова, чтобы проверить настройки.',
+  poolMissing: 'Этот пул больше недоступен.',
+  poolUnconfirmed: 'Результат не подтверждён. Проверьте текущий список перед повторной попыткой.',
+  discardPoolDraft: 'Отменить несохранённые изменения пула?', closeRefreshPool: 'Закрыть и обновить список',
   inspectInviteTeam: 'Состав команды (новая вкладка)',
   userTeams: 'Участие в командах', noUserTeams: 'Пользователь не состоит ни в одной команде.',
   linkAutoUpdates: 'Статусы обновляются автоматически, пока страница открыта.',
