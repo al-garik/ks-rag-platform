@@ -19,8 +19,9 @@
 | S03.3 | Complete and owner-accepted on 2026-12-18. Accepted implementation at `6302ce9`, including owner feedback follow-up. [Acceptance and verification](S03.3-INVITATIONS.md#final-owner-acceptance-and-integration). |
 | S04.1 | Owner accepted on 2026-12-18. Proof integrated at `a74af701719434fc7727d1f33e6bfed388ffa9bf`; independent Quality and Principal gates passed. [Evidence](S04.1-CREDENTIAL-CUSTODY.md), [ADR-0053](../../decisions/ADR-0053-provider-credential-custody.md). |
 | S04.1b | Owner accepted on 2026-12-18. Adapter proof at `d57478e`; explicit keyless LAN auth follow-up at `b0f92c7583849f1b187bf86b86056fd205d71349`. Independent Quality passed both. [Evidence](S04.1b-ADAPTER-PROOF.md). Synthetic only. |
+| S04.2a | Owner accepted capacity pool configuration and the bounded layout follow-up. Implementation `7cd3d17`, follow-up `3dd14b1`. Integration, browser, independent Quality and rendered UX passed. [Evidence and acceptance](S04.2a-CAPACITY-POOLS.md#final-owner-acceptance). |
 
-The revised sequence continues with S04.2a/b and S04.3–4 minimal registry, S04.5a–d admitted live administrator vertical, then S04.6a/b profiles/import. S05 job authority and S06 job-fenced calls/integrated MS0 follow. See [CURRENT](CURRENT.md) and [registry contract](S04-REGISTRY-CONTRACT.md).
+The revised sequence continues with S04.2b and S04.3–4 minimal registry, S04.5a–d admitted live administrator vertical, then S04.6a/b profiles/import. S05 job authority and S06 job-fenced calls/integrated MS0 follow. See [CURRENT](CURRENT.md) and [registry contract](S04-REGISTRY-CONTRACT.md).
 
 ## Carried-forward prerequisites
 
