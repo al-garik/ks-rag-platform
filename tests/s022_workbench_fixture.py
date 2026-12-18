@@ -43,7 +43,7 @@ async def run():
         entry = AccountEntry(identity)
         admin = None
         child = await asyncio.create_subprocess_exec(
-            "node", "frontend/tests/e2e/workbench.mjs", stdin=asyncio.subprocess.PIPE,
+            "node", "frontend/tests/e2e/workbench.mjs", *sys.argv[1:], stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, env={**os.environ, "DEBUG": ""},
         )
         try:

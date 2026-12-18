@@ -7,6 +7,7 @@ import { useSession } from './identity/session'
 import { SetupForm, SignIn } from './identity/Entry'
 import { ChangePasswordForm, RedeemForm } from './identity/AccountEntry'
 import { AdminUsers } from './people/AdminUsers'
+import { AdminLinks, invitationsRoute } from './people/AdminLinks'
 import { AdminTeams, teamsRoute } from './people/AdminTeams'
 import { useAdminTask, useUsersLayout, useUsersTask } from './people/users-layout'
 import type { Snapshot } from './identity/api'
@@ -51,19 +52,21 @@ function Protected() {
 
 // Built-in feature composition belongs at the route/session boundary, not in the shell or the split engine.
 function SignedIn({ snapshot }: { snapshot: Snapshot }) {
-  const { signOut, activity, saveProfile, profileSaving, verify, reauthenticate, adminCommand, teamChange } = useIdentity()
+  const { signOut, activity, saveProfile, profileSaving, verify, reauthenticate, adminCommand, teamChange, linkChange } = useIdentity()
   const { pathname } = useLocation()
   const { t } = useTranslation()
   const [focused, setFocused] = useState(false)
   const canAdmin = snapshot.account.role === 'admin'
   const users = useUsersTask(canAdmin)
   const teams = useAdminTask(teamsRoute, canAdmin)
-  const adminActive = users.active || teams.active
-  const [lastAdmin, rememberAdmin] = useState<'users' | 'teams'>('users')
+  const invitations = useAdminTask(invitationsRoute, canAdmin)
+  const activeAdmin = invitations.active ? 'invitations' : teams.active ? 'teams' : users.active ? 'users' : undefined
+  const adminActive = !!activeAdmin
+  const [lastAdmin, rememberAdmin] = useState<'users' | 'teams' | 'invitations'>('users')
   useLayoutEffect(() => {
-    if (adminActive) rememberAdmin(teams.active ? 'teams' : 'users')
-  }, [adminActive, teams.active])
-  const adminHref = (teams.active || (!users.active && lastAdmin === 'teams')) ? teams.href : users.href
+    if (activeAdmin) rememberAdmin(activeAdmin)
+  }, [activeAdmin])
+  const adminHref = { users, teams, invitations }[activeAdmin ?? lastAdmin].href
   const layout = useUsersLayout(users.active && !!users.id, focused, () => setFocused(false))
   const signOutGuard = useRef<(() => void) | null>(null)
   const registerSignOutGuard = useCallback((guard: () => void) => {
@@ -82,6 +85,7 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
     ]}
     explorer={adminActive ? { label: 'adminNavigation', heading: 'peopleAccess', links: [
       { href: users.href, label: 'users', icon: 'users' }, { href: teams.href, label: 'teams', icon: 'team' },
+      { href: invitations.href, label: 'invitations' },
     ] } : {
       label: 'accountNav', heading: 'account', links: [
         { href: '/account', label: 'myAccount', icon: 'account', end: true },
@@ -95,6 +99,9 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
       snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} command={adminCommand} /></div>}
     {teams.mounted && <div hidden={!teams.active} className="teams-task"><AdminTeams active={teams.active} id={teams.id}
       snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={teamChange} /></div>}
+    {invitations.mounted && <div hidden={!invitations.active} className="links-task"><AdminLinks active={invitations.active}
+      kind={invitations.id === 'recovery' ? 'recovery' : 'invitations'} snapshot={snapshot} verify={verify}
+      reauthenticate={reauthenticate} change={linkChange} /></div>}
     {!adminActive && <div className="settings-workspace" key={pathname}><Outlet context={context} /></div>}
   </Workbench>
 }
@@ -155,6 +162,8 @@ export function createRouter() {
         ] },
         { path: 'admin/users/:id?', element: <AdminRoute /> },
         { path: 'admin/teams/:id?', element: <AdminRoute /> },
+        { path: 'admin/invitations', element: <AdminRoute /> },
+        { path: 'admin/invitations/recovery', element: <AdminRoute /> },
       ] },
       { path: '*', element: <Missing /> },
     ],

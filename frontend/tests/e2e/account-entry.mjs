@@ -1,3 +1,4 @@
+import { verifyAdminLinks } from './admin-links.mjs'
 import { verifyAdminTeams } from './admin-teams.mjs'
 import { choose, skipToEntry } from './controls.mjs'
 import assert from 'node:assert/strict'
@@ -253,6 +254,8 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
     await verifyAdminUsers({ origin, context, page, peer, adminLogin, adminPassword, username: mainUser, display,
       userPassword: recovery.password, signIn, checkLayout, checkA11y, viewports, reportStage, requestFixture })
     await verifyAdminTeams({ origin, page, peer, context, username: mainUser, adminPassword, checkLayout, checkA11y,
+      stage: reportStage, requestFixture })
+    await verifyAdminLinks({ origin, page, context, browser: secondary, adminLogin, adminPassword, checkLayout, checkA11y,
       stage: reportStage, requestFixture })
   } finally {
     context.off('request', listen)

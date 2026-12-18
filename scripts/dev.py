@@ -1107,6 +1107,8 @@ def test_e2e(args: argparse.Namespace) -> None:
     # This command owns the isolated test slot only; do not enable or change the preview.
     os.environ.update(KS_RAG_ENABLE_MANAGED_IDENTITY="1", KS_RAG_PREVIEW_SCOPE="local")
     command = ["uv", "run", "--locked", "python", "tests/s022_workbench_fixture.py"]
+    if args.links_only:
+        command.append("--links-only")
     run_test_slot(command, browser=True, lock_fd=args.lifecycle_fd)
 
 
@@ -1122,7 +1124,7 @@ def main() -> int:
     commands.add_parser("down")
     commands.add_parser("test-integration")
     commands.add_parser("test-s011")
-    commands.add_parser("test-e2e")
+    commands.add_parser("test-e2e").add_argument("--links-only", action="store_true", help="run setup and the S03.3 browser journey")
     commands.add_parser("db-upgrade")
     operator = commands.add_parser("identity").add_subparsers(dest="operation_action", required=True)
     operator.add_parser("status").add_argument("--operation")

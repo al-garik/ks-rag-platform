@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { identity, IdentityError, type AdminCommand, type Credentials, type PasswordChange, type Profile, type Snapshot, type TeamChange } from './api'
+import { identity, IdentityError, type AdminCommand, type Credentials, type LinkChange, type PasswordChange, type Profile, type Snapshot, type TeamChange } from './api'
 
 export type Notice = 'sessionEnded' | 'signedOut' | 'sessionNotEstablished' | 'passwordChanged' | 'passwordChangeUnconfirmed'
 type State =
@@ -261,6 +261,28 @@ export function useSession() {
     return id
   }, [stopReads, verify])
 
+  const linkChange = useCallback(async (change: LinkChange) => {
+    const previous = current.current
+    if (mutation.current || previous.kind !== 'ready' || previous.snapshot.account.role !== 'admin') throw new IdentityError('unavailable')
+    mutation.current = true
+    stopReads()
+    let reconcile = false
+    let receipt
+    try {
+      receipt = await identity.linkChange(change, previous.snapshot.csrf)
+    } catch (error) {
+      reconcile = error instanceof IdentityError && (error.kind === 'unauthenticated' || error.kind === 'invalid')
+      throw error
+    } finally {
+      mutation.current = false
+      const conceal = invalidated.current
+      invalidated.current = false
+      if (reconcile || conceal) await verify(conceal)
+    }
+    if (current.current.kind !== 'ready' || current.current.generation !== previous.generation) throw new IdentityError('unavailable')
+    return receipt
+  }, [stopReads, verify])
+
   const changePassword = useCallback(async (body: PasswordChange) => {
     if (mutation.current || current.current.kind !== 'ready') throw new IdentityError('unavailable')
     const { csrf } = current.current.snapshot
@@ -301,5 +323,5 @@ export function useSession() {
     }).finally(() => { if (touch.current === controller) touch.current = null })
   }, [verify])
 
-  return { state, verify, signIn, signOut, changePassword, saveProfile, profileSaving, reauthenticate, adminCommand, teamChange, activity }
+  return { state, verify, signIn, signOut, changePassword, saveProfile, profileSaving, reauthenticate, adminCommand, teamChange, linkChange, activity }
 }

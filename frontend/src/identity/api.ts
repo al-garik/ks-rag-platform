@@ -26,12 +26,24 @@ export type TeamAudit = { id: string; action: typeof teamAuditActions[number]; a
 export type TeamDetail = { team: Team; audit: TeamAudit[] }
 export type TeamChange = { kind: 'create'; name: string } | { id: string; version: string } & (
   { kind: 'rename'; name: string } | { kind: 'disable' | 'enable' } | { kind: 'add' | 'remove'; member: string })
+export type LinkKind = 'invitations' | 'recovery'
+export const linkStates = ['pending', 'accepted', 'expired', 'revoked'] as const
+export type LinkState = typeof linkStates[number]
+export type LinkRecord = { id: string; state: LinkState; role: Role | null; team: string | null; team_id: string | null; login: string | null;
+  issuer: string; issued_at: string; expires_at: string }
+export type LinkPage = { links: LinkRecord[]; next: string | null }
+export const linkEvents = ['invite-issue', 'invite-revoke', 'invite-redeem', 'recovery-issue', 'recovery-revoke', 'recovery-redeem'] as const
+export type LinkEvent = { action: typeof linkEvents[number]; at: string; actor: string | null; target: string | null; outcome: 'committed';
+  team: string | null; team_id: string | null; login: string | null; role: Role | null }
+export type LinkReceipt = { id: string; proof: string; expires_at: string }
+export type LinkChange = { kind: LinkKind; id: string } & ({ action: 'revoke' } | { action: 'issue'; fields: Record<string, string> })
+type LinksPath = `admin/${LinkKind}/${'list' | 'history' | 'issue' | 'status' | 'revoke'}` | 'admin/recovery/targets'
 type TeamsPath = 'admin/teams' | `admin/teams/${string}`
 export type Credentials = { login: string; password: string }
 export type ProofEntry = Credentials & { proof: string }
 export type Setup = ProofEntry & { operation_id: string }
 export type PasswordChange = { current_password: string; new_password: string }
-export type Failure = 'unauthenticated' | 'credentials' | 'incorrect-current-password' | 'invalid' | 'invalid-profile-display_name' | 'invalid-profile-contact_email' | 'invalid-profile-avatar' | 'throttled' | 'unavailable' | 'freshness' | 'missing' | 'account-changed' | 'last-admin' | 'team-changed' | 'member-ineligible'
+export type Failure = 'unauthenticated' | 'credentials' | 'incorrect-current-password' | 'invalid' | 'invalid-profile-display_name' | 'invalid-profile-contact_email' | 'invalid-profile-avatar' | 'throttled' | 'unavailable' | 'freshness' | 'missing' | 'account-changed' | 'last-admin' | 'team-changed' | 'member-ineligible' | 'already-issued'
 
 export class IdentityError extends Error {
   constructor(readonly kind: Failure, readonly retrySeconds?: number) {
@@ -131,7 +143,25 @@ function personRecord(data: unknown): Person {
   return { id, login, active, display_name }
 }
 
-async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activity' | 'register' | 'recover' | 'change-password' | 'profile' | 'reauthenticate' | 'admin/users' | `admin/users/${string}` | TeamsPath,
+const nullableText = (value: unknown): value is string | null => value === null || typeof value === 'string'
+const nullableRole = (value: unknown): value is Role | null => value === null || value === 'admin' || value === 'user'
+const dateString = (value: unknown): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value))
+
+function linkRecord(value: unknown): LinkRecord {
+  const { id, state, role, team, team_id, login, issuer, issued_at, expires_at } = object(value)
+  if (!validId(id) || !option(linkStates, state) || !nullableRole(role) || !nullableText(team) || (team_id !== null && !validId(team_id)) || !nullableText(login)
+      || !loginKey(issuer) || !dateString(issued_at) || !dateString(expires_at)) throw new IdentityError('unavailable')
+  return { id, state, role, team, team_id, login, issuer, issued_at, expires_at }
+}
+
+function linkEvent(value: unknown): LinkEvent {
+  const { action, at, actor, target, outcome, team, team_id, login, role } = object(value)
+  if (!option(linkEvents, action) || !dateString(at) || !nullableText(actor) || !nullableText(target) || outcome !== 'committed'
+      || !nullableText(team) || (team_id !== null && !validId(team_id)) || !nullableText(login) || !nullableRole(role)) throw new IdentityError('unavailable')
+  return { action, at, actor, target, outcome, team, team_id, login, role }
+}
+
+async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activity' | 'register' | 'recover' | 'change-password' | 'profile' | 'reauthenticate' | 'admin/users' | `admin/users/${string}` | TeamsPath | LinksPath,
                        body?: Credentials | Setup | ProofEntry | PasswordChange | Profile | AdminSearch | { command: AdminCommand; version: string } | { password: string } | Record<string, string>,
                        csrf?: string, signal?: AbortSignal): Promise<Response> {
   try {
@@ -147,13 +177,15 @@ async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activ
       credentials: 'same-origin', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
-    const expected = action === 'admin/teams' ? 201 : !body || action === 'login' || action === 'reauthenticate' || action === 'admin/users'
-      || (action.startsWith('admin/teams/') && !action.includes('/commands/')) ? 200 : 204
+    const links = /^admin\/(invitations|recovery)\//.test(action)
+    const issue = links && action.endsWith('/issue')
+    const expected = action === 'admin/teams' || issue ? 201 : !body || action === 'login' || action === 'reauthenticate' || action === 'admin/users'
+      || links && !action.endsWith('/revoke') || (action.startsWith('admin/teams/') && !action.includes('/commands/')) ? 200 : 204
     if (response.status === expected) return response
     if (response.status === 401) throw new IdentityError(action === 'login' || action === 'reauthenticate' ? 'credentials' : 'unauthenticated')
     if (response.status === 429) {
       // Creation may have committed before its separate receipt handoff was throttled.
-      if (action === 'admin/teams') throw new IdentityError('unavailable')
+      if (action === 'admin/teams' || issue) throw new IdentityError('unavailable')
       const retry = Number(response.headers.get('Retry-After'))
       throw new IdentityError('throttled', Number.isInteger(retry) && retry > 0 && retry <= 300 ? retry : 1)
     }
@@ -166,6 +198,10 @@ async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activ
       if (status === 'invalid-profile-display_name' || status === 'invalid-profile-contact_email' || status === 'invalid-profile-avatar') {
         throw new IdentityError(status)
       }
+    }
+    if (links) {
+      if (response.status === 403 && object(await response.json()).status === 'fresh-password-required') throw new IdentityError('freshness')
+      if (issue && response.status === 409 && object(await response.json()).status === 'already-issued') throw new IdentityError('already-issued')
     }
     if (action.startsWith('admin/teams')) {
       if (response.status === 404) throw new IdentityError('missing')
@@ -234,6 +270,44 @@ export const identity = {
     const { people, next } = object(await (await request(`${teamPath(id)}/${kind}`, { search, after: after ?? '' }, csrf, signal)).json())
     if (!Array.isArray(people) || people.length > 20 || (next !== null && !loginKey(next))) throw new IdentityError('unavailable')
     return { people: people.map(personRecord), next }
+  },
+  async links(kind: LinkKind, state: LinkState | '', after: string, csrf: string, signal: AbortSignal): Promise<LinkPage> {
+    const { links, next } = object(await (await request(`admin/${kind}/list`, { state, after }, csrf, signal)).json())
+    if (!Array.isArray(links) || links.length > 20 || (next !== null && (!validId(next) || object(links.at(-1)).id !== next))) {
+      throw new IdentityError('unavailable')
+    }
+    return { links: links.map(linkRecord), next }
+  },
+  async recoveryTargets(search: string, after: string, csrf: string, signal: AbortSignal) {
+    const { targets, next } = object(await (await request('admin/recovery/targets', { search, after }, csrf, signal)).json())
+    if (!Array.isArray(targets) || targets.length > 20 || (next !== null && !loginKey(next))) throw new IdentityError('unavailable')
+    return { targets: targets.map((value) => {
+      const { id, login, display_name } = object(value)
+      if (!validId(id) || !loginKey(login) || typeof display_name !== 'string') throw new IdentityError('unavailable')
+      return { id, login, display_name }
+    }), next }
+  },
+  async linkStatus(kind: LinkKind, id: string, csrf: string, signal: AbortSignal) {
+    const { link } = object(await (await request(`admin/${kind}/status`, { id }, csrf, signal)).json())
+    if (link === null) return null
+    const result = linkRecord(link)
+    if (result.id !== id) throw new IdentityError('unavailable')
+    return result
+  },
+  async linkHistory(kind: LinkKind, id: string, csrf: string, signal: AbortSignal): Promise<LinkEvent[]> {
+    const { events } = object(await (await request(`admin/${kind}/history`, { id }, csrf, signal)).json())
+    if (!Array.isArray(events) || events.length > 20) throw new IdentityError('unavailable')
+    return events.map(linkEvent)
+  },
+  async linkChange(change: LinkChange, csrf: string): Promise<LinkReceipt | undefined> {
+    const response = await request(`admin/${change.kind}/${change.action}`,
+      { ...(change.action === 'issue' ? change.fields : {}), id: change.id }, csrf)
+    if (change.action === 'revoke') return
+    const { id, expires_at, proof } = object(await response.json())
+    if (!validId(id) || id !== change.id || !dateString(expires_at) || typeof proof !== 'string' || !validProof(proof)) {
+      throw new IdentityError('unavailable')
+    }
+    return { id, expires_at, proof }
   },
   async teamChange(change: TeamChange, csrf: string): Promise<string> {
     if (change.kind === 'create') {

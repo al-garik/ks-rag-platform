@@ -438,10 +438,10 @@ class Identity:
             await self.audit(connection, install.id, "login", "account", "password-verified", actor=current.id)
         return response
 
-    async def observe(self, key: bytes, handoff, *, read=None) -> None:
+    async def observe(self, key: bytes, handoff, *, read=None, fenced=False, not_after=None) -> None:
         for _ in range(2):
             async with self.db() as connection:
-                install = await self.installation(connection, initialized=True)
+                install = await self.installation(connection, initialized=True, lock=fenced)
                 started = time.monotonic()
                 row, tick = await self.current(connection, key)
                 # Commit a newly observed freshness expiry before exposing it.
@@ -452,6 +452,8 @@ class Identity:
                 deadline = min(row.idle_until, row.absolute_until)
                 if row.fresh_until > tick.now:
                     deadline = min(deadline, row.fresh_until)
+                if not_after is not None:
+                    deadline = min(deadline, not_after)
                 now = time.monotonic()
                 cutoff = min(started + (deadline - tick.now).total_seconds(), now + 0.05)
                 if cutoff <= now:

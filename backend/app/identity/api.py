@@ -13,7 +13,8 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
-from . import admin, crypto, profile, teams
+from . import admin, crypto, link_admin, profile, teams
+from .entry import AlreadyIssued
 from .service import Denied, ExpiredFreshness, IncorrectPassword, NotAuthenticated, Session, Throttled
 from .transport import BadTransport, header
 
@@ -45,12 +46,13 @@ class IdentityHeaders:
 class AccountResponse(Response):
     """Authorize through the final, small ASGI response handoff, not route return."""
 
-    def __init__(self, identity, key, *, read=None, status=200):
+    def __init__(self, identity, key, *, read=None, status=200, not_after=None):
         super().__init__()
         self.identity = identity
         self.key = key
         self.read = read
         self.status = status
+        self.not_after = not_after
 
     async def read_with_status(self, connection, install, actor):
         try:
@@ -87,7 +89,8 @@ class AccountResponse(Response):
             if self.read is None:
                 await self.identity.service.observe(self.key, handoff)
             else:
-                await self.identity.service.observe(self.key, handoff, read=self.read_with_status)
+                options = {} if self.not_after is None else {"fenced": True, "not_after": self.not_after}
+                await self.identity.service.observe(self.key, handoff, read=self.read_with_status, **options)
         except NotAuthenticated:
             await failure(401, "not-authenticated")(scope, receive, send)
         except Denied:
@@ -180,7 +183,8 @@ async def team_receipt(_connection, _install, actor, *, payload):
 
 
 async def dispatch(request: Request, action: str, *, user_id: str | None = None,
-                   team_id: str | None = None, team_command: str | None = None) -> Response:
+                   team_id: str | None = None, team_command: str | None = None,
+                   purpose: str | None = None, link_command: str | None = None) -> Response:
     identity = getattr(request.app.state, "identity", None)
     if identity is None:
         return failure(503, "temporarily-unavailable")
@@ -261,6 +265,50 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
             return AccountResponse(identity, key, read=partial(identity.teams.people,
                 team=account_id(team_id), search=teams.safe_text(values["search"], 128), after=after,
                 candidates=action == "team-candidates", csrf=csrf))
+        if action == "admin-links":
+            entry = identity.entry
+            if link_command == "targets" and purpose == "recovery":
+                values = await read_json(request, {"search", "after"})
+                spec = admin.search_spec({**values, "role": "user", "state": "active"})
+                return AccountResponse(identity, key, read=partial(link_admin.recovery_targets, entry, spec=spec, csrf=csrf))
+            if link_command == "list":
+                values = await read_json(request, {"state", "after"})
+                if values["state"] not in {"", "pending", "accepted", "expired", "revoked"}:
+                    raise crypto.Invalid
+                after = account_id(values["after"]) if values["after"] else None
+                return AccountResponse(identity, key, read=partial(link_admin.page, entry, purpose=purpose,
+                    state=values["state"], after=after, csrf=csrf))
+            if link_command in {"history", "status", "revoke"}:
+                values = await read_json(request, {"id"})
+                proof_id = account_id(values["id"])
+                if link_command == "history":
+                    return AccountResponse(identity, key, read=partial(link_admin.history, entry, purpose=purpose,
+                        proof_id=proof_id, csrf=csrf))
+                if link_command == "status":
+                    return AccountResponse(identity, key, read=partial(link_admin.reconciliation, entry, purpose=purpose,
+                        proof_id=proof_id, csrf=csrf))
+                await entry.revoke(key, csrf, purpose, proof_id)
+                return response
+            if link_command != "issue":
+                raise crypto.Invalid
+            fields = {"role", "team", "login", "minutes"} if purpose == "invite" else {"target"}
+            values = await read_json(request, fields | {"id"})
+            proof_id = account_id(values["id"])
+            if proof_id.version != 4:
+                raise crypto.Invalid
+            if purpose == "invite":
+                minutes = values["minutes"]
+                if not (1 <= len(minutes) <= 5 and minutes.isascii() and minutes.isdecimal()):
+                    raise crypto.Invalid
+                issued = await entry.issue_invitation(key, csrf, role=values["role"],
+                    team=account_id(values["team"]) if values["team"] else None, bound_login=values["login"] or None,
+                    lifetime=60 * int(minutes), proof_id=proof_id)
+                fresh = values["role"] == "admin"
+            else:
+                issued = await entry.issue_recovery(key, csrf, account_id(values["target"]), proof_id=proof_id)
+                fresh = True
+            return AccountResponse(identity, key, status=201, not_after=issued.expires_at,
+                read=partial(link_admin.receipt, entry, purpose=purpose, issued=issued, csrf=csrf, fresh=fresh))
         if action == "team-create":
             values = await read_json(request, {"name"})
             team = await identity.teams.create(key, csrf, teams.team_name(values["name"]))
@@ -319,6 +367,8 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
         return AccountResponse(identity, key, status=409, read=partial(team_receipt, payload={"status": "team-changed"}))
     except teams.IneligibleMember:
         return AccountResponse(identity, key, status=409, read=partial(team_receipt, payload={"status": "member-ineligible"}))
+    except AlreadyIssued:
+        return AccountResponse(identity, key, status=409, read=partial(team_receipt, payload={"status": "already-issued"}))
     except admin.LastAdministrator:
         return failure(409, "last-administrator")
     except Denied:
@@ -430,3 +480,13 @@ async def team_candidates(request: Request, team_id: str):
 @router.post("/admin/teams/{team_id}/commands/{command}")
 async def team_command(request: Request, team_id: str, command: str):
     return await dispatch(request, "team-command", team_id=team_id, team_command=command)
+
+
+@router.post("/admin/invitations/{command}")
+async def admin_invitations(request: Request, command: str):
+    return await dispatch(request, "admin-links", purpose="invite", link_command=command)
+
+
+@router.post("/admin/recovery/{command}")
+async def admin_recovery(request: Request, command: str):
+    return await dispatch(request, "admin-links", purpose="recovery", link_command=command)

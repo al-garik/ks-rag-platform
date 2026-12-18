@@ -15,6 +15,10 @@ from sqlalchemy import text
 from . import crypto, pressure
 from .service import Denied, ExpiredFreshness, ExpiredProof, ExpiredSession, Identity, Throttled
 
+class AlreadyIssued(Exception):
+    """The retained issuance ID has already committed; never replay its bearer."""
+
+
 RECOVERY_REASONS = ("credential-lost", "credential-compromised")
 
 
@@ -86,8 +90,8 @@ class AccountEntry:
         return deadlines
 
     @staticmethod
-    async def mint(connection, purpose, now, lifetime, *, issuer=None, target=None, role=None, team=None, bound_login=None):
-        proof_id = uuid.uuid4()
+    async def mint(connection, purpose, now, lifetime, *, issuer=None, target=None, role=None, team=None, bound_login=None, proof_id=None):
+        proof_id = proof_id or uuid.uuid4()
         expiry = now + timedelta(seconds=lifetime)
         for _ in range(3):
             raw = crypto.new_token()
@@ -102,7 +106,7 @@ class AccountEntry:
                 return EntryProof(proof_id, expiry, raw)
         raise crypto.Unavailable
 
-    async def issue_invitation(self, key, csrf, *, role, team=None, bound_login=None, lifetime=None):
+    async def issue_invitation(self, key, csrf, *, role, team=None, bound_login=None, lifetime=None, proof_id=None):
         if role not in {"admin", "user"}:
             raise Denied
         bound = crypto.canonical_login(bound_login) if bound_login is not None else None
@@ -117,11 +121,12 @@ class AccountEntry:
             await identity.lock_accounts(connection, await identity.session_actor(connection, key))
             await self.lock_team(connection, team)
             issuer, now = await self.admin(connection, key, csrf, fresh=privileged)
+            await self.require_new_id(connection, proof_id)
             async with identity.finish_before(connection, *self.session_deadlines(issuer, fresh=privileged)):
                 retry = await pressure.reserve(connection, "issue", install.pressure_key, "account", str(issuer.id))
                 if not retry:
                     issued = await self.mint(connection, "invite", now, lifetime, issuer=issuer.id, role=role,
-                                             team=team, bound_login=bound)
+                                             team=team, bound_login=bound, proof_id=proof_id)
                     await identity.audit(connection, install.id, "invite-issue", "account", "invite-request", actor=issuer.id,
                                          proof_id=issued.id, role=role, team=team, bound_login=bound)
         if retry:
@@ -158,7 +163,16 @@ class AccountEntry:
                 await identity.audit(connection, install.id, purpose + "-revoke", "account", "revoke-proof",
                                      actor=issuer.id, target=target, proof_id=proof.id)
 
-    async def issue_recovery(self, key, csrf, target):
+    @staticmethod
+    async def require_new_id(connection, proof_id):
+        # Under the shared issuance fence; operator issuance also holds it.
+        if proof_id is not None and await connection.scalar(text(
+            """SELECT EXISTS (SELECT 1 FROM identity_entry_proof WHERE id = :id)
+                    OR EXISTS (SELECT 1 FROM identity_audit WHERE proof_id = :id)"""
+        ), {"id": proof_id}):
+            raise AlreadyIssued
+
+    async def issue_recovery(self, key, csrf, target, *, proof_id=None):
         identity = self.identity
         async with identity.db() as connection:
             install = await identity.installation(connection, lock=True, initialized=True)
@@ -166,10 +180,11 @@ class AccountEntry:
             issuer, now = await self.admin(connection, key, csrf, fresh=True)
             if not eligible(await identity.credential(connection, actor=target), "user"):
                 raise Denied
+            await self.require_new_id(connection, proof_id)
             async with identity.finish_before(connection, *self.session_deadlines(issuer, fresh=True)):
                 retry = await pressure.reserve(connection, "issue", install.pressure_key, "account", str(issuer.id))
                 if not retry:
-                    issued = await self.new_recovery(connection, install.id, target, now, issuer=issuer.id)
+                    issued = await self.new_recovery(connection, install.id, target, now, issuer=issuer.id, proof_id=proof_id)
         if retry:
             raise Throttled(retry)
         return issued
@@ -193,12 +208,12 @@ class AccountEntry:
             raise Throttled(retry)
         return issued
 
-    async def new_recovery(self, connection, installation, target, now, *, issuer=None, operation=None, reason="recovery-request"):
+    async def new_recovery(self, connection, installation, target, now, *, issuer=None, operation=None, reason="recovery-request", proof_id=None):
         await connection.execute(text("""
             UPDATE identity_entry_proof SET closed_as = 'revoked'
             WHERE purpose = 'recovery' AND target_id = :target AND closed_as IS NULL
         """), {"target": target})
-        issued = await self.mint(connection, "recovery", now, self.identity.times.recovery, issuer=issuer, target=target)
+        issued = await self.mint(connection, "recovery", now, self.identity.times.recovery, issuer=issuer, target=target, proof_id=proof_id)
         await self.identity.audit(connection, installation, "recovery-issue", "operator" if issuer is None else "account",
                                   reason, actor=issuer, operator=os.getuid() if issuer is None else None,
                                   operation=operation, target=target, proof_id=issued.id)
