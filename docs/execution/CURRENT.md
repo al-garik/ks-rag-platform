@@ -1,6 +1,6 @@
-# S04.5a — Active
+# S04.5a — Integrated locally; awaiting owner review
 
-Controlled egress only. See the [predeclared acceptance](S04.5a-CONTROLLED-EGRESS.md). S04.5b and later tasks are inactive.
+Controlled egress is integrated on local `main` at `68ed6db6c5a3c0ee42ff18e1305479a10e12cf76`. Lead wire and scoped managed regressions passed, as did independent Quality and Principal after corrections. The healthy LAN preview was not modified; read-only counts confirmed no saved models, endpoints or bindings. See the [acceptance record](S04.5a-CONTROLLED-EGRESS.md). No push. S04.5b is next but not activated; stop for owner review.
 
 # S04.4 — Complete and owner-accepted
 
