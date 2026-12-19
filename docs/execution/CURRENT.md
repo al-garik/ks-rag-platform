@@ -1,6 +1,10 @@
+# S04.4 — Integrated locally; awaiting owner review
+
+The server-only direct binding resolver is integrated on `main` at `8eba8c145453d3ead5a76745d017966fc07e5bf7`. Independent Quality and Principal reviews passed and the final scoped PostgreSQL rerun passed, including all three failures from the earlier full run. See [verification and limitations](S04.4-DIRECT-RESOLUTION.md#verification-and-integration). The LAN preview is healthy with its saved models and endpoints still empty. **Stop for owner review. S04.5a remains inactive; no push is authorized.**
+
 # S04.3 — Complete and owner-accepted
 
-The owner accepted the configuration-only step, with the expectation that UI and logic may need correction during actual model entry and live testing. The endpoint-first correction is integrated on local `main` at `b0fe943692cf3aefaa3d5728df3380f290eec00f`, with the post-save list fix at `27a8be557665780f33ba61e98d4d9fffa71b6631`. At the owner's request the managed LAN preview's model and endpoint records were cleared. See [final acceptance and reset verification](S04.3-MODEL-BINDINGS.md#owner-acceptance-and-preview-reset). **S04.4 is next, but not activated.**
+The owner accepted the configuration-only step, with the expectation that UI and logic may need correction during actual model entry and live testing. The endpoint-first correction is integrated on local `main` at `b0fe943692cf3aefaa3d5728df3380f290eec00f`, with the post-save list fix at `27a8be557665780f33ba61e98d4d9fffa71b6631`. At the owner's request the managed LAN preview's model and endpoint records were cleared. See [final acceptance and reset verification](S04.3-MODEL-BINDINGS.md#owner-acceptance-and-preview-reset). S04.4 was subsequently activated and implemented above.
 
 # S04.2b — Complete and owner-accepted
 
