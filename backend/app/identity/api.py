@@ -15,6 +15,7 @@ from starlette.responses import JSONResponse, Response
 
 from ..model_registry.custody import CustodyError
 from ..model_registry.endpoints import EndpointChanged, EndpointCredentialConflict, EndpointMissing, EndpointPoolUnavailable
+from ..model_registry.models import ModelConfigConflict
 from ..model_registry.pools import PoolChanged, PoolMissing, VERSION_MAX, pool_text
 from . import admin, crypto, link_admin, profile, teams
 from .entry import AlreadyIssued
@@ -181,6 +182,21 @@ def read_version(value):
     return value
 
 
+MODEL_CONFIG_FIELDS = {
+    "models": (("name", "provider_model_id", "model_revision"), {}),
+    "deployments": (("name", "concurrency_cap", "enabled", "pool_id"), {"concurrency_cap": int, "enabled": bool}),
+    "bindings": (("operation", "adapter_id", "adapter_version", "path", "settings", "deployment_id", "endpoint_id", "model_version"),
+                 {"adapter_version": int, "settings": dict}),
+}
+
+
+def registry_version(value):
+    version = int(read_version(value))
+    if not 1 <= version <= VERSION_MAX:
+        raise crypto.Invalid
+    return version
+
+
 async def admin_receipt(_connection, _install, actor, *, payload):
     # The command committed before this read; only current admin authority may receive its result.
     admin.AdminUsers.require_admin(actor)
@@ -190,7 +206,8 @@ async def admin_receipt(_connection, _install, actor, *, payload):
 async def dispatch(request: Request, action: str, *, user_id: str | None = None,
                    team_id: str | None = None, team_command: str | None = None,
                    purpose: str | None = None, link_command: str | None = None, pool_id: str | None = None,
-                   endpoint_id: str | None = None) -> Response:
+                   endpoint_id: str | None = None, config_kind: str | None = None,
+                   config_id: str | None = None, model_id: str | None = None) -> Response:
     identity = getattr(request.app.state, "identity", None)
     if identity is None:
         return failure(503, "temporarily-unavailable")
@@ -315,6 +332,29 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
                 fresh = True
             return AccountResponse(identity, key, status=201, not_after=issued.expires_at,
                 read=partial(link_admin.receipt, entry, purpose=purpose, issued=issued, csrf=csrf, fresh=fresh))
+        if action == "model-config-list":
+            if config_kind not in MODEL_CONFIG_FIELDS and config_kind != "adapters":
+                raise crypto.Invalid
+            values = await read_json(request, {"after_id"}, optional=frozenset({"scope"}) if config_kind == "deployments" else frozenset())
+            after, scope = values["after_id"], model_id or values.get("scope")
+            if config_kind == "bindings" and not scope:
+                raise crypto.Invalid
+            return AccountResponse(identity, key, read=partial(identity.models.list, kind=config_kind,
+                after=account_id(after) if after else None, scope=account_id(scope) if scope else None, csrf=csrf))
+        if action == "model-config-save":
+            if config_kind not in MODEL_CONFIG_FIELDS or (config_kind == "bindings") != (model_id is not None):
+                raise crypto.Invalid
+            names, types = MODEL_CONFIG_FIELDS[config_kind]
+            values = await read_json(request, set(names) | ({"version"} if config_id else set()), types=types,
+                                     nullable=frozenset({"model_revision"}), limit=8192)
+            version = registry_version(values.pop("version")) if config_id else None
+            registration_version = registry_version(values.pop("model_version")) if model_id else None
+            saved = await identity.models.save(key, csrf, config_kind, values,
+                identifier=account_id(config_id) if config_id else None, expected=version,
+                model=account_id(model_id) if model_id else None, model_expected=registration_version)
+            if config_id:
+                return response
+            return AccountResponse(identity, key, status=201, read=partial(admin_receipt, payload={"id": str(saved)}))
         if action == "endpoints-list":
             values = await read_json(request, {"after_id"}, optional=frozenset({"pool_id", "endpoint_id"}))
             cursor, pool, endpoint = values["after_id"], values.get("pool_id"), values.get("endpoint_id")
@@ -408,6 +448,8 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
         return failure(404, "user-not-found")
     except admin.AccountChanged:
         return failure(409, "account-changed")
+    except ModelConfigConflict as exc:
+        return AccountResponse(identity, key, status=exc.status, read=partial(admin_receipt, payload={"status": exc.reason}))
     except (EndpointMissing, EndpointChanged, EndpointPoolUnavailable, EndpointCredentialConflict, CustodyError) as exc:
         code, reason = {
             EndpointMissing: (404, "endpoint-not-found"), EndpointChanged: (409, "endpoint-changed"),
@@ -579,3 +621,25 @@ async def endpoint_create(request: Request):
 @router.post("/admin/model-services/endpoints/{endpoint_id}", status_code=204)
 async def endpoint_edit(request: Request, endpoint_id: str):
     return await dispatch(request, "endpoint-edit", endpoint_id=endpoint_id)
+
+
+@router.post("/admin/model-services/config/{kind}/list")
+async def model_config_list(request: Request, kind: str):
+    return await dispatch(request, "model-config-list", config_kind=kind)
+
+
+@router.post("/admin/model-services/config/models/{model_id}/bindings/list")
+async def model_bindings_list(request: Request, model_id: str):
+    return await dispatch(request, "model-config-list", config_kind="bindings", model_id=model_id)
+
+
+@router.post("/admin/model-services/config/{kind}", status_code=201)
+@router.post("/admin/model-services/config/{kind}/{config_id}", status_code=204)
+async def model_config_save(request: Request, kind: str, config_id: str | None = None):
+    return await dispatch(request, "model-config-save", config_kind=kind, config_id=config_id)
+
+
+@router.post("/admin/model-services/config/models/{model_id}/bindings", status_code=201)
+@router.post("/admin/model-services/config/models/{model_id}/bindings/{config_id}", status_code=204)
+async def model_binding_save(request: Request, model_id: str, config_id: str | None = None):
+    return await dispatch(request, "model-config-save", config_kind="bindings", config_id=config_id, model_id=model_id)

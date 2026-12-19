@@ -1117,6 +1117,8 @@ def test_e2e(args: argparse.Namespace) -> None:
         command.append("--links-only")
     if args.pools_only:
         command.append("--pools-only")
+    if args.models_only:
+        command.append("--models-only")
     if not args.endpoints_only:
         run_test_slot(command, browser=True, lock_fd=args.lifecycle_fd)
         return
@@ -1147,6 +1149,7 @@ def main() -> int:
     e2e = commands.add_parser("test-e2e").add_mutually_exclusive_group()
     e2e.add_argument("--links-only", action="store_true", help="run setup and the S03.3 browser journey")
     e2e.add_argument("--endpoints-only", action="store_true", help="run setup and the S04.2b browser journey")
+    e2e.add_argument("--models-only", action="store_true", help="run setup and the S04.3 browser journey")
     e2e.add_argument("--pools-only", action="store_true", help="run setup and the S04.2a browser journey")
     commands.add_parser("db-upgrade")
     operator = commands.add_parser("identity").add_subparsers(dest="operation_action", required=True)

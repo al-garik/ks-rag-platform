@@ -9,7 +9,7 @@ import { usePanelPreference } from '../workbench/geometry'
 const bounds = { min: 280, max: 600, initial: 360 }
 const listMinimum = 300
 
-export function useRegistryDetails(kind: 'pools' | 'endpoints', focused: boolean, restore: () => void) {
+export function useRegistryDetails(kind: 'pools' | 'endpoints' | 'models', focused: boolean, restore: () => void) {
   const preference = usePanelPreference(`ks-workbench:${kind}-detail`, bounds)
   const [closed, setClosed] = useState(false)
   const [hasDetail, setHasDetail] = useState(false)

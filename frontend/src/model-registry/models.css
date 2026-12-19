@@ -1,0 +1,8 @@
+.model-exact { white-space: pre-wrap; overflow-wrap: anywhere; }
+.model-row .pool-settings { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+.model-settings > :only-child { grid-column: 1 / -1; }
+.model-binding { display: grid; align-content: start; gap: var(--sp-2); padding-block: var(--sp-2); border-top: 1px solid var(--divider); }
+.model-binding h4, .model-binding h5, .model-binding-heading h4 { margin: 0; font-size: inherit; }
+.model-binding h5 { color: var(--muted); }
+.model-related { font: inherit; color: inherit; text-decoration: underline; background: none; border: 0; padding: 0; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.model-reference-option { white-space: normal; overflow-wrap: anywhere; min-width: 0; }

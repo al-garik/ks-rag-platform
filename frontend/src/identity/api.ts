@@ -54,12 +54,35 @@ export type Endpoint = EndpointValues & { id: string; version: string;
   pool: Pick<Pool, 'id' | 'name' | 'enabled'> | null; credential_configured: boolean }
 export type EndpointChange = EndpointValues & { endpoint?: Pick<Endpoint, 'id' | 'version'>;
   pool_id: string; credential_action: 'unchanged' | 'replace' | 'remove'; secret: string }
+const modelConfigPath = 'admin/model-services/config'
+type ModelConfigPath = `${typeof modelConfigPath}/${string}`
+const configConflicts = ['model-config-changed', 'binding-reference-unavailable', 'binding-incompatible',
+  'deployment-pool-unavailable', 'model-revision-required'] as const
+export const modelOperations = ['chat', 'dense_embedding', 'learned_sparse_embedding', 'rerank'] as const
+export type ModelOperation = typeof modelOperations[number]
+export type ModelAdapter = { id: string; version: number; operation: ModelOperation; path: string; auth_modes: AuthMode[]; features: string[] }
+type RegistryVersion = { id: string; version: string }
+export type RegisteredModelValues = { name: string; provider_model_id: string; model_revision: string | null }
+export type RegisteredModel = RegistryVersion & RegisteredModelValues
+export type DeploymentValues = { name: string; concurrency_cap: number; enabled: boolean; pool_id: string }
+export type Deployment = RegistryVersion & Omit<DeploymentValues, 'pool_id'> & Pick<Endpoint, 'pool'>
+export type BindingSettings = Record<string, string | number | boolean | null | Record<string, string | number>>
+export type BindingValues = { operation: ModelOperation; adapter_id: string; adapter_version: number; path: string; settings: BindingSettings;
+  endpoint_id: string; deployment_id: string }
+export type Binding = RegistryVersion & Omit<BindingValues, 'endpoint_id' | 'deployment_id'> & {
+  endpoint: Pick<Endpoint, 'id' | 'name' | 'base_url' | 'auth' | 'pool'>; deployment: Omit<Deployment, 'version'>;
+  state: 'configured' | 'reference-unavailable' | 'incompatible' }
+export type ModelConfigChange = { kind: 'models'; values: RegisteredModelValues; editing?: RegistryVersion }
+  | { kind: 'deployments'; values: DeploymentValues; editing?: RegistryVersion }
+  | { kind: 'bindings'; values: BindingValues; model: RegistryVersion; editing?: RegistryVersion }
+type ConfigRecords = { models: RegisteredModel; deployments: Deployment; bindings: Binding }
+export type ConfigPage<T> = { items: T[]; next: string | null }
 type TeamsPath = 'admin/teams' | `admin/teams/${string}`
 export type Credentials = { login: string; password: string }
 export type ProofEntry = Credentials & { proof: string }
 export type Setup = ProofEntry & { operation_id: string }
 export type PasswordChange = { current_password: string; new_password: string }
-export type Failure = 'unauthenticated' | 'credentials' | 'incorrect-current-password' | 'invalid' | 'invalid-profile-display_name' | 'invalid-profile-contact_email' | 'invalid-profile-avatar' | 'throttled' | 'unavailable' | 'freshness' | 'missing' | 'account-changed' | 'last-admin' | 'team-changed' | 'member-ineligible' | 'already-issued' | 'pool-changed' | 'endpoint-changed' | 'endpoint-pool-unavailable' | 'endpoint-credential-conflict' | 'endpoint-custody-unavailable' | 'denied'
+export type Failure = 'unauthenticated' | 'credentials' | 'incorrect-current-password' | 'invalid' | 'invalid-profile-display_name' | 'invalid-profile-contact_email' | 'invalid-profile-avatar' | 'throttled' | 'unavailable' | 'freshness' | 'missing' | 'account-changed' | 'last-admin' | 'team-changed' | 'member-ineligible' | 'already-issued' | 'pool-changed' | 'endpoint-changed' | 'endpoint-pool-unavailable' | 'endpoint-credential-conflict' | 'endpoint-custody-unavailable' | typeof configConflicts[number] | 'denied'
 
 export class IdentityError extends Error {
   constructor(readonly kind: Failure, readonly retrySeconds?: number) {
@@ -182,9 +205,9 @@ function linkEvent(value: unknown): LinkEvent {
   return { action, at, actor, target, outcome, team, team_id, login, role }
 }
 
-async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activity' | 'register' | 'recover' | 'change-password' | 'profile' | 'reauthenticate' | 'admin/users' | `admin/users/${string}` | TeamsPath | LinksPath | PoolsPath | EndpointsPath,
-                       body?: Credentials | Setup | ProofEntry | PasswordChange | Profile | AdminSearch | { command: AdminCommand; version: string } | { password: string } | Record<string, string> | (PoolValues & { version?: string }) | (EndpointChange & { version?: string }),
-                       csrf?: string, signal?: AbortSignal): Promise<Response> {
+async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activity' | 'register' | 'recover' | 'change-password' | 'profile' | 'reauthenticate' | 'admin/users' | `admin/users/${string}` | TeamsPath | LinksPath | PoolsPath | EndpointsPath | ModelConfigPath,
+                       body?: Credentials | Setup | ProofEntry | PasswordChange | Profile | AdminSearch | { command: AdminCommand; version: string } | { password: string } | Record<string, string> | (PoolValues & { version?: string }) | (EndpointChange & { version?: string }) | Record<string, unknown>,
+                       csrf?: string, signal?: AbortSignal, configStatus?: 200 | 201 | 204): Promise<Response> {
   try {
     const timeout = AbortSignal.timeout(10_000)
     const response = await fetch('/api/identity/' + action, {
@@ -202,11 +225,11 @@ async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activ
     const issue = links && action.endsWith('/issue')
     const expected = ((action === poolsPath || action === endpointsPath) && body) || action === 'admin/teams' || issue ? 201 : !body || action === 'login' || action === 'reauthenticate' || action === 'admin/users'
       || action === `${poolsPath}/list` || action === `${endpointsPath}/list` || links && !action.endsWith('/revoke') || (action.startsWith('admin/teams/') && !action.includes('/commands/')) ? 200 : 204
-    if (response.status === expected) return response
+    if (response.status === (configStatus ?? expected)) return response
     if (response.status === 401) throw new IdentityError(action === 'login' || action === 'reauthenticate' ? 'credentials' : 'unauthenticated')
     if (response.status === 429) {
       // Creation may have committed before its separate receipt handoff was throttled.
-      if (action === 'admin/teams' || action === endpointsPath || issue || (action.startsWith(poolsPath) && action !== `${poolsPath}/list`)) throw new IdentityError('unavailable')
+      if (configStatus === 201 || action === 'admin/teams' || action === endpointsPath || issue || (action.startsWith(poolsPath) && action !== `${poolsPath}/list`)) throw new IdentityError('unavailable')
       const retry = Number(response.headers.get('Retry-After'))
       throw new IdentityError('throttled', Number.isInteger(retry) && retry > 0 && retry <= 300 ? retry : 1)
     }
@@ -223,6 +246,14 @@ async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activ
     if (links) {
       if (response.status === 403 && object(await response.json()).status === 'fresh-password-required') throw new IdentityError('freshness')
       if (issue && response.status === 409 && object(await response.json()).status === 'already-issued') throw new IdentityError('already-issued')
+    }
+    if (configStatus) {
+      if (response.status === 403) throw new IdentityError('denied')
+      if (response.status === 404) throw new IdentityError('missing')
+      if (response.status === 409) {
+        const { status } = object(await response.json())
+        if (option(configConflicts, status)) throw new IdentityError(status)
+      }
     }
     if (action.startsWith(endpointsPath)) {
       if (response.status === 403) throw new IdentityError(object(await response.json()).status === 'fresh-password-required' ? 'freshness' : 'denied')
@@ -343,6 +374,34 @@ export const identity = {
       throw new IdentityError('unavailable')
     }
     return { id, expires_at, proof }
+  },
+  async modelConfig<K extends keyof ConfigRecords>(kind: K, after: string, csrf: string, signal: AbortSignal, scope?: string): Promise<ConfigPage<ConfigRecords[K]>> {
+    if (scope && !validId(scope) || kind === 'bindings' && !scope) throw new IdentityError('missing')
+    const path = kind === 'bindings' ? `models/${scope}/bindings` : kind
+    const result = object(await (await request(`${modelConfigPath}/${path}/list`,
+      { after_id: after, ...(kind === 'deployments' && scope ? { scope } : {}) }, csrf, signal, 200)).json())
+    if (!Array.isArray(result.items) || result.items.length > 20 || result.next !== null && !validId(result.next)
+      || !result.items.every((item) => { const { id, version } = object(item); return validId(id) && typeof version === 'string' && /^[1-9]\d{0,18}$/.test(version) })) {
+      throw new IdentityError('unavailable')
+    }
+    return { items: result.items, next: result.next }
+  },
+  async modelAdapters(csrf: string, signal: AbortSignal): Promise<ModelAdapter[]> {
+    const { adapters } = object(await (await request(`${modelConfigPath}/adapters/list`, { after_id: '' }, csrf, signal, 200)).json())
+    if (!Array.isArray(adapters)) throw new IdentityError('unavailable')
+    return adapters
+  },
+  async modelConfigChange(change: ModelConfigChange, csrf: string) {
+    const { editing, kind, values } = change
+    if (editing && !validId(editing.id) || kind === 'bindings' && !validId(change.model.id)) throw new IdentityError('missing')
+    const path = kind === 'bindings' ? `models/${change.model.id}/bindings` : kind
+    const response = await request(`${modelConfigPath}/${path}${editing ? '/' + editing.id : ''}`,
+      { ...values, ...(editing ? { version: editing.version } : {}), ...(kind === 'bindings' ? { model_version: change.model.version } : {}) },
+      csrf, undefined, editing ? 204 : 201)
+    if (editing) return editing.id
+    const { id } = object(await response.json())
+    if (!validId(id)) throw new IdentityError('unavailable')
+    return id
   },
   async endpoints(after: string, csrf: string, signal: AbortSignal, scope?: { pool_id: string } | { endpoint_id: string }):
       Promise<{ endpoints: Endpoint[]; credentialStorageAvailable: boolean; next: string | null }> {

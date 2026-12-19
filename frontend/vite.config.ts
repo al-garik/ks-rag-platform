@@ -7,6 +7,8 @@ const identityRoutes = new Set(
 const userDetailRoute = /^\/api\/identity\/admin\/users\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 const teamDetailRoute = /^\/api\/identity\/admin\/teams\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/(?:members|candidates|commands\/(?:add|remove|rename|disable|enable)))?$/
 const registryEditRoute = /^\/api\/identity\/admin\/model-services\/(?:pools|endpoints)\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+const registryId = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+const modelConfigRoute = new RegExp(`^/api/identity/admin/model-services/config/(?:adapters/list|(?:models|deployments)(?:/(?:list|${registryId}))?|models/${registryId}/bindings(?:/(?:list|${registryId}))?)$`)
 const linkRoute = /^\/api\/identity\/admin\/(?:(?:invitations|recovery)\/(?:list|history|status|issue|revoke)|recovery\/targets)$/
 const singularIdentityHeaders = new Set([
   'host', 'origin', 'cookie', 'content-type', 'content-length', 'sec-fetch-site', 'x-ksrag-request', 'x-ksrag-csrf',
@@ -35,7 +37,7 @@ function guardIdentityRequests(): Plugin {
           if (seen.has(name)) duplicate = true
           seen.add(name)
         }
-        if (!duplicate && (identityRoutes.has(url) || userDetailRoute.test(url) || teamDetailRoute.test(url) || linkRoute.test(url) || registryEditRoute.test(url))) return next()
+        if (!duplicate && (identityRoutes.has(url) || userDetailRoute.test(url) || teamDetailRoute.test(url) || linkRoute.test(url) || registryEditRoute.test(url) || modelConfigRoute.test(url))) return next()
         response.writeHead(403, {
           'Cache-Control': 'no-store',
           'Referrer-Policy': 'no-referrer',

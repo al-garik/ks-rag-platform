@@ -10,6 +10,7 @@ import { AdminUsers } from './people/AdminUsers'
 import { AdminLinks, invitationsRoute } from './people/AdminLinks'
 import { AdminTeams, teamsRoute } from './people/AdminTeams'
 import { EndpointWorkspace, endpointsRoute } from './model-registry/EndpointWorkspace'
+import { ModelsWorkspace, modelsRoute } from './model-registry/ModelsWorkspace'
 import { useRegistryDetails } from './model-registry/RegistrySplit'
 import { PoolWorkspace, modelServicesRoute } from './model-registry/PoolWorkspace'
 import { useAdminTask, useUsersLayout, useUsersTask } from './people/users-layout'
@@ -55,7 +56,7 @@ function Protected() {
 
 // Built-in feature composition belongs at the route/session boundary, not in the shell or the split engine.
 function SignedIn({ snapshot }: { snapshot: Snapshot }) {
-  const { signOut, activity, saveProfile, profileSaving, verify, reauthenticate, adminCommand, teamChange, linkChange, poolChange, endpointChange } = useIdentity()
+  const { signOut, activity, saveProfile, profileSaving, verify, reauthenticate, adminCommand, teamChange, linkChange, poolChange, endpointChange, modelConfigChange } = useIdentity()
   const { pathname } = useLocation()
   const { t } = useTranslation()
   const [focused, setFocused] = useState(false)
@@ -67,6 +68,7 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
   const adminActive = !!activeAdmin
   const pools = useAdminTask(modelServicesRoute, canAdmin)
   const endpointActive = pools.active && pathname === endpointsRoute
+  const modelsActive = pools.active && pathname === modelsRoute
   const [lastAdmin, rememberAdmin] = useState<'users' | 'teams' | 'invitations'>('users')
   useLayoutEffect(() => {
     if (activeAdmin) rememberAdmin(activeAdmin)
@@ -75,7 +77,8 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
   const layout = useUsersLayout(users.active && !!users.id, focused, () => setFocused(false))
   const poolDetails = useRegistryDetails('pools', focused, () => setFocused(false))
   const endpointDetails = useRegistryDetails('endpoints', focused, () => setFocused(false))
-  const registryLayout = endpointActive ? endpointDetails : poolDetails
+  const modelDetails = useRegistryDetails('models', focused, () => setFocused(false))
+  const registryLayout = modelsActive ? modelDetails : endpointActive ? endpointDetails : poolDetails
   const signOutGuard = useRef<(() => void) | null>(null)
   const registerSignOutGuard = useCallback((guard: () => void) => {
     signOutGuard.current = guard
@@ -95,6 +98,7 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
     explorer={pools.active ? { label: 'modelServices', heading: 'modelServices', links: [
       { href: modelServicesRoute, label: 'capacityPools', end: true },
       { href: endpointsRoute, label: 'endpoints', end: true },
+      { href: modelsRoute, label: 'modelRegistryTitle', end: true },
     ] } : adminActive ? { label: 'adminNavigation', heading: 'peopleAccess', links: [
       { href: users.href, label: 'users', icon: 'users' }, { href: teams.href, label: 'teams', icon: 'team' },
       { href: invitations.href, label: 'invitations' },
@@ -105,10 +109,10 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
       ],
     }}
     titleActions={pools.active && registryLayout.hasDetail ? <IconButton icon="detail" label={t(registryLayout.open ? 'registryHideDetails' : 'registryShowDetails')}
-      aria-expanded={registryLayout.open} aria-controls={endpointActive ? 'endpoint-inspector' : 'pool-assignments'}
+      aria-expanded={registryLayout.open} aria-controls={modelsActive ? 'models-inspector' : endpointActive ? 'endpoint-inspector' : 'pool-assignments'}
       onClick={() => { if (registryLayout.open) registryLayout.hide(); else registryLayout.show() }} /> : users.active && users.id && <IconButton icon="detail" label={t(layout.detailOpen ? 'hideUserDetails' : 'showUserDetails')}
       aria-expanded={layout.detailOpen} aria-controls="users-detail" onClick={() => layout.show(!layout.detailOpen)} />}
-    resetTaskLayout={users.active ? layout.reset : pools.active ? (endpointActive ? endpointDetails.reset : poolDetails.reset) : undefined}>
+    resetTaskLayout={users.active ? layout.reset : pools.active ? registryLayout.reset : undefined}>
     {users.mounted && <div hidden={!users.active} className="users-task"><AdminUsers active={users.active} id={users.id} layout={layout}
       snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} command={adminCommand} /></div>}
     {teams.mounted && <div hidden={!teams.active} className="teams-task"><AdminTeams active={teams.active} id={teams.id}
@@ -116,10 +120,12 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
     {invitations.mounted && <div hidden={!invitations.active} className="links-task"><AdminLinks active={invitations.active}
       kind={invitations.id === 'recovery' ? 'recovery' : 'invitations'} snapshot={snapshot} verify={verify}
       reauthenticate={reauthenticate} change={linkChange} /></div>}
-    {pools.mounted && <div hidden={!pools.active || endpointActive} className="pools-task"><PoolWorkspace layout={poolDetails} active={pools.active && !endpointActive}
+    {pools.mounted && <div hidden={!pools.active || endpointActive || modelsActive} className="pools-task"><PoolWorkspace layout={poolDetails} active={pools.active && !endpointActive && !modelsActive}
       snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={poolChange} /></div>}
     {pools.mounted && <div hidden={!endpointActive} className="pools-task"><EndpointWorkspace layout={endpointDetails} active={endpointActive}
       snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={endpointChange} /></div>}
+    {pools.mounted && <div hidden={!modelsActive} className="pools-task"><ModelsWorkspace layout={modelDetails} active={modelsActive}
+      snapshot={snapshot} verify={verify} change={modelConfigChange} /></div>}
     {!adminActive && !pools.active && <div className="settings-workspace" key={pathname}><Outlet context={context} /></div>}
   </Workbench>
 }
@@ -134,7 +140,7 @@ function AdminRoute() {
   const { t } = useTranslation()
   if (state.kind !== 'ready') return null
   if (state.snapshot.account.role !== 'admin') return <div className="entry-result">
-    <Heading focus>{t('adminUnavailable')}</Heading><Callout>{t(pathname === modelServicesRoute ? 'poolDenied' : pathname === endpointsRoute ? 'endpointDenied' : pathname.startsWith(teamsRoute) ? 'teamsDenied' : 'adminDenied')}</Callout>
+    <Heading focus>{t('adminUnavailable')}</Heading><Callout>{t(pathname === modelServicesRoute ? 'poolDenied' : pathname === modelsRoute ? 'modelDenied' : pathname === endpointsRoute ? 'endpointDenied' : pathname.startsWith(teamsRoute) ? 'teamsDenied' : 'adminDenied')}</Callout>
     <NavButton to="/account">{t('myAccount')}</NavButton>
   </div>
   return null // SignedIn retains the authorized admin tasks independently of the outlet.
@@ -181,6 +187,7 @@ export function createRouter() {
         { path: 'admin/users/:id?', element: <AdminRoute /> },
         { path: 'admin/model-services', element: <AdminRoute /> },
         { path: 'admin/model-services/endpoints', element: <AdminRoute /> },
+        { path: 'admin/model-services/models', element: <AdminRoute /> },
         { path: 'admin/teams/:id?', element: <AdminRoute /> },
         { path: 'admin/invitations', element: <AdminRoute /> },
         { path: 'admin/invitations/recovery', element: <AdminRoute /> },
