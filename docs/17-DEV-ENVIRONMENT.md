@@ -18,6 +18,20 @@ Frontend uses Vite HMR; backend reload/watch chosen for stack, no concurrent mig
 
 At each UI gate provide actual reachable preview URL (not just screenshots), current checkout/commit, user-visible workflow, known limitations and login/bootstrap instructions without passwords in chat. Verify from browser at the same origin; user can open from another LAN device. Owner can inspect before accepting initial design and consequential UX changes. Browser screenshots and independent configured ks_ux_architect rendered UX review required in addition to functional/accessibility checks; do not claim owner approval unless explicitly given. Keep same stable preview URL across goals and report any intentional restart. Test on desktop/laptop/tablet/mobile, both themes, RU/EN where relevant. Initial UI foundation must include hot reload and startup/status tooling. The managed environment implements the accepted stack scripts and records the actual machine address.
 
+## Optional Graphify navigation
+
+This checkout may have the local helper `.runtime/graphify-pilot/nav`. Use it for cross-document links, Markdown sections, and code definitions or importers when it is more useful than a direct search. From the repository root:
+
+```sh
+.runtime/graphify-pilot/nav build
+.runtime/graphify-pilot/nav section 'S04.4' --max-chars 1200
+.runtime/graphify-pilot/nav def 'ModelConfiguration.save'
+```
+
+Run `nav build` when you need the graph and `HEAD` has changed, or when the index is missing. It reuses an existing graph for the same commit; no background watcher is needed. It indexes only allowlisted committed source and Markdown in an offline sandbox. The helper and graph are Git-ignored and are not shipped with a fresh checkout. If the helper or sandbox is unavailable, use `rg` and read the files directly; do not fall back to indexing the whole checkout, private corpus, credentials, or live databases, or to sending repository content to an external model.
+
+Graphify is a map, not authority. Use `rg` for uncommitted edits and exact call sites; the pilot missed React callback wiring and combined multiple calls between the same Python functions. Verify relevant files before acting. Follow `AGENTS.md`, `CURRENT.md`, and the controlling contracts as usual. No product dependency, Git hook, or harness configuration is required.
+
 ## PostgreSQL credential workflow
 
 - Keep each managed runtime credential file paired with its initialized volumes across sessions, container recreation and restarts. PostgreSQL uses the Compose bootstrap password when initializing an empty data directory. Changing the env file or recreating a container with a retained volume leaves the stored role password in place. If the file is lost or authentication fails, preserve the volume and file and use an explicit owner-approved recovery of the original file or role password. A fresh password in a replacement file cannot repair a retained database.

@@ -1,6 +1,6 @@
 # S04.3 — Complete and owner-accepted
 
-The owner accepted the configuration-only step, with the expectation that UI and logic may need correction during actual model entry and live testing. The endpoint-first correction is integrated on local `main` at `b0fe943692cf3aefaa3d5728df3380f290eec00f`, with the post-save list fix at `27a8be557665780f33ba61e98d4d9fffa71b6631`. At the owner's request the managed LAN preview's model and endpoint records were cleared. See [final acceptance and reset verification](S04.3-MODEL-BINDINGS.md#owner-acceptance-and-preview-reset). No push. **S04.4 is next, but not activated.**
+The owner accepted the configuration-only step, with the expectation that UI and logic may need correction during actual model entry and live testing. The endpoint-first correction is integrated on local `main` at `b0fe943692cf3aefaa3d5728df3380f290eec00f`, with the post-save list fix at `27a8be557665780f33ba61e98d4d9fffa71b6631`. At the owner's request the managed LAN preview's model and endpoint records were cleared. See [final acceptance and reset verification](S04.3-MODEL-BINDINGS.md#owner-acceptance-and-preview-reset). **S04.4 is next, but not activated.**
 
 # S04.2b — Complete and owner-accepted
 
