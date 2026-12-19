@@ -1,6 +1,6 @@
-# S04.5a — Integrated locally; awaiting owner review
+# S04.5a — Owner-accepted
 
-Controlled egress is integrated on local `main` at `68ed6db6c5a3c0ee42ff18e1305479a10e12cf76`. Lead wire and scoped managed regressions passed, as did independent Quality and Principal after corrections. The healthy LAN preview was not modified; read-only counts confirmed no saved models, endpoints or bindings. See the [acceptance record](S04.5a-CONTROLLED-EGRESS.md). No push. S04.5b is next but not activated; stop for owner review.
+The owner accepted S04.5a and the endpoint-first setup correction on 2026-12-19 and authorized pushing both to `upstream/main`. Controlled egress is integrated at `68ed6db6c5a3c0ee42ff18e1305479a10e12cf76` ([verification and limitations](S04.5a-CONTROLLED-EGRESS.md)); the accepted setup correction is at `4bd8bf222a37118a6aee1df46ad20f10a45e0bc7` ([verification and follow-ups](S04-MODEL-SERVICES-UX-CORRECTION.md)). The LAN preview remained healthy with zero saved models, endpoints or bindings. No owner endpoint traffic was authorized. **S04.5b is next but not activated.** In a fresh primary session, follow the [R09 contract](PLATFORM-ACCEPTANCE.md#s045b--r09-uncertain-send-capacity-research) and [registry scope](S04-REGISTRY-CONTRACT.md#s045b--r09-uncertain-send-and-durable-admission-proof). Stop for owner review before S04.5c.
 
 # S04.4 — Complete and owner-accepted
 

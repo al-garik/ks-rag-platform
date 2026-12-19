@@ -21,7 +21,7 @@
 | S04.1b | Owner accepted on 2026-12-18. Adapter proof at `d57478e`; explicit keyless LAN auth follow-up at `b0f92c7583849f1b187bf86b86056fd205d71349`. Independent Quality passed both. [Evidence](S04.1b-ADAPTER-PROOF.md). Synthetic only. |
 | S04.2a | Owner accepted capacity pool configuration and the bounded layout follow-up. Implementation `7cd3d17`, follow-up `3dd14b1`. Integration, browser, independent Quality and rendered UX passed. [Evidence and acceptance](S04.2a-CAPACITY-POOLS.md#final-owner-acceptance). |
 | S04.4 | Direct binding resolution integrated locally at `8eba8c145453d3ead5a76745d017966fc07e5bf7`; independent Quality and Principal passed; final affected PostgreSQL rerun passed. Owner accepted and authorized push. [Evidence and limitations](S04.4-DIRECT-RESOLUTION.md). |
-| S04.5a | Controlled egress integrated locally at `68ed6db6c5a3c0ee42ff18e1305479a10e12cf76`; lead verification and independent Quality/Principal passed. Awaiting owner review; no push or live provider traffic. [Evidence and limitations](S04.5a-CONTROLLED-EGRESS.md). |
+| S04.5a | Owner accepted on 2026-12-19. Controlled egress `68ed6db6c5a3c0ee42ff18e1305479a10e12cf76`; independent Quality and Principal passed. Endpoint-first setup follow-up `4bd8bf222a37118a6aee1df46ad20f10a45e0bc7`; scoped rendered UX and test limitations preserved. [Egress record](S04.5a-CONTROLLED-EGRESS.md), [setup correction](S04-MODEL-SERVICES-UX-CORRECTION.md). No live provider traffic. |
 
 The next ordered task is S04.5b (not activated), followed by the remaining S04.5c–d steps toward the admitted live administrator vertical, then S04.6a/b profiles/import. S05 job authority and S06 job-fenced calls/integrated MS0 follow. See [CURRENT](CURRENT.md) and [registry contract](S04-REGISTRY-CONTRACT.md).
 
@@ -29,7 +29,7 @@ The next ordered task is S04.5b (not activated), followed by the remaining S04.5
 
 - **VM memory budget:** the [pre-S02.3 measurements](PRE-S02.3-FOLLOW-UPS.md#compose-memory-observation) supported the current concurrent workflow; the summed ceiling now produces an advisory warning. Preserve individual limits and reassess measured capacity for larger workloads or a different host.
 - **S04.6b** must use trusted credential loading and verify presence of required bearer credentials when testing the real local seed. S00.1 confirmed the env file exists and left its values unread.
-- **S04.5a** must establish the endpoint classification and egress policy. Every local seed endpoint currently declares `unverified`.
+- **S04.5a** controlled egress is complete. Owner routes, downstream forwarding declarations and exact dialects remain unverified; S04.5d/S04.6b own authorized live checks through the admitted Gateway.
 - **S04.5d / S04.6b** must verify authorized live reachability, authentication where required, identity, chat and tool calling, dense embeddings, learned-sparse embeddings and reranking through the admitted Gateway. MS0 (S06.2) is blocked pending that evidence.
 - **Corpus-consuming inference from S07 onward** requires an approved local runtime route for Confidential data. Applicable corpus tasks must establish fixture suitability and independent expected outcomes. [Declaration inventory](S00.1-READINESS.md#product-endpoint-declaration-inventory), [corpus policy](../18-PRIVATE-TEST-CORPUS.md).
 
