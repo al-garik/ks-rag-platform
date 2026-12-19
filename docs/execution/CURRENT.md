@@ -1,6 +1,10 @@
+# S04.3 — Integrated locally; awaiting owner acceptance
+
+Activated by the owner from clean local `main` and `upstream/main` at `6224ea3de07f4c5e0d532e24719d69f37ade258c`. Implementation `3baea9b3ad21d29173d99a64d8d5b9a5e3252e5e` is integrated on local `main`. See [S04.3 evidence and limitations](S04.3-MODEL-BINDINGS.md#verification) and open [Models in the managed LAN preview](http://192.168.1.12:5173/admin/model-services/models) for owner review. Synthetic PostgreSQL, managed Chromium, and independent Quality, Principal, and rendered UX review passed. No push authorized. Stop here for owner acceptance; S04.4 remains inactive.
+
 # S04.2b — Complete and owner-accepted
 
-The owner accepted S04.2b after clarifying the end-of-S04 administrator workflow. Integrated on local `main` through `8adc6e36d6a0a55d21ab795d9318e4d53382bdc4`. See [final acceptance and verification](S04.2b-ENDPOINTS.md#final-owner-acceptance). S04.3 is next but not activated. No push authorized.
+The owner accepted S04.2b after clarifying the end-of-S04 administrator workflow. Integrated on local `main` through `8adc6e36d6a0a55d21ab795d9318e4d53382bdc4`. See [final acceptance and verification](S04.2b-ENDPOINTS.md#final-owner-acceptance). S04.3 was subsequently activated above. No push authorized.
 
 # S04.2a — Complete and owner-accepted
 

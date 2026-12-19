@@ -220,7 +220,12 @@ try {
   await page.reload()
   await page.getByRole('heading', { name: 'Настройки интерфейса' }).waitFor()
   assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, document.documentElement.dataset.mantineColorScheme]), ['ru', 'dark'])
-  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).sort()), ['ks-workbench:appearance', 'ks-workbench:language', 'ks-workbench:shell-explorer', 'ks-workbench:users-detail'])
+  const registryPreferences = ['endpoints', 'models', 'pools'].map((kind) => `ks-workbench:${kind}-detail`)
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).sort()), [
+    'ks-workbench:appearance', 'ks-workbench:language', 'ks-workbench:shell-explorer', 'ks-workbench:users-detail', ...registryPreferences,
+  ].sort())
+  assert.deepEqual(await page.evaluate((keys) => keys.map((key) => JSON.parse(localStorage.getItem(key))), registryPreferences),
+    registryPreferences.map(() => ({ version: 1, width: 360, open: true })))
   assert.equal(await page.evaluate(() => sessionStorage.length), 0)
   await checkA11y(page)
   await page.screenshot({ path: `${visual}/preferences-ru-dark-1440x900.png` })
