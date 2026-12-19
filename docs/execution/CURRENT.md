@@ -1,8 +1,6 @@
-# S04.3 — Correction integrated locally; owner acceptance pending
+# S04.3 — Complete and owner-accepted
 
-The owner rejected the initial deployment-centered setup and approved [endpoint-first registration with inherited capacity and an optional existing binding pool](S04-REGISTRY-CONTRACT.md#s043--endpoint-first-model-registration-and-bindings). The correction is implemented and independently reviewed on local `main` at `b0fe943692cf3aefaa3d5728df3380f290eec00f` (correction baseline `e92bc3d`; original accepted baseline `6224ea3de07f4c5e0d532e24719d69f37ade258c`). The [LAN Workbench](http://192.168.1.12:5173/admin/model-services/models) is ready for owner review. No live discovery, provider traffic/DNS or corpus. See the [walkthrough and verification](S04.3-MODEL-BINDINGS.md#owner-approved-correction). No push. **S04.4 is next only after explicit owner acceptance and activation.**
-
-The owner's [post-save list follow-up](S04.3-MODEL-BINDINGS.md#follow-up--preserve-the-models-list-after-save) is verified and integrated locally at `27a8be557665780f33ba61e98d4d9fffa71b6631`.
+The owner accepted the configuration-only step, with the expectation that UI and logic may need correction during actual model entry and live testing. The endpoint-first correction is integrated on local `main` at `b0fe943692cf3aefaa3d5728df3380f290eec00f`, with the post-save list fix at `27a8be557665780f33ba61e98d4d9fffa71b6631`. At the owner's request the managed LAN preview's model and endpoint records were cleared. See [final acceptance and reset verification](S04.3-MODEL-BINDINGS.md#owner-acceptance-and-preview-reset). No push. **S04.4 is next, but not activated.**
 
 # S04.2b — Complete and owner-accepted
 
