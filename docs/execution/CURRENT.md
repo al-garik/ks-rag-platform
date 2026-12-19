@@ -1,6 +1,6 @@
-# S04.5b — Active
+# S04.5b — Integrated locally; awaiting owner review
 
-Owner activated only S04.5b. See the [predeclared acceptance matrix](S04.5b-ADMISSION-PROOF.md). S04.5c remains inactive; stop for owner review after this proof.
+The bounded R09 proof is integrated on `main` at `684ca1fade1eb352c8e76554ed5e7918fe66a530`. The post-commit managed matrix passed (23 cases), and independent Quality and mandatory Principal passed. See the [acceptance matrix, exact commands, and limitations](S04.5b-ADMISSION-PROOF.md). The LAN preview remained healthy with zero saved models, endpoints, or bindings. No push authorized. **Stop for owner review; S04.5c is not activated.**
 
 # S04.5a — Owner-accepted
 

@@ -22,8 +22,9 @@
 | S04.2a | Owner accepted capacity pool configuration and the bounded layout follow-up. Implementation `7cd3d17`, follow-up `3dd14b1`. Integration, browser, independent Quality and rendered UX passed. [Evidence and acceptance](S04.2a-CAPACITY-POOLS.md#final-owner-acceptance). |
 | S04.4 | Direct binding resolution integrated locally at `8eba8c145453d3ead5a76745d017966fc07e5bf7`; independent Quality and Principal passed; final affected PostgreSQL rerun passed. Owner accepted and authorized push. [Evidence and limitations](S04.4-DIRECT-RESOLUTION.md). |
 | S04.5a | Owner accepted on 2026-12-19. Controlled egress `68ed6db6c5a3c0ee42ff18e1305479a10e12cf76`; independent Quality and Principal passed. Endpoint-first setup follow-up `4bd8bf222a37118a6aee1df46ad20f10a45e0bc7`; scoped rendered UX and test limitations preserved. [Egress record](S04.5a-CONTROLLED-EGRESS.md), [setup correction](S04-MODEL-SERVICES-UX-CORRECTION.md). No live provider traffic. |
+| S04.5b | Bounded R09 proof integrated locally at `684ca1fade1eb352c8e76554ed5e7918fe66a530`. Post-commit managed matrix, independent Quality and mandatory Principal passed. [Evidence and limitations](S04.5b-ADMISSION-PROOF.md). Awaiting owner review. |
 
-The next ordered task is S04.5b (not activated), followed by the remaining S04.5c–d steps toward the admitted live administrator vertical, then S04.6a/b profiles/import. S05 job authority and S06 job-fenced calls/integrated MS0 follow. See [CURRENT](CURRENT.md) and [registry contract](S04-REGISTRY-CONTRACT.md).
+S04.5c remains inactive pending owner review of S04.5b. The remaining S04.5c–d steps lead to the admitted live administrator vertical, then S04.6a/b profiles/import. S05 job authority and S06 job-fenced calls/integrated MS0 follow. See [CURRENT](CURRENT.md) and [registry contract](S04-REGISTRY-CONTRACT.md).
 
 ## Carried-forward prerequisites
 
