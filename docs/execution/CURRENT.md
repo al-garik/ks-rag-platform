@@ -1,6 +1,6 @@
-# S04.3 — Owner-approved correction active; S04.4 paused
+# S04.3 — Correction integrated locally; owner acceptance pending
 
-The owner rejected the initial deployment-centered setup and approved [endpoint-first registration with inherited capacity and an optional existing binding pool](S04-REGISTRY-CONTRACT.md#s043--endpoint-first-model-registration-and-bindings). Correction starts from clean local `main` at `e92bc3d` (original delivery from `6224ea3de07f4c5e0d532e24719d69f37ade258c`). No live discovery, provider traffic/DNS or corpus. Keep S04.4 inactive and stop for review of the corrected Workbench. See [the execution record](S04.3-MODEL-BINDINGS.md).
+The owner rejected the initial deployment-centered setup and approved [endpoint-first registration with inherited capacity and an optional existing binding pool](S04-REGISTRY-CONTRACT.md#s043--endpoint-first-model-registration-and-bindings). The correction is implemented and independently reviewed on local `main` at `b0fe943692cf3aefaa3d5728df3380f290eec00f` (correction baseline `e92bc3d`; original accepted baseline `6224ea3de07f4c5e0d532e24719d69f37ade258c`). The [LAN Workbench](http://192.168.1.12:5173/admin/model-services/models) is ready for owner review. No live discovery, provider traffic/DNS or corpus. See the [walkthrough and verification](S04.3-MODEL-BINDINGS.md#owner-approved-correction). No push. **S04.4 is next only after explicit owner acceptance and activation.**
 
 # S04.2b — Complete and owner-accepted
 
