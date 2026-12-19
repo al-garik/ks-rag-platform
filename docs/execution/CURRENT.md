@@ -1,6 +1,6 @@
-# S04.4 — Integrated locally; awaiting owner review
+# S04.4 — Complete and owner-accepted
 
-The server-only direct binding resolver is integrated on `main` at `8eba8c145453d3ead5a76745d017966fc07e5bf7`. Independent Quality and Principal reviews passed and the final scoped PostgreSQL rerun passed, including all three failures from the earlier full run. See [verification and limitations](S04.4-DIRECT-RESOLUTION.md#verification-and-integration). The LAN preview is healthy with its saved models and endpoints still empty. **Stop for owner review. S04.5a remains inactive; no push is authorized.**
+The owner accepted S04.4 and authorized committing and pushing it to `upstream/main`. The server-only direct binding resolver is integrated at `8eba8c145453d3ead5a76745d017966fc07e5bf7`. Independent Quality and Principal reviews passed; the final scoped PostgreSQL rerun passed, including all three failures from the earlier full run. See [verification and limitations](S04.4-DIRECT-RESOLUTION.md#verification-and-integration). At handoff the LAN preview was healthy with its saved models and endpoints still empty. **S04.5a is next, but not activated.**
 
 # S04.3 — Complete and owner-accepted
 

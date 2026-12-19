@@ -20,9 +20,9 @@
 | S04.1 | Owner accepted on 2026-12-18. Proof integrated at `a74af701719434fc7727d1f33e6bfed388ffa9bf`; independent Quality and Principal gates passed. [Evidence](S04.1-CREDENTIAL-CUSTODY.md), [ADR-0053](../../decisions/ADR-0053-provider-credential-custody.md). |
 | S04.1b | Owner accepted on 2026-12-18. Adapter proof at `d57478e`; explicit keyless LAN auth follow-up at `b0f92c7583849f1b187bf86b86056fd205d71349`. Independent Quality passed both. [Evidence](S04.1b-ADAPTER-PROOF.md). Synthetic only. |
 | S04.2a | Owner accepted capacity pool configuration and the bounded layout follow-up. Implementation `7cd3d17`, follow-up `3dd14b1`. Integration, browser, independent Quality and rendered UX passed. [Evidence and acceptance](S04.2a-CAPACITY-POOLS.md#final-owner-acceptance). |
-| S04.4 | Direct binding resolution integrated locally at `8eba8c145453d3ead5a76745d017966fc07e5bf7`; independent Quality and Principal passed; final affected PostgreSQL rerun passed. Awaiting owner review. [Evidence and limitations](S04.4-DIRECT-RESOLUTION.md). |
+| S04.4 | Direct binding resolution integrated locally at `8eba8c145453d3ead5a76745d017966fc07e5bf7`; independent Quality and Principal passed; final affected PostgreSQL rerun passed. Owner accepted and authorized push. [Evidence and limitations](S04.4-DIRECT-RESOLUTION.md). |
 
-The next ordered task after S04.4 owner review is S04.5a, followed by the remaining S04.5b–d steps toward the admitted live administrator vertical, then S04.6a/b profiles/import. S05 job authority and S06 job-fenced calls/integrated MS0 follow. See [CURRENT](CURRENT.md) and [registry contract](S04-REGISTRY-CONTRACT.md).
+The next ordered task is S04.5a (not activated), followed by the remaining S04.5b–d steps toward the admitted live administrator vertical, then S04.6a/b profiles/import. S05 job authority and S06 job-fenced calls/integrated MS0 follow. See [CURRENT](CURRENT.md) and [registry contract](S04-REGISTRY-CONTRACT.md).
 
 ## Carried-forward prerequisites
 
