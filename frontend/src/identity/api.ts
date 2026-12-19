@@ -57,25 +57,23 @@ export type EndpointChange = EndpointValues & { endpoint?: Pick<Endpoint, 'id' |
 const modelConfigPath = 'admin/model-services/config'
 type ModelConfigPath = `${typeof modelConfigPath}/${string}`
 const configConflicts = ['model-config-changed', 'binding-reference-unavailable', 'binding-incompatible',
-  'deployment-pool-unavailable', 'model-revision-required'] as const
+  'binding-pool-unavailable'] as const
 export const modelOperations = ['chat', 'dense_embedding', 'learned_sparse_embedding', 'rerank'] as const
 export type ModelOperation = typeof modelOperations[number]
 export type ModelAdapter = { id: string; version: number; operation: ModelOperation; path: string; auth_modes: AuthMode[]; features: string[] }
 type RegistryVersion = { id: string; version: string }
 export type RegisteredModelValues = { name: string; provider_model_id: string; model_revision: string | null }
-export type RegisteredModel = RegistryVersion & RegisteredModelValues
-export type DeploymentValues = { name: string; concurrency_cap: number; enabled: boolean; pool_id: string }
-export type Deployment = RegistryVersion & Omit<DeploymentValues, 'pool_id'> & Pick<Endpoint, 'pool'>
+export type RegisteredModel = RegistryVersion & RegisteredModelValues & { has_embeddings: boolean }
 export type BindingSettings = Record<string, string | number | boolean | null | Record<string, string | number>>
 export type BindingValues = { operation: ModelOperation; adapter_id: string; adapter_version: number; path: string; settings: BindingSettings;
-  endpoint_id: string; deployment_id: string }
-export type Binding = RegistryVersion & Omit<BindingValues, 'endpoint_id' | 'deployment_id'> & {
-  endpoint: Pick<Endpoint, 'id' | 'name' | 'base_url' | 'auth' | 'pool'>; deployment: Omit<Deployment, 'version'>;
-  state: 'configured' | 'reference-unavailable' | 'incompatible' }
-export type ModelConfigChange = { kind: 'models'; values: RegisteredModelValues; editing?: RegistryVersion }
-  | { kind: 'deployments'; values: DeploymentValues; editing?: RegistryVersion }
+  endpoint_id: string; pool_id: string }
+export type Binding = RegistryVersion & Omit<BindingValues, 'endpoint_id' | 'pool_id'> & {
+  endpoint: Pick<Endpoint, 'id' | 'name' | 'base_url' | 'auth' | 'concurrency_cap' | 'pool'>; pool: Endpoint['pool'];
+  state: 'configured' | 'reference-unavailable' | 'incompatible' | 'capacity-review' | 'embedding-version-unknown' }
+export type ModelConfigChange = { kind: 'register'; values: RegisteredModelValues & BindingValues }
+  | { kind: 'models'; values: RegisteredModelValues; editing: RegistryVersion }
   | { kind: 'bindings'; values: BindingValues; model: RegistryVersion; editing?: RegistryVersion }
-type ConfigRecords = { models: RegisteredModel; deployments: Deployment; bindings: Binding }
+type ConfigRecords = { models: RegisteredModel; bindings: Binding }
 export type ConfigPage<T> = { items: T[]; next: string | null }
 type TeamsPath = 'admin/teams' | `admin/teams/${string}`
 export type Credentials = { login: string; password: string }
@@ -379,7 +377,7 @@ export const identity = {
     if (scope && !validId(scope) || kind === 'bindings' && !scope) throw new IdentityError('missing')
     const path = kind === 'bindings' ? `models/${scope}/bindings` : kind
     const result = object(await (await request(`${modelConfigPath}/${path}/list`,
-      { after_id: after, ...(kind === 'deployments' && scope ? { scope } : {}) }, csrf, signal, 200)).json())
+      { after_id: after, ...(kind === 'models' && scope ? { scope } : {}) }, csrf, signal, 200)).json())
     if (!Array.isArray(result.items) || result.items.length > 20 || result.next !== null && !validId(result.next)
       || !result.items.every((item) => { const { id, version } = object(item); return validId(id) && typeof version === 'string' && /^[1-9]\d{0,18}$/.test(version) })) {
       throw new IdentityError('unavailable')
@@ -392,7 +390,8 @@ export const identity = {
     return adapters
   },
   async modelConfigChange(change: ModelConfigChange, csrf: string) {
-    const { editing, kind, values } = change
+    const { kind, values } = change
+    const editing = kind === 'register' ? undefined : change.editing
     if (editing && !validId(editing.id) || kind === 'bindings' && !validId(change.model.id)) throw new IdentityError('missing')
     const path = kind === 'bindings' ? `models/${change.model.id}/bindings` : kind
     const response = await request(`${modelConfigPath}/${path}${editing ? '/' + editing.id : ''}`,

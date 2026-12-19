@@ -43,7 +43,7 @@ The filename stem identifies the SVG in `boards/`, and a PNG preview where prese
 | 14-admin-users-1440 | Dense People management with selected user | S03 |
 | 14-admin-invite-1440 | Real invitation creation and assignment | S03/S02 |
 | 15-admin-endpoints-1440 | Actual endpoint resources, protocol/trust/credentials separate | S04, live verification S04.5d |
-| 16-admin-models-1440 | Models, operation bindings/deployments, capability-specific settings, profiles and pools distinct (boards illustrative; current S04 contract governs) | S04/S06.2 |
+| 16-admin-models-1440 | Models, operation bindings and endpoint relationships, capability-specific settings, profiles and pools distinct (boards illustrative; current S04 contract governs) | S04/S06.2 |
 | 17-assistant-narrow-390 | Narrow task/companion switching without losing agent context | MS2 |
 
 ## Authority and limitations

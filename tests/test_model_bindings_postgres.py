@@ -7,6 +7,7 @@ import uuid
 from contextlib import contextmanager
 from unittest.mock import patch
 
+from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from backend.app import migrate
@@ -22,7 +23,6 @@ from test_model_endpoints_postgres import save as save_endpoint
 
 URL = '/admin/model-services/config/'
 MODEL = {'name': 'Synthetic chat', 'provider_model_id': 'Proxy/Chat-Exact:Q4', 'model_revision': 'rev-2026.1'}
-DEPLOYMENT = {'name': 'Synthetic serving resource A', 'concurrency_cap': 2, 'enabled': True, 'pool_id': ''}
 CHAT = ('chat', 'openai-compatible-chat-completions', 'chat/completions',
         {'max_output_tokens': 1024, 'context_tokens': 8192, 'vision': True, 'tool_calls': True})
 DENSE = ('dense_embedding', 'openai-compatible-embeddings', 'embeddings', {'send_dimensions': True, 'space': {
@@ -51,10 +51,16 @@ async def items(browser, csrf, path, **filters):
     return response.json()['items']
 
 
-def binding(endpoint, deployment, contract=CHAT, **changes):
+def binding(endpoint, pool="", contract=CHAT, **changes):
     operation, adapter_id, path, settings = contract
-    return {'endpoint_id': endpoint, 'deployment_id': deployment, 'operation': operation, 'adapter_id': adapter_id,
+    return {'endpoint_id': endpoint, 'pool_id': pool, 'operation': operation, 'adapter_id': adapter_id,
             'adapter_version': 1, 'path': path, 'settings': settings, 'model_version': '1', **changes}
+
+
+def registration(endpoint, pool='', contract=CHAT, **changes):
+    fields = binding(endpoint, pool, contract)
+    del fields['model_version']
+    return {**MODEL, **fields, **changes}
 
 
 async def endpoint(browser, csrf, **changes):
@@ -77,38 +83,39 @@ def test_configuration_capacity_topology_and_operation_contracts(target):
             actor, csrf = await sign_in(browser)
             with forbid_provider_io():
                 route_pool = str(await create_pool(browser, csrf, name='Proxy request budget', enabled=True))
-                pool_a = str(await create_pool(browser, csrf, name='Resource A pool', enabled=True))
-                pool_b = str(await create_pool(browser, csrf, name='Resource B pool', enabled=True))
+                pool_a = str(await create_pool(browser, csrf, name='Resource A pool', enabled=True, concurrency_cap=2))
+                pool_b = str(await create_pool(browser, csrf, name='Resource B pool', enabled=True, concurrency_cap=1))
                 proxy = await endpoint(browser, csrf, pool_id=route_pool, concurrency_cap=7)
                 alternate = await endpoint(browser, csrf, name='Alternate synthetic route', pool_id=pool_b)
-                a = await create(browser, csrf, 'deployments', {**DEPLOYMENT, 'pool_id': pool_a})
-                b = await create(browser, csrf, 'deployments', {**DEPLOYMENT, 'concurrency_cap': 1, 'pool_id': pool_b})
-                ma = await create(browser, csrf, 'models', MODEL)
-                mb = await create(browser, csrf, 'models', {**MODEL, 'name': 'Synthetic B', 'provider_model_id': 'Proxy/B'})
-                alias = await create(browser, csrf, 'models', {**MODEL, 'name': 'Alias of A', 'provider_model_id': 'Proxy/Alias'})
-                for kind in (CHAT, DENSE, RERANK):
-                    await create(browser, csrf, f'models/{ma}/bindings', binding(proxy, a, kind))
-                await create(browser, csrf, f'models/{mb}/bindings', binding(proxy, b))
-                await create(browser, csrf, f'models/{mb}/bindings', binding(alternate, b, SPARSE))
-                await create(browser, csrf, f'models/{alias}/bindings', binding(proxy, a))
-                await create(browser, csrf, f'models/{alias}/bindings', binding(alternate, a))
+                ma = await create(browser, csrf, 'register', registration(proxy, pool_a))
+                mb = await create(browser, csrf, 'register', registration(proxy, pool_b, name='Synthetic B', provider_model_id='Proxy/B'))
+                alias = await create(browser, csrf, 'register', registration(proxy, pool_a, name='Alias of A', provider_model_id='Proxy/Alias'))
+                inherited = await create(browser, csrf, 'register', registration(proxy, name='Inherited', model_revision=None))
+                for kind in (DENSE, RERANK):
+                    await create(browser, csrf, f'models/{ma}/bindings', binding(proxy, pool_a, kind))
+                await create(browser, csrf, f'models/{mb}/bindings', binding(alternate, pool_b, SPARSE))
+                await create(browser, csrf, f'models/{alias}/bindings', binding(alternate, pool_a))
                 catalog = (await post(browser, csrf, 'adapters/list', {'after_id': ''})).json()['adapters']
                 assert {m['operation'] for m in catalog} == {'chat', 'dense_embedding', 'learned_sparse_embedding', 'rerank'}
-                assert await items(browser, csrf, 'deployments', scope=a) == [next(d for d in await items(browser, csrf, 'deployments') if d['id'] == a)]
-                registrations = {m['id']: m for m in await items(browser, csrf, 'models')}
-                assert registrations[ma]['provider_model_id'] == 'Proxy/Chat-Exact:Q4'
+                assert (await post(browser, csrf, 'deployments/list', {'after_id': ''})).status_code == 404
+                stored, = await items(browser, csrf, 'models', scope=ma)
+                assert stored['id'] == ma and stored['provider_model_id'] == 'Proxy/Chat-Exact:Q4' and stored['has_embeddings']
                 rows_a, rows_b, rows_alias = [await items(browser, csrf, f'models/{model}/bindings') for model in (ma, mb, alias)]
-                for rows, did, cap, pool in ((rows_a, a, 2, pool_a), (rows_b, b, 1, pool_b), (rows_alias, a, 2, pool_a)):
-                    assert all((row['deployment']['id'], row['deployment']['concurrency_cap'], row['deployment']['pool']['id'], row['state'])
-                               == (did, cap, pool, 'configured') for row in rows)
+                for rows, pool, cap in ((rows_a, pool_a, 2), (rows_b, pool_b, 1), (rows_alias, pool_a, 2)):
+                    assert all((row['pool']['id'], row['state']) == (pool, 'configured') for row in rows)
+                    assert await sql(service, 'SELECT concurrency_cap FROM model_capacity_pool WHERE id=:pool', {'pool': pool}) == [(cap,)]
                 assert {r['endpoint']['id'] for r in rows_alias} == {proxy, alternate}
                 assert {r['endpoint']['pool']['id'] for r in rows_a} == {route_pool}
-                assert next(r for r in rows_b if r['operation'] == 'chat')['endpoint']['id'] == proxy
-                assert next(r for r in rows_b if r['operation'] == 'learned_sparse_embedding')['endpoint']['pool']['id'] == pool_b
+                chat_b = next(r for r in rows_b if r['operation'] == 'chat')
+                assert chat_b['endpoint']['id'] == proxy and chat_b['endpoint']['concurrency_cap'] == 7
+                sparse_b = next(r for r in rows_b if r['operation'] == 'learned_sparse_embedding')
+                assert sparse_b['endpoint']['pool']['id'] == sparse_b['pool']['id'] == pool_b
+                default, = await items(browser, csrf, f'models/{inherited}/bindings')
+                assert default['pool'] is None and default['endpoint']['pool']['id'] == route_pool
                 for contract in (CHAT, DENSE, SPARSE, RERANK):
                     row = next(r for r in rows_a + rows_b if r['operation'] == contract[0])
                     assert (row['adapter_id'], row['path'], row['settings']) == contract[1:]
-                for table, count in (('model_deployment', 2), ('model_registration', 3), ('model_binding', 7)):
+                for table, count in (('model_registration', 4), ('model_binding', 8)):
                     assert await sql(service, f'SELECT count(*) FROM {table}_revision WHERE actor_id=:actor AND occurred_at IS NOT NULL', {'actor': actor}) == [(count,)]
     asyncio.run(run())
 
@@ -124,38 +131,37 @@ def test_authorization_and_invalid_or_disabled_references(target):
             invalid_pool = str(await create_pool(browser, csrf, name='Disabled pool', enabled=False))
             route_pool = str(await create_pool(browser, csrf, name='Current route pool', enabled=True))
             pooled = await endpoint(browser, csrf, pool_id=route_pool)
-            d = await create(browser, csrf, 'deployments', DEPLOYMENT)
-            disabled = await create(browser, csrf, 'deployments', {**DEPLOYMENT, 'enabled': False})
-            m = await create(browser, csrf, 'models', MODEL)
-            unversioned = await create(browser, csrf, 'models', {**MODEL, 'model_revision': None})
-            draft = binding(valid_endpoint, d)
+            extra = str(await create_pool(browser, csrf, name='Optional pool', enabled=True))
+            m = await create(browser, csrf, 'register', registration(valid_endpoint, extra))
+            draft = binding(valid_endpoint, extra)
             path = f'models/{m}/bindings'
-            bid = await create(browser, csrf, path, draft)
-            for name in ('models', 'deployments', 'adapters', path):
+            bid = (await items(browser, csrf, path))[0]['id']
+            for name in ('models', 'adapters', path):
                 assert (await post(guest, other_csrf, name + '/list', {'after_id': ''})).status_code == 403
-            for name, value in (('models', MODEL), ('deployments', DEPLOYMENT), (path, draft),
+            for name, value in (('register', registration(valid_endpoint)), (path, draft),
                                 (f'{path}/{bid}', {**draft, 'version': '1'})):
                 assert (await post(guest, other_csrf, name, value)).status_code == 403
                 assert (await post(browser, other_csrf, name, value)).status_code == 403
                 assert (await post(browser, csrf, name, value, headers={**HEADERS, 'Origin': 'http://other.invalid'})).status_code == 403
-            for values in ({'concurrency_cap': 0}, {'concurrency_cap': True}, {'pool_id': 'bad'}):
-                assert (await post(browser, csrf, 'deployments', {**DEPLOYMENT, **values})).status_code == 400
-            for pool in (invalid_pool, str(uuid.uuid4())):
-                assert (await post(browser, csrf, 'deployments', {**DEPLOYMENT, 'pool_id': pool})).json()['status'] == 'deployment-pool-unavailable'
             for values in ({'provider_model_id': ' Proxy/Chat'}, {'model_revision': ''}, {'provider_model_id': 'x\u202e'}):
-                assert (await post(browser, csrf, 'models', {**MODEL, **values})).status_code == 400
+                assert (await post(browser, csrf, 'register', registration(valid_endpoint, **values))).status_code == 400
             assert (await save_pool(browser, csrf, pool=route_pool, enabled=False)).status_code == 204
             for changes, expected in (
-                ({'endpoint_id': 'bad'}, 400), ({'deployment_id': str(uuid.uuid4())}, 409),
-                ({'deployment_id': disabled}, 409), ({'endpoint_id': str(uuid.uuid4())}, 409),
+                ({'endpoint_id': 'bad'}, 400), ({'pool_id': 'bad'}, 400), ({'pool_id': str(uuid.uuid4())}, 409),
+                ({'pool_id': invalid_pool}, 409), ({'endpoint_id': str(uuid.uuid4())}, 409),
                 ({'endpoint_id': pooled}, 409), ({'endpoint_id': keyed}, 409), ({'adapter_version': 2}, 409),
                 ({'adapter_version': True}, 400), ({'adapter_id': 'not-installed'}, 409), ({'operation': 'rerank'}, 409),
                 ({'path': '/chat/completions'}, 409), ({'path': '../chat/completions'}, 409), ({'path': 'v1/chat/completions'}, 409),
                 ({'settings': {'max_output_tokens': True}}, 400), ({'settings': {'max_output_tokens': 64, 'context_tokens': 32}}, 400),
                 ({'settings': {'max_output_tokens': 64, 'secret': 'synthetic-only'}}, 400),
             ):
-                assert (await post(browser, csrf, path, {**draft, **changes})).status_code == expected
-            assert (await post(browser, csrf, f'models/{unversioned}/bindings', binding(valid_endpoint, d, DENSE))).json()['status'] == 'model-revision-required'
+                assert (await post(browser, csrf, 'register', registration(valid_endpoint, **changes))).status_code == expected
+            assert await sql(service, 'SELECT count(*) FROM model_registration') == [(1,)]
+            unknown = await create(browser, csrf, 'register', registration(valid_endpoint, contract=DENSE, model_revision=None))
+            row, = await items(browser, csrf, f'models/{unknown}/bindings')
+            assert row['state'] == 'embedding-version-unknown' and 'model_revision' not in row['settings']['space']
+            assert (await post(browser, csrf, f'models/{unknown}', {**MODEL, 'version': '1'})).status_code == 204
+            assert (await items(browser, csrf, f'models/{unknown}/bindings'))[0]['state'] == 'configured'
             for contract, invalid in ((DENSE, {'preprocessing': '   '}), (DENSE, {'preprocessing': 'name\u202e'}),
                                       (DENSE, {'query_prefix': 'null\0suffix'}), (DENSE, {'document_prefix': '\ud800'}),
                                       (SPARSE, {'encoding': '\0'}), (SPARSE, {'preprocessing': ' id '})):
@@ -163,20 +169,22 @@ def test_authorization_and_invalid_or_disabled_references(target):
                 desired = ({**settings, 'space': {**settings['space'], **invalid}} if contract is DENSE else {**settings, **invalid})
                 # json= in HTTPX cannot encode a lone surrogate; send ASCII JSON so the request reaches the API.
                 response = await browser.post(PREFIX + URL + path,
-                    content=json.dumps(binding(valid_endpoint, d, contract, settings=desired), ensure_ascii=True),
+                    content=json.dumps(binding(valid_endpoint, extra, contract, settings=desired), ensure_ascii=True),
                     headers={**HEADERS, 'Content-Type': 'application/json', 'X-KSRAG-CSRF': csrf})
                 assert response.status_code == 400
             assert (await save_endpoint(browser, csrf, valid_endpoint, auth='bearer')).status_code == 204
             current, = await items(browser, csrf, path)
             assert current['state'] == 'configured' and current['endpoint']['auth'] == 'bearer' and current['version'] == '1'
-            assert (await post(browser, csrf, f'models/{unversioned}/bindings/{bid}', {**draft, 'version': '1'})).status_code == 404
+            assert (await post(browser, csrf, f'models/{unknown}/bindings/{bid}', {**draft, 'version': '1'})).status_code == 404
+            assert (await post(browser, csrf, f'{path}/{bid}', {**draft, 'version': '1'})).status_code == 204
             assert (await save_endpoint(browser, csrf, valid_endpoint, version='2', auth='anthropic_key')).status_code == 204
             current, = await items(browser, csrf, path)
-            assert current['state'] == 'incompatible' and current['version'] == '1'
-            assert (await post(browser, csrf, f'deployments/{d}', {**DEPLOYMENT, 'enabled': False, 'version': '1'})).status_code == 204
+            assert current['state'] == 'incompatible' and current['version'] == '2'
+            assert (await post(browser, csrf, f'{path}/{bid}', {**draft, 'version': '2'})).json()['status'] == 'binding-incompatible'
+            assert (await save_pool(browser, csrf, pool=extra, enabled=False)).status_code == 204
             current, = await items(browser, csrf, path)
-            assert current['state'] == 'reference-unavailable' and current['deployment']['id'] == d
-            assert await sql(service, 'SELECT count(*) FROM model_binding_revision') == [(1,)]
+            assert current['state'] == 'reference-unavailable' and current['pool']['id'] == extra
+            assert await sql(service, 'SELECT count(*) FROM model_binding_revision') == [(3,)]
     asyncio.run(run())
 
 
@@ -186,35 +194,36 @@ def test_expected_versions_concurrency_and_transactional_rollback(target):
             await initialized(service, browser)
             actor, csrf = await sign_in(browser)
             e = await endpoint(browser, csrf)
-            d = await create(browser, csrf, 'deployments', DEPLOYMENT)
-            m = await create(browser, csrf, 'models', MODEL)
+            m = await create(browser, csrf, 'register', registration(e, contract=DENSE))
             path = f'models/{m}/bindings'
-            saved = binding(e, d, DENSE)
-            bid = await create(browser, csrf, path, saved)
-            for resource, values in ((f'deployments/{d}', DEPLOYMENT), (f'{path}/{bid}', saved), (f'models/{m}', MODEL)):
+            saved = binding(e, contract=DENSE)
+            bid = (await items(browser, csrf, path))[0]['id']
+            for resource, values in ((f'{path}/{bid}', saved), (f'models/{m}', MODEL)):
                 first, second = await asyncio.gather(*(post(browser, csrf, resource, {**values, 'version': '1'}) for _ in range(2)))
                 assert sorted([first.status_code, second.status_code]) == [204, 409]
                 assert (second if second.status_code == 409 else first).json()['status'] == 'model-config-changed'
             assert (await post(browser, csrf, path, saved)).json()['status'] == 'model-config-changed'
-            assert (await post(browser, csrf, f'models/{m}', {**MODEL, 'model_revision': None, 'version': '2'})).json()['status'] == 'model-revision-required'
-            await sql(service, '''ALTER TABLE model_binding_revision ADD CONSTRAINT synthetic_fail_audit CHECK (version < 3)''')
-            try:
-                response = await post(browser, csrf, f'{path}/{bid}', {**saved, 'model_version': '2', 'version': '2'})
-            except DBAPIError:
-                pass
-            else:
-                assert response.status_code == 503
-            for table in ('model_binding', 'model_registration', 'model_deployment'):
+            await sql(service, """ALTER TABLE model_binding_revision ADD CONSTRAINT synthetic_fail_audit
+                CHECK (version < 3 AND operation <> 'chat')""")
+            for resource, draft in ((f'{path}/{bid}', {**saved, 'model_version': '2', 'version': '2'}),
+                                    ('register', registration(e))):
+                try:
+                    response = await post(browser, csrf, resource, draft)
+                except DBAPIError:
+                    pass
+                else:
+                    assert response.status_code == 503
+            for table in ('model_binding', 'model_registration'):
                 assert await sql(service, f'SELECT version FROM {table}') == [(2,)]
                 assert await sql(service, f'SELECT version, actor_id FROM {table}_revision ORDER BY version') == [(1, actor), (2, actor)]
     asyncio.run(run())
 
 
-def test_forward_upgrade_and_restart_retains_record_links_but_not_legacy_operations(target, tmp_path):
+def test_forward_upgrade_and_restart_preserves_audit_and_requires_capacity_review(target, tmp_path):
     async def run():
         prior = migration_config()
         copied = tmp_path / 'prior'
-        shutil.copytree('backend/migrations', copied, ignore=shutil.ignore_patterns('010_*', '__pycache__'))
+        shutil.copytree('backend/migrations', copied, ignore=shutil.ignore_patterns('011_*', '__pycache__'))
         prior.set_main_option('script_location', str(copied))
         await migrate.upgrade(target[0], prior)
         def app_for(config):
@@ -224,27 +233,40 @@ def test_forward_upgrade_and_restart_retains_record_links_but_not_legacy_operati
         async with app.router.lifespan_context(app), client(app) as browser:
             service = app.state.identity.service
             await initialized(service, browser)
-            _, csrf = await sign_in(browser)
+            actor, csrf = await sign_in(browser)
             cookie = browser.cookies[COOKIE]
             e = await endpoint(browser, csrf)
-            await sql(service, "UPDATE model_endpoint_revision SET config=config || CAST(:legacy AS jsonb)", {
-                'legacy': '{"operations":[{"adapter":"openai-compatible-chat-completions","vision":true}]}',
-            })
+            m, d, b = [uuid.uuid4() for _ in range(3)]
+            params = {'m': m, 'd': d, 'b': b, 'e': e, 'actor': actor,
+                      'settings': json.dumps({'max_output_tokens': 64, 'vision': False, 'tool_calls': False}),
+                      'legacy': json.dumps({'operations': [{'adapter': CHAT[1], 'vision': True}]})}
+            async with service.engine.begin() as conn:
+                for table, command in (('model_registration', ':m, 1'), ('model_deployment', ':d, 1'), ('model_binding', ':b, 1, :m')):
+                    await conn.execute(text(f'INSERT INTO {table} VALUES ({command})'), params)
+                await conn.execute(text("""INSERT INTO model_registration_revision (id, version, actor_id, name, provider_model_id)
+                    VALUES (:m, 1, :actor, 'Old model', 'Exact/Old')"""), params)
+                await conn.execute(text("""INSERT INTO model_deployment_revision (id, version, actor_id, name, concurrency_cap, enabled)
+                    VALUES (:d, 1, :actor, 'Old capacity', 2, true)"""), params)
+                await conn.execute(text("""INSERT INTO model_binding_revision
+                    (id, version, actor_id, endpoint_id, deployment_id, operation, adapter_id, adapter_version, path, settings)
+                    VALUES (:b, 1, :actor, :e, :d, 'chat', 'openai-compatible-chat-completions', 1, 'chat/completions',
+                    CAST(:settings AS jsonb))"""), params)
+                await conn.execute(text('UPDATE model_endpoint_revision SET config=config || CAST(:legacy AS jsonb)'), params)
         await migrate.upgrade(target[0], migration_config())
+        path = f'models/{m}/bindings'
         for step in (1, 2):
             app = app_for(migration_config())
             async with app.router.lifespan_context(app), client(app) as browser:
                 browser.cookies.set(COOKIE, cookie, domain='127.0.0.1')
+                row, = await items(browser, csrf, path)
+                assert row['id'] == str(b) and row['endpoint']['id'] == e and row['pool'] is None
+                assert row['endpoint']['base_url'] == 'http://proxy.invalid/tenant/api/v1' and row['settings']['vision'] is False
+                service = app.state.identity.service
                 if step == 1:
-                    for kind in ('models', 'deployments'):
-                        assert await items(browser, csrf, kind) == []
-                    m = await create(browser, csrf, 'models', MODEL)
-                    d = await create(browser, csrf, 'deployments', DEPLOYMENT)
-                    b = await create(browser, csrf, f'models/{m}/bindings', binding(e, d, CHAT, settings={'max_output_tokens': 1024}))
+                    assert row['state'] == 'capacity-review' and row['version'] == '1'
+                    assert (await post(browser, csrf, f'{path}/{b}', {**binding(e, settings={'max_output_tokens': 64}), 'version': '1'})).status_code == 204
                 else:
-                    current, = await items(browser, csrf, f'models/{m}/bindings')
-                    assert current['id'] == b and current['deployment']['id'] == d and current['endpoint']['id'] == e
-                    assert current['endpoint']['base_url'] == 'http://proxy.invalid/tenant/api/v1'
-                    assert current['settings']['vision'] is False and current['settings']['tool_calls'] is False
-                    assert current['version'] == '1'
+                    assert row['state'] == 'configured' and row['version'] == '2'
+                    assert await sql(service, 'SELECT version, legacy_deployment_id, actor_id FROM model_binding_revision ORDER BY version') == [(1, d, actor), (2, None, actor)]
+                    assert await sql(service, 'SELECT id, concurrency_cap FROM model_deployment_revision') == [(d, 2)]
     asyncio.run(run())

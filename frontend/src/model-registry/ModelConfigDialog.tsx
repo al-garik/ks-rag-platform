@@ -3,7 +3,7 @@ import { Button, Checkbox, TextInput } from '@mantine/core'
 import { useBeforeUnload, useBlocker } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAttempt } from '../identity/Entry'
-import { identity, IdentityError, modelOperations, type Binding, type Deployment, type Endpoint, type ModelAdapter,
+import { identity, IdentityError, modelOperations, type Binding, type BindingValues, type Endpoint, type ModelAdapter,
   type ModelConfigChange, type PoolCursor, type RegisteredModel, type Snapshot } from '../identity/api'
 import { fieldSize, textClasses, WorkbenchSelect } from '../shared/controls'
 import type { Message } from '../shared/locale'
@@ -12,15 +12,15 @@ import { Callout } from '../shared/ui'
 import { adapterLabels, operationLabels, parseSettings, settingDraft, settingsFields } from './ModelSettings'
 import './endpoints.css'
 
-export type ModelEditor = { kind: 'models'; record?: RegisteredModel }
-  | { kind: 'deployments'; record?: Deployment }
-  | { kind: 'bindings'; model: RegisteredModel; record?: Binding }
+export type ModelEditor = { kind: 'models'; record: RegisteredModel }
+  | { kind: 'register'; record?: never; endpoint?: Binding['endpoint'] }
+  | { kind: 'bindings'; model: RegisteredModel; record?: Binding; endpoint?: Binding['endpoint'] }
 
 type Choice = { id: string; name: string }
 type ReadChoices<T, C> = (at: C | undefined, signal: AbortSignal) => Promise<{ items: T[]; next: C | null }>
-function ReferenceSelect<T extends Choice, C>({ label, selected, select, read, disabled, error, empty, eligible, caption, denied }: {
+function ReferenceSelect<T extends Choice, C>({ label, selected, select, read, disabled, error, empty, eligible, caption, denied, autofocus }: {
   label: Message; selected: T | null; select: (value: T | null) => void; read: ReadChoices<T, C>; disabled: boolean;
-  error?: string; empty?: boolean; eligible?: (value: T) => boolean; caption?: (value: T) => string; denied: () => void
+  error?: string; empty?: Message; autofocus?: boolean; eligible?: (value: T) => boolean; caption?: (value: T) => string; denied: () => void
 }) {
   const { t } = useTranslation()
   const [history, setHistory] = useState<C[]>([])
@@ -46,9 +46,9 @@ function ReferenceSelect<T extends Choice, C>({ label, selected, select, read, d
   function go(to: C[]) { setPage(undefined); setFailed(false); setHistory(to) }
   return <div>
     <WorkbenchSelect inDialog label={t(label)} required={!empty} value={selected?.id ?? (empty ? '-' : null)} error={error}
-      data={empty ? [{ value: '-', label: t('endpointNoPool') }, ...options] : options}
+      data={empty ? [{ value: '-', label: t(empty) }, ...options] : options}
       renderOption={({ option }) => <span className="model-reference-option">{option.label}</span>}
-      disabled={disabled || !page} placeholder={t(!page ? 'linksLoading' : 'modelChoose')}
+      data-autofocus={autofocus || undefined} disabled={disabled || !page} placeholder={t(!page ? 'linksLoading' : 'modelChoose')}
       onChange={(value) => select(available.find((item) => item.id === value) ?? null)} />
     {selected && <p className="pool-reference">{t(label)}: <bdi>{selected.name}</bdi>{caption && <> · <bdi>{caption(selected)}</bdi></>} · <code>{selected.id}</code></p>}
     {failed ? <div className="pools-controls"><span role="alert">{t('modelChoicesFailed')}</span>
@@ -70,17 +70,14 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
   const { t } = useTranslation()
   const { kind, record } = editor
   const model = kind === 'models' ? editor.record : undefined
-  const deployment = kind === 'deployments' ? editor.record : undefined
   const binding = kind === 'bindings' ? editor.record : undefined
-  const target = kind === 'bindings' ? editor.model.name : model?.name ?? deployment?.name
-  const [name, setName] = useState(model?.name ?? deployment?.name ?? '')
+  const target = kind === 'bindings' ? editor.model.name : model?.name
+  const [name, setName] = useState(model?.name ?? '')
   const [provider, setProvider] = useState(model?.provider_model_id ?? '')
   const [modelRevision, setModelRevision] = useState(model?.model_revision ?? '')
-  const [cap, setCap] = useState(String(deployment?.concurrency_cap ?? ''))
-  const [enabled, setEnabled] = useState(deployment?.enabled ?? true)
-  const [pool, setPool] = useState<(NonNullable<Endpoint['pool']> & { concurrency_cap?: number }) | null>(deployment?.pool ?? null)
-  const [route, setRoute] = useState<Binding['endpoint'] | null>(binding?.endpoint ?? null)
-  const [serving, setServing] = useState<Binding['deployment'] | null>(binding?.deployment ?? null)
+  const [pool, setPool] = useState<(NonNullable<Endpoint['pool']> & { concurrency_cap?: number }) | null>(binding?.pool ?? null)
+  const [capacityOpen, setCapacityOpen] = useState(!!binding?.pool || binding?.state === 'capacity-review')
+  const [route, setRoute] = useState<Binding['endpoint'] | null>(binding?.endpoint ?? (kind === 'models' ? null : editor.endpoint ?? null))
   const [operation, setOperation] = useState(binding?.operation ?? 'chat')
   const [adapterKey, setAdapterKey] = useState(binding ? `${binding.adapter_id}@${binding.adapter_version}` : '')
   const [adapters, setAdapters] = useState<ModelAdapter[]>()
@@ -111,10 +108,9 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
       const page = await identity.endpoints(cursor ?? '', csrf, signal)
       return { items: page.endpoints, next: page.next }
     },
-    deployment: (cursor: string | undefined, signal: AbortSignal) => identity.modelConfig('deployments', cursor ?? '', csrf, signal),
   }))
   useEffect(() => {
-    if (kind !== 'bindings') return
+    if (kind === 'models') return
     const controller = new AbortController()
     void identity.modelAdapters(csrf, controller.signal).then((value) => {
       if (!controller.signal.aborted) setAdapters(value)
@@ -125,19 +121,21 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
     })
     return () => controller.abort()
   }, [kind, csrf, denied, catalogRetry])
-  const protocolChoices = adapters?.filter((a) => a.operation === operation && (!route || a.auth_modes.includes(route.auth))) ?? []
+  const protocolChoices = adapters?.filter((a) => a.operation === operation && !!route && a.auth_modes.includes(route.auth)) ?? []
   const keyOf = (adapter: ModelAdapter) => `${adapter.id}@${adapter.version}`
-  // Recommend a chat contract, but never declare vision/tools or change a saved selection silently.
-  const recommendation = !binding && !adapterKey && protocolChoices.length ? protocolChoices[0] : undefined
+  // Suggest only a unique auth-compatible contract, never declare capabilities.
+  const recommendation = !adapterKey && protocolChoices.length === 1 ? protocolChoices[0] : undefined
   const adapter = protocolChoices.find((item) => keyOf(item) === adapterKey) ?? recommendation
   const mark = (field: string) => { setDirty(true); setErrors((state) => ({ ...state, [field]: undefined } as Record<string, Message>)); attempt.setFailure(undefined) }
   const edit = (field: string, value: string | boolean) => { mark(field); setSettings((state) => ({ ...state, [field]: value })) }
-  const finishLabel = kind === 'models' ? 'modelCreate' : kind === 'deployments' ? 'deploymentCreate' : 'bindingAdd'
-  const title = record ? kind === 'models' ? 'modelEdit' : kind === 'deployments' ? 'deploymentEdit' : 'bindingEdit' : finishLabel
+  const finishLabel = kind === 'register' ? 'modelCreate' : 'bindingAdd'
+  const title = record ? kind === 'models' ? 'modelEdit' : 'bindingEdit' : finishLabel
+  const embedding = operation === 'dense_embedding' || operation === 'learned_sparse_embedding'
+  const showVersion = kind === 'register' ? embedding : kind === 'models' && (model?.has_embeddings || !!model?.model_revision)
   const invalidText = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u
   const validIdentity = (value: string) => !!value && value === value.trim() && Array.from(value).length <= 256 && !invalidText.test(value)
   const validName = !!name.trim() && Array.from(name).length <= 128 && !invalidText.test(name)
-  const poolReady = !pool || pool.enabled
+  const canSaveUnchanged = binding?.state === 'capacity-review'
   function cancel() {
     if (attempt.busy) return
     if (blocked.state === 'blocked') blocked.reset()
@@ -147,27 +145,28 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (locked || record && !dirty) return
+    if (locked || record && !dirty && !canSaveUnchanged) return
     const fields: Record<string, Message> = {}
     let command: ModelConfigChange | undefined
-    if (kind === 'bindings') {
+    const display = name.trim() || provider
+    const registration = { name: display, provider_model_id: provider,
+      model_revision: kind === 'models' || embedding ? modelRevision || null : null }
+    if (kind !== 'bindings') {
+      if ((kind === 'models' || name.trim()) && !validName || !name.trim() && Array.from(display).length > 128) fields.name = 'invalidPoolName'
+      if (!validIdentity(provider)) fields.provider = 'modelExactIdInvalid'
+      if (registration.model_revision && !validIdentity(registration.model_revision)) fields.revision = 'modelExactIdInvalid'
+    }
+    if (kind === 'models') command = { kind, editing: editor.record, values: registration }
+    else {
       if (!route || route.pool?.enabled === false) fields.endpoint = 'bindingChooseEndpoint'
-      if (!serving || !serving.enabled || serving.pool?.enabled === false) fields.deployment = 'bindingChooseDeployment'
+      if (pool && !pool.enabled) fields.pool = 'modelPoolUnavailable'
       if (!adapter) fields.adapter = 'bindingChooseAdapter'
       const values = parseSettings(operation, settings, fields)
-      if (adapter && route && serving) command = { kind, model: editor.model, editing: binding, values: {
-        endpoint_id: route.id, deployment_id: serving.id, operation, adapter_id: adapter.id, adapter_version: adapter.version, path: adapter.path, settings: values,
-      } }
-    } else {
-      if (!validName) fields.name = 'invalidPoolName'
-      if (kind === 'models') {
-        if (!validIdentity(provider)) fields.provider = 'modelExactIdInvalid'
-        if (modelRevision && !validIdentity(modelRevision)) fields.revision = 'modelExactIdInvalid'
-        command = { kind, editing: model, values: { name, provider_model_id: provider, model_revision: modelRevision || null } }
-      } else {
-        if (!/^[0-9]+$/.test(cap) || Number(cap) < 1 || Number(cap) > 2147483647) fields.cap = 'invalidPoolCap'
-        if (!poolReady) fields.pool = 'modelPoolUnavailable'
-        command = { kind, editing: deployment, values: { name, concurrency_cap: Number(cap), enabled, pool_id: pool?.id ?? '' } }
+      if (adapter && route) {
+        const connection: BindingValues = { endpoint_id: route.id, pool_id: pool?.id ?? '', operation,
+          adapter_id: adapter.id, adapter_version: adapter.version, path: adapter.path, settings: values }
+        command = kind === 'register' ? { kind, values: { ...registration, ...connection } }
+          : { kind, model: editor.model, editing: binding, values: connection }
       }
     }
     setErrors(fields)
@@ -185,49 +184,42 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
       if (error.kind === 'denied' || error.kind === 'unauthenticated') denied()
       else if (error.kind === 'model-config-changed' || error.kind === 'missing') setTerminal('modelConfigChanged')
       else if (error.kind === 'unavailable') setTerminal('modelUnconfirmed')
-      else if (error.kind === 'deployment-pool-unavailable') setErrors({ pool: 'modelPoolUnavailable' })
+      else if (error.kind === 'binding-pool-unavailable') setErrors({ pool: 'modelPoolUnavailable' })
       else if (error.kind === 'binding-reference-unavailable') attempt.setFailure({ key: 'bindingReferenceUnavailable' })
       else if (error.kind === 'binding-incompatible') setErrors({ adapter: 'bindingIncompatible' })
-      else if (error.kind === 'model-revision-required') attempt.setFailure({ key: 'modelRevisionRequired' })
       else attempt.setFailure({ key: 'modelFieldInvalid' })
     })
   }
-  const requireRevision = kind === 'bindings' && !editor.model.model_revision && operation.includes('embedding')
   return <WorkbenchDialog opened title={target ? `${t(title)}: ${target}` : t(title)} onClose={cancel} busy={attempt.busy} returnFocus={false}>
     <form method="post" className="pools-form endpoint-form" aria-busy={attempt.busy} noValidate onSubmit={(event) => { void submit(event) }}>
       <div className="pools-form endpoint-form-fields">
         <p className="pool-reference">{t('modelSaveOnly')}</p>
-        {kind !== 'bindings' && <TextInput name="name" label={t(kind === 'models' ? 'modelName' : 'deploymentName')}
-          classNames={textClasses} size={fieldSize} value={name} disabled={locked} required data-autofocus
-          error={errors.name && t(errors.name)} onChange={(event) => { mark('name'); setName(event.currentTarget.value) }} />}
-        {kind === 'models' && <>
+        {kind !== 'models' && <>
+          <ReferenceSelect<Binding['endpoint'], string> label="bindingEndpoint" selected={route} select={(value) => {
+            mark('endpoint'); setRoute(value)
+            if (!binding) setAdapterKey('')
+          }} read={readRefs.endpoint} caption={(value) => value.base_url} autofocus={!route} disabled={locked}
+            eligible={(value) => value.pool?.enabled !== false} error={errors.endpoint && t(errors.endpoint)} denied={denied} />
+          {kind === 'register' && !route && <p className="field-description">{t('modelChooseEndpointFirst')}</p>}
+        </>}
+        {(kind === 'models' || kind === 'register' && route) && <>
           <TextInput name="provider_model_id" label={t('modelExactId')} description={t('modelExactIdHelp')} classNames={textClasses} size={fieldSize}
-            value={provider} disabled={locked} required error={errors.provider && t(errors.provider)} onChange={(event) => { mark('provider'); setProvider(event.currentTarget.value) }} />
-          <TextInput name="model_revision" label={t('modelSemanticRevision')} description={t('modelSemanticRevisionHelp')} classNames={textClasses} size={fieldSize}
-            value={modelRevision} disabled={locked} error={errors.revision && t(errors.revision)} onChange={(event) => { mark('revision'); setModelRevision(event.currentTarget.value) }} />
+            value={provider} disabled={locked} required data-autofocus={kind === 'models' || kind === 'register' && !!editor.endpoint ? true : undefined}
+            error={errors.provider && t(errors.provider)} onChange={(event) => { mark('provider'); setProvider(event.currentTarget.value) }} />
+          <TextInput name="name" label={t('modelName')} description={kind === 'register' ? t('modelNameDefault') : undefined}
+            classNames={textClasses} size={fieldSize} value={name} placeholder={kind === 'register' ? provider : undefined} disabled={locked} required={kind === 'models'}
+            error={errors.name && t(errors.name)} onChange={(event) => { mark('name'); setName(event.currentTarget.value) }} />
+          {kind === 'models' && showVersion && <TextInput name="model_revision" label={t('modelSemanticRevision')} description={t('modelSemanticRevisionHelp')}
+            classNames={textClasses} size={fieldSize} value={modelRevision} disabled={locked}
+            error={errors.revision && t(errors.revision)} onChange={(event) => { mark('revision'); setModelRevision(event.currentTarget.value) }} />}
         </>}
-        {kind === 'deployments' && <>
-          <TextInput name="cap" label={t('poolCap')} description={t('deploymentCapHelp')} classNames={textClasses} size={fieldSize} inputMode="numeric"
-            value={cap} disabled={locked} required error={errors.cap && t(errors.cap)} onChange={(event) => { mark('cap'); setCap(event.currentTarget.value) }} />
-          <ReferenceSelect<NonNullable<typeof pool>, PoolCursor> label="deploymentPool" selected={pool} select={(value) => { mark('pool'); setPool(value) }}
-            read={readRefs.pool} empty caption={(value) => value.concurrency_cap === undefined ? t('deploymentPool') : t('modelChoiceCap', { cap: value.concurrency_cap })} eligible={(value) => value.enabled} disabled={locked} error={errors.pool && t(errors.pool)} denied={denied} />
-          <Checkbox checked={enabled} disabled={locked} label={t('deploymentEnabled')} description={t('deploymentEnabledHelp')}
-            onChange={(event) => { mark('enabled'); setEnabled(event.currentTarget.checked) }} />
-        </>}
-        {kind === 'bindings' && <>
-          <WorkbenchSelect inDialog required label={t('bindingOperation')} value={operation} disabled={locked} data-autofocus
+        {kind !== 'models' && route && <>
+          <WorkbenchSelect inDialog required label={t('bindingOperation')} value={operation} disabled={locked}
             data={modelOperations.map((value) => ({ value, label: t(operationLabels[value]) }))}
             onChange={(value) => {
               const next = modelOperations.find((op) => op === value)
               if (next && next !== operation) { mark('operation'); setErrors({}); setOperation(next); setAdapterKey(''); setSettings(settingDraft(next, binding)) }
             }} />
-          <fieldset className="endpoint-fields"><legend>{t('bindingRouteCapacity')}</legend>
-            <ReferenceSelect<Binding['endpoint'], string> label="bindingEndpoint" selected={route} select={(value) => { mark('endpoint'); setRoute(value) }}
-              read={readRefs.endpoint} caption={(value) => value.base_url} disabled={locked} eligible={(value) => value.pool?.enabled !== false} error={errors.endpoint && t(errors.endpoint)} denied={denied} />
-            <ReferenceSelect<Binding['deployment'], string> label="bindingDeployment" selected={serving} select={(value) => { mark('deployment'); setServing(value) }}
-              read={readRefs.deployment} caption={(value) => `${t('modelChoiceCap', { cap: value.concurrency_cap })} · ${value.pool?.name ?? t('endpointNoPool')}`} disabled={locked} eligible={(value) => value.enabled && value.pool?.enabled !== false} error={errors.deployment && t(errors.deployment)} denied={denied} />
-            <p className="field-description">{t('bindingDeploymentHelp')}</p>
-          </fieldset>
           <fieldset className="endpoint-fields"><legend>{t('bindingProtocol')}</legend>
             <WorkbenchSelect inDialog required label={t('bindingAdapter')} value={adapter ? keyOf(adapter) : null} disabled={locked || !adapters}
               placeholder={t(adapters ? 'modelChoose' : 'linksLoading')} error={errors.adapter && t(errors.adapter)}
@@ -242,7 +234,10 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
           <fieldset className="endpoint-fields"><legend>{t('bindingSettings')}</legend>
             {operation === 'chat' && <p className="field-description">{t('bindingDeclarationHelp')}</p>}
             {operation === 'learned_sparse_embedding' && <p className="field-description">{t('bindingSparseHelp')}</p>}
-            {requireRevision && <Callout>{t('modelRevisionRequired')}</Callout>}
+            {kind === 'register' && showVersion && <TextInput name="model_revision" label={t('modelSemanticRevision')} description={t('modelSemanticRevisionHelp')}
+              classNames={textClasses} size={fieldSize} value={modelRevision} disabled={locked}
+              error={errors.revision && t(errors.revision)} onChange={(event) => { mark('revision'); setModelRevision(event.currentTarget.value) }} />}
+            {kind === 'bindings' && embedding && !editor.model.model_revision && <p className="field-description">{t('modelEmbeddingVersionUnknown')}</p>}
             <div className="endpoint-field-grid">
               {settingsFields[operation].map((field) => {
                 const { key, label, choices, optional, initial, max } = field
@@ -257,10 +252,23 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
               })}
             </div>
           </fieldset>
+          <div className="pools-form">
+            {binding?.state === 'capacity-review' && <Callout>{t('bindingCapacityReview')}</Callout>}
+            <div><Button className="button secondary" type="button" disabled={locked} aria-expanded={capacityOpen}
+              aria-controls="model-capacity-settings" onClick={() => setCapacityOpen((value) => !value)}>{t('bindingAdvancedCapacity')}</Button></div>
+            <div id="model-capacity-settings" hidden={!capacityOpen}>
+              {capacityOpen && <>
+                <p className="field-description">{t('bindingPoolHelp')}</p>
+                <ReferenceSelect<NonNullable<typeof pool>, PoolCursor> label="bindingPool" selected={pool} select={(value) => { mark('pool'); setPool(value) }}
+                  read={readRefs.pool} empty="bindingInheritCapacity" caption={(value) => value.concurrency_cap === undefined ? '' : t('modelChoiceCap', { cap: value.concurrency_cap })}
+                  eligible={(value) => value.enabled} disabled={locked} error={errors.pool && t(errors.pool)} denied={denied} />
+              </>}
+            </div>
+          </div>
         </>}
-        {terminal && <Callout>{t(terminal)}</Callout>}
-        {attempt.failure && <Callout>{t(attempt.failure.key, { seconds: attempt.failure.seconds })}</Callout>}
       </div>
+      {terminal && <Callout>{t(terminal)}</Callout>}
+      {attempt.failure && <Callout>{t(attempt.failure.key, { seconds: attempt.failure.seconds })}</Callout>}
       {decided && <Callout kind="notice">{t(attempt.busy ? 'waitForSave' : 'modelDiscard')}</Callout>}
       <div className="form-actions">
         <Button className="button secondary" type="button" disabled={attempt.busy} onClick={cancel}>
@@ -270,7 +278,7 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
           if (blocked.state === 'blocked') blocked.proceed()
           close(!!terminal)
         }}>{t('discard')}</Button> : !terminal && <Button className="button primary" type="submit"
-          disabled={attempt.busy || attempt.backoff || !!record && !dirty || requireRevision || kind === 'bindings' && !adapters}>
+          disabled={attempt.busy || attempt.backoff || !!record && !dirty && !canSaveUnchanged || kind !== 'models' && (!route || !adapters)}>
           {t(attempt.busy ? 'adminSubmitting' : record ? 'modelSave' : finishLabel)}
         </Button>}
       </div>

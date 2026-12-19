@@ -14,9 +14,9 @@ from pydantic import SecretStr, ValidationError
 from backend.app.model_adapters import AdapterError, ApprovedAttempt, Failure, invoke, require_support, stream_chat
 from backend.app.model_adapters.adapters import ANTHROPIC_CHAT, COHERE_RERANK, MANIFESTS, OPENAI_CHAT, OPENAI_DENSE, TEI_SPARSE
 from backend.app.model_adapters.operations import (
-    AssistantMessage, Candidate, ChatComplete, ChatRequest, ChatResult, DenseRequest, DenseResult, DenseSpace,
+    AssistantMessage, Candidate, ChatComplete, ChatRequest, ChatResult, DenseRequest, DenseResult, DenseSpace, DenseSpaceSettings,
     InlineImage, ObjectShape, Operation, RankedCandidate, RerankRequest, RerankResult, SparseRequest, SparseResult,
-    SparseSpace, SparseWeight, TextDelta, Tool, ToolCall, ToolResult, UserMessage,
+    SparseSpace, SparseSpaceSettings, SparseWeight, TextDelta, Tool, ToolCall, ToolResult, UserMessage,
 )
 from backend.app.model_adapters.wire import BODY_BYTES, EVENT_BYTES, EVENT_COUNT, STREAM_BYTES
 
@@ -39,6 +39,18 @@ SPARSE = SparseRequest(texts=("one", "two"), input_kind="query",
 RERANK = RerankRequest(model="rerank-fixture", query="one", candidates=(Candidate(id="first", text="same"),
                        Candidate(id="second", text="same"), Candidate(id="third", text="other")),
                        top_n=2, max_tokens_per_doc=120)
+
+
+@pytest.mark.parametrize('request_type,saved,settings_type', (
+    (DenseRequest, DENSE, DenseSpaceSettings), (SparseRequest, SPARSE, SparseSpaceSettings),
+))
+def test_configuration_settings_cannot_be_used_as_executable_embedding_space(request_type, saved, settings_type):
+    settings = saved.space.model_dump(exclude={'model_revision'})
+    draft = settings_type.model_validate(settings)
+    request = saved.model_dump()
+    for value in (settings, draft):
+        with pytest.raises(ValidationError):
+            request_type.model_validate({**request, 'space': value})
 
 
 @pytest.fixture(autouse=True)

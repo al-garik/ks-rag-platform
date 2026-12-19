@@ -116,14 +116,17 @@ class ChatComplete(ContractValue):
     result: ChatResult
 
 
-class DenseSpace(ContractValue):
-    model_revision: Identity
+class DenseSpaceSettings(ContractValue):
     preprocessing: Identity
     dimension: Annotated[int, Field(gt=0, le=8192)]
     metric: Literal["cosine", "dot", "euclidean"]
     normalization: Literal["none", "unit"]
     query_prefix: Annotated[str, Field(max_length=256)] = ""
     document_prefix: Annotated[str, Field(max_length=256)] = ""
+
+
+class DenseSpace(DenseSpaceSettings):
+    model_revision: Identity
 
 
 InputKind = Literal["query", "document"]
@@ -144,8 +147,7 @@ class DenseResult(ContractValue):
     vectors: tuple[tuple[float, ...], ...]
 
 
-class SparseSpace(ContractValue):
-    model_revision: Identity
+class SparseSpaceSettings(ContractValue):
     encoding: Identity  # Vocabulary/tokenizer and weight encoding identity.
     preprocessing: Identity
     vocabulary_size: Annotated[int, Field(gt=0, le=2**32)]
@@ -153,9 +155,13 @@ class SparseSpace(ContractValue):
     document_prompt: Name | None = None
 
 
+class SparseSpace(SparseSpaceSettings):
+    model_revision: Identity
+
+
 class SparseRequest(ContractValue):
     operation: Literal[Operation.SPARSE] = Operation.SPARSE
-    # TEI binds a single served model to the deployment; no wire model override.
+    # TEI binds a single served model to the endpoint; no wire model override.
     space: SparseSpace
     input_kind: InputKind
     texts: TextBatch

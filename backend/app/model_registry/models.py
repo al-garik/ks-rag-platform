@@ -12,9 +12,9 @@ from ..identity import crypto
 from ..identity.admin import AdminUsers
 from ..identity.profile import BIDI_CONTROLS
 from ..model_adapters import MANIFESTS
-from ..model_adapters.operations import ContractValue, DenseSpace, Operation, SparseSpace
+from ..model_adapters.operations import ContractValue, DenseSpaceSettings, Operation, SparseSpaceSettings
 from .endpoints import base_prefix, canonical_id
-from .pools import CAP_MAX, PAGE_SIZE, VERSION_MAX, pool_text
+from .pools import PAGE_SIZE, VERSION_MAX, pool_text
 
 
 class ModelConfigConflict(Exception):
@@ -31,8 +31,8 @@ class ChatSettings(ContractValue):
 
 
 class DenseSettings(ContractValue):
-    # The semantic revision is owned by the registration; never duplicated in a binding.
-    space: DenseSpace
+    # Configuration settings cannot be used as an executable space without a version.
+    space: DenseSpaceSettings
     send_dimensions: bool = False
 
 
@@ -50,7 +50,7 @@ def exact_identity(value, *, optional=False):
     return value  # No case folding, Unicode normalization, alias rewriting or trimming.
 
 
-def operation_settings(manifest, supplied, revision):
+def operation_settings(manifest, supplied):
     try:
         if manifest.operation == Operation.CHAT:
             value = ChatSettings.model_validate(supplied)
@@ -61,8 +61,6 @@ def operation_settings(manifest, supplied, revision):
                 raise ModelConfigConflict('binding-incompatible')
             return value.model_dump()
         if manifest.operation in {Operation.DENSE, Operation.SPARSE}:
-            if revision is None:
-                raise ModelConfigConflict('model-revision-required')
             space = supplied if manifest.operation == Operation.SPARSE else supplied.get('space')
             if type(space) is not dict or 'model_revision' in space:
                 raise crypto.Invalid
@@ -75,13 +73,9 @@ def operation_settings(manifest, supplied, revision):
                     # Prefixes are literal (including significant trailing whitespace).
                     if type(prefix) is not str or any(c == '\x00' or unicodedata.category(c) == 'Cs' for c in prefix):
                         raise crypto.Invalid
-            enriched = {**space, 'model_revision': revision}
             if manifest.operation == Operation.DENSE:
-                value = DenseSettings.model_validate({**supplied, 'space': enriched}).model_dump()
-                del value['space']['model_revision']
-                return value
-            value = SparseSpace.model_validate(enriched).model_dump(exclude={'model_revision'})
-            return value
+                return DenseSettings.model_validate(supplied).model_dump()
+            return SparseSpaceSettings.model_validate(supplied).model_dump()
         return RerankSettings.model_validate(supplied).model_dump()
     except ValidationError:
         raise crypto.Invalid from None
@@ -104,10 +98,11 @@ def compatible(manifest, endpoint):
 
 
 # These are fixed internal table/column sets, never input SQL identifiers.
-TABLES = {'deployments': ('model_deployment', ('name', 'concurrency_cap', 'enabled', 'pool_id')),
-          'models': ('model_registration', ('name', 'provider_model_id', 'model_revision')),
-          'bindings': ('model_binding', ('endpoint_id', 'deployment_id', 'operation', 'adapter_id',
+TABLES = {'models': ('model_registration', ('name', 'provider_model_id', 'model_revision')),
+          'bindings': ('model_binding', ('endpoint_id', 'pool_id', 'operation', 'adapter_id',
                                          'adapter_version', 'path', 'settings'))}
+
+EMBEDDINGS = {Operation.DENSE, Operation.SPARSE}
 
 
 def ref(identifier, name, **values):
@@ -126,23 +121,22 @@ class ModelConfiguration:
             return {'adapters': [{'id': m.id, 'version': m.version, 'operation': m.operation, 'path': m.path,
                                   'auth_modes': m.auth_modes, 'features': sorted(m.features)} for m in MANIFESTS]}
         table, _ = TABLES[kind]
-        if kind == 'deployments':
-            extra = ', p.name AS pool_name, p.enabled AS pool_enabled'
-            joins = 'LEFT JOIN model_capacity_pool p ON p.id=r.pool_id'
-            scope_filter = 'AND (CAST(:scope AS uuid) IS NULL OR h.id=:scope)'
-        elif kind == 'bindings':
+        if kind == 'bindings':
             extra = ''', CAST(er.config AS text) AS endpoint_config, er.pool_id AS route_pool_id,
-                rp.name AS route_pool_name, rp.enabled AS route_pool_enabled, dr.name AS deployment_name,
-                dr.enabled, dr.concurrency_cap, dr.pool_id, dp.name AS pool_name, dp.enabled AS pool_enabled'''
+                rp.name AS route_pool_name, rp.enabled AS route_pool_enabled, er.concurrency_cap,
+                p.name AS pool_name, p.enabled AS pool_enabled, mr.model_revision'''
             joins = '''JOIN model_endpoint e ON e.id=r.endpoint_id
                 JOIN model_endpoint_revision er ON (er.endpoint_id, er.version)=(e.id, e.version)
-                JOIN model_deployment d ON d.id=r.deployment_id
-                JOIN model_deployment_revision dr ON (dr.id, dr.version)=(d.id, d.version)
-                LEFT JOIN model_capacity_pool dp ON dp.id=dr.pool_id
+                JOIN model_registration m ON m.id=h.model_id
+                JOIN model_registration_revision mr ON (mr.id, mr.version)=(m.id, m.version)
+                LEFT JOIN model_capacity_pool p ON p.id=r.pool_id
                 LEFT JOIN model_capacity_pool rp ON rp.id=er.pool_id'''
             scope_filter = 'AND h.model_id=:scope'
         else:
-            extra = joins = scope_filter = ''
+            extra = ''', EXISTS (SELECT 1 FROM model_binding b JOIN model_binding_revision br USING (id, version)
+                WHERE b.model_id=h.id AND br.operation IN ('dense_embedding', 'learned_sparse_embedding')) AS has_embeddings'''
+            joins = ''
+            scope_filter = 'AND (CAST(:scope AS uuid) IS NULL OR h.id=:scope)'
         rows = (await connection.execute(text(f'''
             SELECT r.*{extra} FROM {table} h JOIN {table}_revision r USING (id, version)
             {joins} WHERE (CAST(:after AS uuid) IS NULL OR h.id>:after) {scope_filter}
@@ -155,35 +149,38 @@ class ModelConfiguration:
     def project(kind, row):
         value = {'id': str(row.id), 'version': str(row.version)}
         if kind == 'models':
-            value.update(name=row.name, provider_model_id=row.provider_model_id, model_revision=row.model_revision)
-        else:
-            pool = ref(row.pool_id, row.pool_name, enabled=row.pool_enabled) if row.pool_id is not None else None
-            if kind == 'deployments':
-                value.update(name=row.name, enabled=row.enabled, concurrency_cap=row.concurrency_cap, pool=pool)
-            else:
-                endpoint = json.loads(row.endpoint_config)
-                route_pool = (ref(row.route_pool_id, row.route_pool_name, enabled=row.route_pool_enabled)
-                              if row.route_pool_id is not None else None)
-                manifest = manifest_for(row.adapter_id, row.adapter_version, row.operation, row.path)
-                state = ('reference-unavailable' if not row.enabled or (pool and not pool['enabled'])
-                         or (route_pool and not route_pool['enabled']) else
-                         'incompatible' if not compatible(manifest, endpoint) else 'configured')
-                value.update(operation=row.operation, adapter_id=row.adapter_id, adapter_version=row.adapter_version,
-                             path=row.path, settings=row.settings, state=state,
-                             endpoint=ref(row.endpoint_id, endpoint['name'], base_url=endpoint['base_url'],
-                                          auth=endpoint['auth'], pool=route_pool),
-                             deployment=ref(row.deployment_id, row.deployment_name, concurrency_cap=row.concurrency_cap,
-                                            enabled=row.enabled, pool=pool))
-        return value
+            return {**value, 'name': row.name, 'provider_model_id': row.provider_model_id,
+                    'model_revision': row.model_revision, 'has_embeddings': row.has_embeddings}
+        pool = ref(row.pool_id, row.pool_name, enabled=row.pool_enabled) if row.pool_id is not None else None
+        endpoint = json.loads(row.endpoint_config)
+        route_pool = (ref(row.route_pool_id, row.route_pool_name, enabled=row.route_pool_enabled)
+                      if row.route_pool_id is not None else None)
+        manifest = manifest_for(row.adapter_id, row.adapter_version, row.operation, row.path)
+        state = ('capacity-review' if row.legacy_deployment_id is not None else
+                 'reference-unavailable' if (pool and not pool['enabled']) or (route_pool and not route_pool['enabled']) else
+                 'incompatible' if not compatible(manifest, endpoint) else
+                 'embedding-version-unknown' if row.operation in EMBEDDINGS and row.model_revision is None else 'configured')
+        return {**value, 'operation': row.operation, 'adapter_id': row.adapter_id, 'adapter_version': row.adapter_version,
+                'path': row.path, 'settings': row.settings, 'state': state, 'pool': pool,
+                'endpoint': ref(row.endpoint_id, endpoint['name'], base_url=endpoint['base_url'], auth=endpoint['auth'],
+                                concurrency_cap=row.concurrency_cap, pool=route_pool)}
 
     async def save(self, key, csrf, kind, supplied, *, identifier=None, expected=None,
                    model=None, model_expected=None):
-        table, columns = TABLES[kind]
         async with self.identity.db() as connection:
             await self.identity.installation(connection, lock=True, initialized=True)
             actor, _ = await self.entry.admin(connection, key, csrf, fresh=False)
             async with self.identity.finish_before(connection, *self.entry.session_deadlines(actor, fresh=False)):
+                if kind == 'register':
+                    # Validate both first, then write both heads and their audit in one transaction.
+                    fields = TABLES['models'][1]
+                    registration = self.model_values({field: supplied[field] for field in fields})
+                    binding = await self.binding_values(connection, {k: v for k, v in supplied.items() if k not in fields})
+                    created = await self.write(connection, actor.id, 'models', registration)
+                    await self.write(connection, actor.id, 'bindings', binding, model=created)
+                    return created
                 if identifier is not None:
+                    table, _ = TABLES[kind]
                     where = ' AND model_id=:model' if kind == 'bindings' else ''
                     version = await connection.scalar(text(f'SELECT version FROM {table} WHERE id=:id{where} FOR UPDATE'),
                                                       {'id': identifier, 'model': model})
@@ -191,64 +188,55 @@ class ModelConfiguration:
                         raise ModelConfigConflict('model-config-missing', 404)
                     if version != expected or version >= VERSION_MAX:
                         raise ModelConfigConflict('model-config-changed')
-                values = await self.validate(connection, kind, supplied, identifier, model, model_expected)
-                identifier = identifier or uuid.uuid4()
-                params = {**values, 'id': identifier, 'version': expected + 1 if expected is not None else 1,
-                          'actor': actor.id, 'model': model}
-                if expected is None:
-                    head_cols, head_vals = (', model_id', ', :model') if kind == 'bindings' else ('', '')
-                    await connection.execute(text(f'INSERT INTO {table} (id, version{head_cols}) VALUES (:id, :version{head_vals})'), params)
-                placeholders = ', '.join('CAST(:settings AS jsonb)' if c == 'settings' else f':{c}' for c in columns)
-                await connection.execute(text(f'''INSERT INTO {table}_revision (id, version, actor_id, {', '.join(columns)})
-                    VALUES (:id, :version, :actor, {placeholders})'''), params)
-                if expected is not None:
-                    await connection.execute(text(f'UPDATE {table} SET version=:version WHERE id=:id'), params)
+                if kind == 'models':
+                    values = self.model_values(supplied)
+                else:
+                    version = await connection.scalar(text('SELECT version FROM model_registration WHERE id=:id'), {'id': model})
+                    if version is None:
+                        raise ModelConfigConflict('binding-reference-unavailable')
+                    if version != model_expected:
+                        raise ModelConfigConflict('model-config-changed')
+                    values = await self.binding_values(connection, supplied)
+                return await self.write(connection, actor.id, kind, values, identifier, expected, model)
+
+    @staticmethod
+    async def write(connection, actor, kind, values, identifier=None, expected=None, model=None):
+        table, columns = TABLES[kind]
+        identifier = identifier or uuid.uuid4()
+        params = {**values, 'id': identifier, 'version': expected + 1 if expected is not None else 1,
+                  'actor': actor, 'model': model}
+        if expected is None:
+            head_cols, head_vals = (', model_id', ', :model') if kind == 'bindings' else ('', '')
+            await connection.execute(text(f'INSERT INTO {table} (id, version{head_cols}) VALUES (:id, :version{head_vals})'), params)
+        placeholders = ', '.join('CAST(:settings AS jsonb)' if c == 'settings' else f':{c}' for c in columns)
+        await connection.execute(text(f'''INSERT INTO {table}_revision (id, version, actor_id, {', '.join(columns)})
+            VALUES (:id, :version, :actor, {placeholders})'''), params)
+        if expected is not None:
+            await connection.execute(text(f'UPDATE {table} SET version=:version WHERE id=:id'), params)
         return identifier
 
-    async def validate(self, connection, kind, supplied, identifier, model, model_expected):
-        if kind == 'deployments':
-            cap = supplied['concurrency_cap']
-            if not 1 <= cap <= CAP_MAX:
-                raise crypto.Invalid
-            pool = canonical_id(supplied['pool_id']) if supplied['pool_id'] else None
-            if pool is not None and await connection.scalar(text(
-                    'SELECT enabled FROM model_capacity_pool WHERE id=:id'), {'id': pool}) is not True:
-                raise ModelConfigConflict('deployment-pool-unavailable')
-            return {**supplied, 'name': pool_text(supplied['name'], 128, required=True), 'pool_id': pool}
-        if kind == 'models':
-            revision = exact_identity(supplied['model_revision'], optional=True)
-            if revision is None and identifier is not None and await connection.scalar(text('''
-                SELECT EXISTS (SELECT 1 FROM model_binding b JOIN model_binding_revision r USING (id, version)
-                    WHERE b.model_id=:id AND r.operation IN ('dense_embedding', 'learned_sparse_embedding'))
-            '''), {'id': identifier}):
-                raise ModelConfigConflict('model-revision-required')
-            return {'name': pool_text(supplied['name'], 128, required=True),
-                    'provider_model_id': exact_identity(supplied['provider_model_id']), 'model_revision': revision}
-        registration = (await connection.execute(text('''
-            SELECT r.version, r.model_revision FROM model_registration h JOIN model_registration_revision r USING (id, version)
-            WHERE h.id=:id
-        '''), {'id': model})).one_or_none()
-        if registration is None:
-            raise ModelConfigConflict('binding-reference-unavailable')
-        if registration.version != model_expected:
-            raise ModelConfigConflict('model-config-changed')
+    @staticmethod
+    def model_values(supplied):
+        return {'name': pool_text(supplied['name'], 128, required=True),
+                'provider_model_id': exact_identity(supplied['provider_model_id']),
+                'model_revision': exact_identity(supplied['model_revision'], optional=True)}
+
+    @staticmethod
+    async def binding_values(connection, supplied):
         endpoint = canonical_id(supplied['endpoint_id'])
-        deployment = canonical_id(supplied['deployment_id'])
+        pool = canonical_id(supplied['pool_id']) if supplied['pool_id'] else None
         route = (await connection.execute(text('''
             SELECT CAST(r.config AS text) AS config, r.pool_id, p.enabled AS pool_enabled
             FROM model_endpoint e JOIN model_endpoint_revision r ON (r.endpoint_id,r.version)=(e.id,e.version)
             LEFT JOIN model_capacity_pool p ON p.id=r.pool_id WHERE e.id=:id
         '''), {'id': endpoint})).one_or_none()
-        serving = (await connection.execute(text('''
-            SELECT r.enabled, r.pool_id, p.enabled AS pool_enabled
-            FROM model_deployment d JOIN model_deployment_revision r USING (id, version)
-            LEFT JOIN model_capacity_pool p ON p.id=r.pool_id WHERE d.id=:id
-        '''), {'id': deployment})).one_or_none()
-        if (route is None or serving is None or not serving.enabled
-                or any(row.pool_id is not None and not row.pool_enabled for row in (route, serving))):
+        if route is None or route.pool_id is not None and not route.pool_enabled:
             raise ModelConfigConflict('binding-reference-unavailable')
+        if pool is not None and await connection.scalar(text(
+                'SELECT enabled FROM model_capacity_pool WHERE id=:id'), {'id': pool}) is not True:
+            raise ModelConfigConflict('binding-pool-unavailable')
         manifest = manifest_for(*(supplied[k] for k in ('adapter_id', 'adapter_version', 'operation', 'path')))
         if not compatible(manifest, json.loads(route.config)):
             raise ModelConfigConflict('binding-incompatible')
-        settings = operation_settings(manifest, supplied['settings'], registration.model_revision)
-        return {**supplied, 'endpoint_id': endpoint, 'deployment_id': deployment, 'settings': json.dumps(settings)}
+        settings = operation_settings(manifest, supplied['settings'])
+        return {**supplied, 'endpoint_id': endpoint, 'pool_id': pool, 'settings': json.dumps(settings)}

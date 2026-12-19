@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState } from 'react'
-import { createBrowserRouter, Navigate, Outlet, useLocation, useOutletContext } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router'
 import { Button } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { clearProof, clearProofUnless } from './identity/bootstrap'
+import type { Endpoint } from './identity/api'
 import { useSession } from './identity/session'
 import { SetupForm, SignIn } from './identity/Entry'
 import { ChangePasswordForm, RedeemForm } from './identity/AccountEntry'
@@ -60,6 +61,9 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
   const { pathname } = useLocation()
   const { t } = useTranslation()
   const [focused, setFocused] = useState(false)
+  const navigate = useNavigate()
+  const [addForEndpoint, setAddForEndpoint] = useState<Endpoint>()
+  const consumeAddFor = useCallback(() => setAddForEndpoint(undefined), [])
   const canAdmin = snapshot.account.role === 'admin'
   const users = useUsersTask(canAdmin)
   const teams = useAdminTask(teamsRoute, canAdmin)
@@ -123,9 +127,9 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
     {pools.mounted && <div hidden={!pools.active || endpointActive || modelsActive} className="pools-task"><PoolWorkspace layout={poolDetails} active={pools.active && !endpointActive && !modelsActive}
       snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={poolChange} /></div>}
     {pools.mounted && <div hidden={!endpointActive} className="pools-task"><EndpointWorkspace layout={endpointDetails} active={endpointActive}
-      snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={endpointChange} /></div>}
+      snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={endpointChange} onAddModel={(endpoint) => { setAddForEndpoint(endpoint); void navigate(modelsRoute) }} /></div>}
     {pools.mounted && <div hidden={!modelsActive} className="pools-task"><ModelsWorkspace layout={modelDetails} active={modelsActive}
-      snapshot={snapshot} verify={verify} change={modelConfigChange} /></div>}
+      snapshot={snapshot} verify={verify} change={modelConfigChange} addFor={addForEndpoint} consumeAddFor={consumeAddFor} /></div>}
     {!adminActive && !pools.active && <div className="settings-workspace" key={pathname}><Outlet context={context} /></div>}
   </Workbench>
 }

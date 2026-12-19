@@ -182,11 +182,13 @@ def read_version(value):
     return value
 
 
+MODEL_FIELDS = ("name", "provider_model_id", "model_revision")
+BINDING_FIELDS = ("operation", "adapter_id", "adapter_version", "path", "settings", "pool_id", "endpoint_id")
+BINDING_TYPES = {"adapter_version": int, "settings": dict}
 MODEL_CONFIG_FIELDS = {
-    "models": (("name", "provider_model_id", "model_revision"), {}),
-    "deployments": (("name", "concurrency_cap", "enabled", "pool_id"), {"concurrency_cap": int, "enabled": bool}),
-    "bindings": (("operation", "adapter_id", "adapter_version", "path", "settings", "deployment_id", "endpoint_id", "model_version"),
-                 {"adapter_version": int, "settings": dict}),
+    "models": (MODEL_FIELDS, {}),
+    "bindings": (BINDING_FIELDS + ("model_version",), BINDING_TYPES),
+    "register": (MODEL_FIELDS + BINDING_FIELDS, BINDING_TYPES),
 }
 
 
@@ -333,9 +335,9 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
             return AccountResponse(identity, key, status=201, not_after=issued.expires_at,
                 read=partial(link_admin.receipt, entry, purpose=purpose, issued=issued, csrf=csrf, fresh=fresh))
         if action == "model-config-list":
-            if config_kind not in MODEL_CONFIG_FIELDS and config_kind != "adapters":
+            if config_kind not in {"models", "bindings", "adapters"}:
                 raise crypto.Invalid
-            values = await read_json(request, {"after_id"}, optional=frozenset({"scope"}) if config_kind == "deployments" else frozenset())
+            values = await read_json(request, {"after_id"}, optional=frozenset({"scope"}) if config_kind == "models" else frozenset())
             after, scope = values["after_id"], model_id or values.get("scope")
             if config_kind == "bindings" and not scope:
                 raise crypto.Invalid
@@ -623,9 +625,14 @@ async def endpoint_edit(request: Request, endpoint_id: str):
     return await dispatch(request, "endpoint-edit", endpoint_id=endpoint_id)
 
 
-@router.post("/admin/model-services/config/{kind}/list")
-async def model_config_list(request: Request, kind: str):
-    return await dispatch(request, "model-config-list", config_kind=kind)
+@router.post("/admin/model-services/config/models/list")
+async def model_config_list(request: Request):
+    return await dispatch(request, "model-config-list", config_kind="models")
+
+
+@router.post("/admin/model-services/config/adapters/list")
+async def model_adapters_list(request: Request):
+    return await dispatch(request, "model-config-list", config_kind="adapters")
 
 
 @router.post("/admin/model-services/config/models/{model_id}/bindings/list")
@@ -633,10 +640,14 @@ async def model_bindings_list(request: Request, model_id: str):
     return await dispatch(request, "model-config-list", config_kind="bindings", model_id=model_id)
 
 
-@router.post("/admin/model-services/config/{kind}", status_code=201)
-@router.post("/admin/model-services/config/{kind}/{config_id}", status_code=204)
-async def model_config_save(request: Request, kind: str, config_id: str | None = None):
-    return await dispatch(request, "model-config-save", config_kind=kind, config_id=config_id)
+@router.post("/admin/model-services/config/register", status_code=201)
+async def model_config_register(request: Request):
+    return await dispatch(request, "model-config-save", config_kind="register")
+
+
+@router.post("/admin/model-services/config/models/{config_id}", status_code=204)
+async def model_config_save(request: Request, config_id: str):
+    return await dispatch(request, "model-config-save", config_kind="models", config_id=config_id)
 
 
 @router.post("/admin/model-services/config/models/{model_id}/bindings", status_code=201)

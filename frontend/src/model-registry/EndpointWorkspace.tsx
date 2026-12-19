@@ -13,10 +13,10 @@ import './endpoints.css'
 export const endpointsRoute = '/admin/model-services/endpoints'
 type Page = Awaited<ReturnType<typeof identity.endpoints>>
 
-export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, change, layout }: {
+export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, change, layout, onAddModel }: {
   layout: ReturnType<typeof useRegistryDetails>;
   active: boolean; snapshot: Snapshot; verify: () => Promise<void>; reauthenticate: (password: string) => Promise<void>
-  change: (change: EndpointChange) => Promise<void>
+  change: (change: EndpointChange) => Promise<void>; onAddModel: (endpoint: Endpoint) => void
 }) {
   const { t, i18n } = useTranslation()
   const toast = useFeedback()
@@ -77,7 +77,9 @@ export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, ch
   const credentialStatus = (endpoint: Endpoint) => t(endpoint.auth === 'none' ? 'endpointNoCredentialRequired' : endpoint.credential_configured ? 'endpointStored' : 'endpointMissingCredential')
   const poolName = (endpoint: Endpoint) => endpoint.pool ? <><bdi>{endpoint.pool.name}</bdi>{!endpoint.pool.enabled && ` · ${t('poolDisabled')}`}</> : t('endpointNoPool')
   const detail = selected && <>
-    <h3><bdi>{selected.name}</bdi></h3>
+    <div className="pools-toolbar"><h3><bdi>{selected.name}</bdi></h3>
+      <Button className="button secondary" leftSection={<Icon name="plus" />} disabled={loading || selected.pool?.enabled === false}
+        onClick={() => onAddModel(selected)}>{t('modelCreate')}</Button></div>
             <p>{t('endpointSaveOnly')}</p>
             <dl className="pool-settings">
               <div><dt>{t('endpointBase')}</dt><dd><bdi>{selected.base_url}</bdi></dd></div>

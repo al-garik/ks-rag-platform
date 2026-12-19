@@ -2,14 +2,12 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { choose } from './controls.mjs'
 
-const visual = '.runtime/s043-visual'
+const visual = '.runtime/s043-pools-visual'
 const base = '/admin/model-services'
 const route = `${base}/models`
 const proxy = 'Synthetic proxy endpoint'
 const poolA = 'Synthetic accelerator A'
 const poolB = 'Synthetic accelerator B'
-const depA = 'Synthetic serving A with a long shared deployment name for the duplicate-target keyboard check'
-const depB = 'Synthetic serving B'
 const chat = 'Synthetic chat A'
 const alias = 'Synthetic chat alias on A'
 const modelB = 'Synthetic model B'
@@ -41,7 +39,7 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
   await mkdir(visual, { recursive: true, mode: 0o700 })
   stage('S04.3: set up two synthetic pools and one keyless proxy')
   await page.getByRole('link', { name: 'Model services', exact: true }).click()
-  for (const [name, cap] of [[poolA, '4'], [poolB, '3']]) {
+  for (const [name, cap] of [[poolA, '2'], [poolB, '1']]) {
     await btn(page, 'Create pool').click()
     await textbox('Pool name').fill(name)
     await textbox('Concurrency cap').fill(cap)
@@ -59,102 +57,106 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
   assert.equal(await dialog.getByText('Operation', { exact: true }).count(), 0)
   await btn(dialog, 'Create endpoint').click()
   await btn(page, `View endpoint: ${proxy}`).click()
-  await page.locator('#endpoint-inspector').getByText('http://proxy.invalid/tenant/api/v1', { exact: true }).waitFor()
+  const endpointInspector = page.locator('#endpoint-inspector')
+  await endpointInspector.getByText('http://proxy.invalid/tenant/api/v1', { exact: true }).waitFor()
+  const endpointId = await endpointInspector.locator('code').textContent()
   await capture('reference-endpoint-1440')
 
-  stage('S04.3: register deployment caps and model identities')
-  await page.getByRole('link', { name: 'Models', exact: true }).click()
-  await page.getByText('No models registered yet.').waitFor()
-  await capture('models-empty-1440')
-  await btn(page, 'Serving deployments').click()
-  for (const [name, cap, pool] of [[depA, '2', poolA], [depB, '1', poolB]]) {
-    await btn(page, 'Create deployment').click()
-    await textbox('Deployment name').fill(name)
-    if (name === depA) {
-      await textbox('Concurrency cap').fill('0')
-      await btn(dialog, 'Create deployment').click()
-      await dialog.getByText('Enter a whole number from 1 to 2,147,483,647.').waitFor()
-      await page.waitForFunction(() => document.activeElement?.getAttribute('name') === 'cap')
-      await capture('deployment-invalid')
-    }
-    await textbox('Concurrency cap').fill(cap)
-    await chooseReference(page, 'Deployment pool', pool, `Cap ${pool === poolA ? 4 : 3}`)
-    await btn(dialog, 'Create deployment').click()
-    await dialog.waitFor({ state: 'hidden' })
-    await list('Serving deployments').getByText(name, { exact: true }).waitFor()
-  }
-  // A distinct resource can have the same display name. The picker must distinguish them.
-  await btn(page, 'Create deployment').click()
-  await textbox('Deployment name').fill(depA)
-  await textbox('Concurrency cap').fill('11')
-  await chooseReference(page, 'Deployment pool', poolB, 'Cap 3')
-  await btn(dialog, 'Create deployment').click()
+  stage('S04.3: endpoint-first add model, default settings, and atomic Chat save')
+  await btn(page.locator('#endpoint-inspector'), 'Add model').click()
+  const endpointField = dialog.getByRole('combobox', { name: 'Endpoint', exact: true })
+  assert.match(await endpointField.inputValue(), /Synthetic proxy endpoint/)
+  assert.equal(await textbox('Embedding model version').count(), 0)
+  assert.equal(await dialog.getByRole('combobox', { name: 'Additional capacity pool' }).count(), 0)
+  await textbox('Exact provider model ID').fill('Proxy/Chat-Q4:Exact')
+  await textbox('Model display name').fill(chat)
+  assert.equal(await dialog.getByRole('combobox', { name: 'Installed adapter' }).inputValue(), '')
+  await choose(page, 'Installed adapter', 'OpenAI Chat Completions · v1')
+  await dialog.getByText('chat/completions', { exact: true }).waitFor()
+  await dialog.getByRole('checkbox', { name: 'Declare vision input' }).check()
+  await dialog.getByRole('checkbox', { name: 'Declare tool calling' }).check()
+  await textbox('Context limit (tokens)').fill('8192')
+  await checkA11y(page)
+  await capture('chat-registration-1440')
+  const chatSaved = page.waitForResponse((response) => response.url().endsWith('/config/register') && response.request().method() === 'POST')
+  await btn(dialog, 'Add model').click()
+  const chatReceipt = await chatSaved
+  assert.equal(chatReceipt.status(), 201)
+  const savedChat = chatReceipt.request().postDataJSON()
+  assert.equal(savedChat.endpoint_id, endpointId)
+  assert.equal(savedChat.adapter_id, 'openai-compatible-chat-completions')
+  assert.equal(savedChat.path, 'chat/completions')
+  assert.equal(savedChat.pool_id, '')
+  assert.equal(savedChat.model_revision, null)
   await dialog.waitFor({ state: 'hidden' })
-  await list('Serving deployments').getByText('11', { exact: true }).waitFor()
-  const original = list('Serving deployments').getByRole('listitem').filter({ hasText: depA }).filter({ has: page.getByText('2', { exact: true }) })
-  const duplicate = list('Serving deployments').getByRole('listitem').filter({ hasText: depA }).filter({ has: page.getByText('11', { exact: true }) })
-  const originalId = await original.locator('code').textContent()
-  const duplicateId = await duplicate.locator('code').textContent()
-  assert.notEqual(originalId, duplicateId)
-  await original.getByText(poolA, { exact: true }).waitFor()
-  await duplicate.getByText(poolB, { exact: true }).waitFor()
-  await editButton(duplicate, `${depA} · Cap 11 · ${poolB} · ${duplicateId}`).waitFor()
-  await detailButton(original, `${depA} · Cap 2 · ${poolA} · ${originalId}`).click()
-  await detail.getByText(poolA, { exact: true }).waitFor()
-  await capture('deployment-companion-1440')
-  await btn(detail, 'Hide details').click()
-  await btn(page, 'Registered models').click()
-  for (const [name, model, revision] of [[chat, 'Proxy/Chat-Q4:Exact', 'checkpoint-7'], [alias, 'Proxy/Alias', 'checkpoint-7'],
-    [modelB, 'Proxy/SecondServingResource', 'build-50']]) {
-    await btn(page, 'Register model').click()
-    await textbox('Model display name').fill(name)
-    await textbox('Exact provider model ID').fill(model)
-    await textbox('Model revision').fill(revision)
-    await btn(dialog, 'Register model').click()
-    await detailButton(page, name).waitFor()
-  }
+  await detail.getByText('Proxy/Chat-Q4:Exact', { exact: true }).waitFor()
+  await detail.getByText('Endpoint concurrency cap', { exact: true }).waitFor()
+  await detail.getByText('Inherit endpoint capacity only', { exact: true }).waitFor()
+  assert.equal(await detail.getByText('Declared · Not verified', { exact: true }).count(), 2)
+  assert.equal(await page.getByRole('button', { name: /^(Test|Discover|Serving deployments)$/ }).count(), 0)
+  await capture('model-and-chat-companion-1440')
 
-  async function add(name, deployment, operation, settings) {
+  const allModels = () => btn(page, 'Show all models').click()
+  await allModels()
+  await detailButton(page, chat).waitFor()
+  const chooseEndpoint = () => chooseReference(page, 'Endpoint', proxy, 'http://proxy.invalid/tenant/api/v1')
+  async function pickPool(name, cap) {
+    await btn(dialog, 'Advanced capacity').click()
+    return chooseReference(page, 'Additional capacity pool', name, `Cap ${cap}`)
+  }
+  async function register(exactId, expectedName, pool, cap) {
+    await btn(page, 'Add model').click()
+    assert.equal(await textbox('Exact provider model ID').count(), 0)
+    await capture('pick-endpoint-first')
+    await chooseEndpoint()
+    await textbox('Exact provider model ID').fill(exactId)
+    if (expectedName !== exactId) await textbox('Model display name').fill(expectedName)
+    await choose(page, 'Installed adapter', 'OpenAI Chat Completions · v1')
+    const poolId = await pickPool(pool, cap)
+    const saved = page.waitForResponse((response) => response.url().endsWith('/config/register') && response.request().method() === 'POST')
+    await btn(dialog, 'Add model').click()
+    const receipt = await saved
+    assert.equal(receipt.status(), 201)
+    assert.equal(receipt.request().postDataJSON().pool_id, poolId)
+    await dialog.waitFor({ state: 'hidden' })
+    await detail.getByRole('heading', { name: expectedName, exact: true }).waitFor()
+    await detail.getByText(pool, { exact: true }).waitFor()
+    await allModels()
+    await detailButton(page, expectedName).waitFor()
+    return poolId
+  }
+  stage('S04.3: optional additional pools and alias sharing')
+  const inheritedAlias = await register('Proxy/Alias', alias, poolA, 2)
+  const poolBId = await register(modelB, modelB, poolB, 1)
+  assert.notEqual(inheritedAlias, poolBId)
+  await detailButton(page, chat).click()
+  await detail.getByRole('heading', { name: chat, exact: true }).waitFor()
+  await btn(detail, `Edit Chat binding: ${proxy}`).click()
+  const sharedPool = await pickPool(poolA, 2)
+  assert.equal(sharedPool, inheritedAlias)
+  await btn(dialog, 'Save settings').click()
+  await dialog.waitFor({ state: 'hidden' })
+  await detail.getByText(poolA, { exact: true }).waitFor()
+
+  async function add(name, operation, settings) {
     stage(`S04.3: save and inspect ${operation} binding`)
     await detailButton(page, name).click()
     await detail.getByRole('heading', { name, exact: true }).waitFor()
     await btn(detail, 'Add binding').click()
-    if (operation !== 'Chat') await choose(page, 'Operation', operation)
-    await chooseReference(page, 'Endpoint', proxy, 'http://proxy.invalid/tenant/api/v1')
-    const deploymentId = await chooseReference(page, 'Serving deployment', deployment, `Cap ${deployment === depA ? '2 · ' + poolA : '1 · ' + poolB}`)
+    const endpoint = dialog.getByRole('combobox', { name: 'Endpoint', exact: true })
+    if (!(await endpoint.inputValue())) await chooseEndpoint()
+    await choose(page, 'Operation', operation)
+    if (operation === 'Dense embeddings') assert.equal(await dialog.getByRole('combobox', { name: 'Installed adapter' }).inputValue(), 'OpenAI Embeddings · v1')
     await settings?.()
     const save = page.waitForResponse((response) => response.url().endsWith('/bindings') && response.request().method() === 'POST')
     await btn(dialog, 'Add binding').click()
     const receipt = await save
     assert.equal(receipt.status(), 201)
-    assert.equal(receipt.request().postDataJSON().deployment_id, deploymentId)
+    if (operation === 'Dense embeddings') assert.equal(receipt.request().postDataJSON().adapter_id, 'openai-compatible-embeddings')
     await dialog.waitFor({ state: 'hidden' })
-    try {
-      await detail.getByRole('article', { name: `${operation} · ${proxy} · ${deployment}`, exact: true }).waitFor({ timeout: 8000 })
-    } catch (error) {
-      await capture('synthetic-binding-inspect-failure')
-      const correctModel = await detail.getByRole('heading', { name, exact: true }).isVisible()
-      const readFailure = await detail.getByText('Could not load configuration. Refresh to try again.').isVisible()
-      console.error(`Synthetic binding inspector diagnostics: expected model=${correctModel}, read failure=${readFailure}, articles=${await detail.getByRole('article').count()}`)
-      throw error
-    }
+    await detail.getByRole('article', { name: `${operation} · ${proxy}`, exact: true }).waitFor()
   }
-  stage('S04.3: save chat and all three remaining operation contracts')
-  await add(chat, depA, 'Chat', async () => {
-    await dialog.getByText('chat/completions', { exact: true }).waitFor()
-    await dialog.getByRole('checkbox', { name: 'Declare vision input' }).check()
-    await dialog.getByRole('checkbox', { name: 'Declare tool calling' }).check()
-    await textbox('Context limit (tokens)').fill('8192')
-    await checkA11y(page)
-    await capture('chat-binding-editor-1440')
-  })
-  await detail.getByText('Proxy/Chat-Q4:Exact', { exact: true }).waitFor()
-  await detail.getByText('Deployment concurrency cap', { exact: true }).waitFor()
-  assert.equal(await detail.getByText('Declared · Not verified', { exact: true }).count(), 2)
-  assert.equal(await detail.getByText('Saved configuration · Not verified', { exact: true }).count(), 1)
-  assert.equal(await page.getByRole('button', { name: /^(Test|Discover)$/ }).count(), 0)
-  await capture('model-and-chat-companion-1440')
-  await add(chat, depA, 'Dense embeddings', async () => {
+  await add(chat, 'Dense embeddings', async () => {
     await textbox('Vector dimensions').fill('384')
     await textbox('Preprocessing identity').fill('plain@1')
     await choose(page, 'Distance metric', 'Cosine')
@@ -162,25 +164,21 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
     await textbox('Query prefix').fill('query: ')
     await textbox('Document prefix').fill('passage: ')
   })
-  await add(chat, depA, 'Reranking', async () => { await textbox('Maximum tokens per document').fill('512') })
-  await add(modelB, depB, 'Chat')
-  await add(modelB, depB, 'Learned sparse embeddings', async () => {
+  await detail.getByText(/Embedding model version is unknown/).waitFor()
+  await editButton(page, chat).click()
+  await textbox('Embedding model version').fill('checkpoint-7')
+  await btn(dialog, 'Save settings').click()
+  await dialog.waitFor({ state: 'hidden' })
+  await detail.getByText('checkpoint-7', { exact: true }).waitFor()
+  await add(chat, 'Reranking', async () => { await textbox('Maximum tokens per document').fill('512') })
+  await add(modelB, 'Learned sparse embeddings', async () => {
     await textbox('Vocabulary and weight encoding ID').fill('toy@2')
     await textbox('Preprocessing identity').fill('plain@1')
     await textbox('Vocabulary size').fill('1000')
     await textbox('Query prompt name').fill('Query')
   })
-  const sparse = detail.getByRole('article', { name: `Learned sparse embeddings · ${proxy} · ${depB}` })
-  await sparse.getByText(poolB).waitFor()
-  await sparse.getByText('toy@2', { exact: true }).waitFor()
-  await add(alias, depA, 'Chat')
-  await detail.getByText(poolA).waitFor()
-  await detail.getByText('Not declared', { exact: true }).first().waitFor()
-  await detail.getByRole('button', { name: depA, exact: true }).click()
-  await detail.getByText(poolA, { exact: true }).waitFor()
-  await detail.getByText('Deployment ID:', { exact: false }).waitFor()
+  await detail.getByText('toy@2', { exact: true }).waitFor()
   await btn(detail, 'Hide details').click()
-  await btn(page, 'Registered models').click()
 
   stage('S04.3: companion keyboard geometry, hide/restore, maximized layout and focus')
   await detailButton(page, chat).press('Enter')
@@ -202,7 +200,7 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
   await detail.waitFor({ state: 'hidden' })
   const bounds = await list('Registered models').boundingBox()
   const action = await editButton(page, chat).boundingBox()
-  const create = await btn(page, 'Register model').boundingBox()
+  const create = await btn(page, 'Add model').boundingBox()
   assert.ok(Math.abs((bounds.x + bounds.width) - (action.x + action.width)) <= 2)
   assert.ok(Math.abs((bounds.x + bounds.width) - (create.x + create.width)) <= 2)
   await capture('models-wide-maximized')
@@ -234,7 +232,7 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
   try {
     await second.goto(`${origin}${route}`)
     await detailButton(second, chat).click()
-    const edit = `Edit Chat binding: ${proxy} · ${depA}`
+    const edit = `Edit Chat binding: ${proxy}`
     await btn(second, edit).click()
     await btn(page, edit).click()
     await page.getByRole('dialog').getByRole('textbox', { name: 'Maximum output tokens' }).fill('900')
@@ -242,9 +240,17 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
     await btn(dialog, 'Save settings').click()
     await dialog.waitFor({ state: 'hidden' })
     await btn(second.getByRole('dialog'), 'Save settings').click()
-    await second.getByRole('dialog').getByText(/This configuration changed/).waitFor()
+    const stale = second.getByRole('dialog').getByRole('alert').filter({ hasText: 'This configuration changed' })
+    const refresh = btn(second.getByRole('dialog'), 'Close and refresh')
+    const refreshButton = await refresh.elementHandle()
+    await second.waitForFunction(([notice, button]) => {
+      const message = notice.getBoundingClientRect()
+      const action = button.getBoundingClientRect()
+      return !notice.closest('.endpoint-form-fields') && message.top >= 0
+        && message.bottom <= action.top && action.bottom <= window.innerHeight
+    }, [await stale.elementHandle(), refreshButton])
     await second.screenshot({ path: `${visual}/stale-edit.png` })
-    await btn(second.getByRole('dialog'), 'Close and refresh').click()
+    await refresh.click()
     await second.locator('#models-inspector').getByText('900', { exact: true }).waitFor()
     await editButton(page, chat).click()
     await textbox('Model display name').fill('Unsaved model label')
@@ -256,27 +262,25 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
     await page.waitForFunction((name) => document.activeElement?.getAttribute('aria-label') === `Edit settings: ${name}`, chat)
   } finally { await second.close() }
 
-  stage('S04.3: keyboard selection of same-name deployments at 390px')
+  stage('S04.3: keyboard selection of an existing additional pool at 390px')
   await page.setViewportSize({ width: 390, height: 844 })
-  await btn(detail, 'Add binding').click()
-  const serving = dialog.getByRole('combobox', { name: 'Serving deployment', exact: true })
-  const targetOption = page.getByRole('option', { name: `${depA} · Cap 11 · ${poolB} · ${duplicateId}`, exact: true })
-  await page.waitForFunction((field) => !field.disabled, await serving.elementHandle())
-  await serving.press('ArrowDown')
+  await btn(detail, `Edit Chat binding: ${proxy}`).click()
+  const capacity = dialog.getByRole('combobox', { name: 'Additional capacity pool', exact: true })
+  const targetOption = page.getByRole('option', { name: `${poolB} · Cap 1 · ${poolBId}`, exact: true })
+  await page.waitForFunction((field) => !field.disabled, await capacity.elementHandle())
+  await capacity.press('ArrowDown')
   await targetOption.waitFor()
-  await page.getByRole('option', { name: `${depA} · Cap 2 · ${poolA} · ${originalId}`, exact: true }).waitFor()
-  for (let i = 0; i < 4 && !await targetOption.getAttribute('data-combobox-selected'); i++) await serving.press('ArrowDown')
+  for (let i = 0; i < 4 && !await targetOption.getAttribute('data-combobox-selected'); i++) await capacity.press('ArrowDown')
   assert.equal(await targetOption.getAttribute('data-combobox-selected'), 'true')
   await targetOption.scrollIntoViewIfNeeded()
   await checkLayout(page)
-  await capture('deployment-picker-390-keyboard')
-  await serving.press('Enter')
-  const selectedSummary = dialog.locator('p.pool-reference').filter({ hasText: duplicateId })
-  await selectedSummary.getByText(duplicateId, { exact: true }).waitFor()
-  assert.match(await selectedSummary.textContent(), /Cap 11 · Synthetic accelerator B/)
+  await capture('pool-picker-390-keyboard')
+  await capacity.press('Enter')
+  const selectedSummary = dialog.locator('p.pool-reference').filter({ hasText: poolBId })
+  await selectedSummary.getByText(poolBId, { exact: true }).waitFor()
   await selectedSummary.scrollIntoViewIfNeeded()
   await checkLayout(page)
-  await capture('deployment-picker-selected-390')
+  await capture('pool-picker-selected-390')
   await btn(dialog, 'Cancel').click()
   await btn(dialog, 'Discard changes').click()
   await dialog.waitFor({ state: 'hidden' })

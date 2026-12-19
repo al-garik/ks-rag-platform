@@ -52,13 +52,13 @@ test('identity ingress allows only exact profile and admin route shapes and sing
   const id = '12345678-1234-1234-1234-123456789abc'
   const bindings = `${config}/models/${id}/bindings`
   const configRoutes = [`${config}/adapters/list`, `${bindings}/list`, bindings, `${bindings}/${id}`,
-    ...['models', 'deployments'].flatMap((kind) => [`${config}/${kind}`, `${config}/${kind}/list`, `${config}/${kind}/${id}`])]
+    `${config}/register`, `${config}/models/list`, `${config}/models/${id}`]
   for (const route of [...configRoutes, endpoints, `${endpoints}/list`, endpoint, pools, `${pools}/list`, pool, profile, admin, detail, ...links, "/api/identity/admin/recovery/targets"]) {
     assert.equal(result(route), 'forwarded')
     assert.equal(result(`${route}?do-not-forward=1`), 403)
     assert.equal(result(route, ['Cookie', 'one=synthetic', 'cookie', 'two=synthetic']), 403)
   }
-  for (const route of [`${config}/adapters`, `${config}/bindings/list`, `${config}/models/test`, `${config}/models/${id}/resolve`, `${bindings}/discover`, `${bindings}/list%2f`, `${endpoints}/test`, `${endpoint}/credential`, `${endpoints}/list%2f`, `${pools}/unknown`, `${pool}/audit`, `${pools}/list%2f`, `${admin}/unknown`, `${detail}/audit`, `${links[0]}/more`, `${links[0]}%2f`, `${admin}/%31${detail.slice(admin.length + 2)}`]) {
+  for (const route of [`${config}/models`, `${config}/deployments`, `${config}/deployments/list`, `${config}/adapters`, `${config}/bindings/list`, `${config}/models/test`, `${config}/models/${id}/resolve`, `${bindings}/discover`, `${bindings}/list%2f`, `${endpoints}/test`, `${endpoint}/credential`, `${endpoints}/list%2f`, `${pools}/unknown`, `${pool}/audit`, `${pools}/list%2f`, `${admin}/unknown`, `${detail}/audit`, `${links[0]}/more`, `${links[0]}%2f`, `${admin}/%31${detail.slice(admin.length + 2)}`]) {
     assert.equal(result(route), 403)
   }
 })

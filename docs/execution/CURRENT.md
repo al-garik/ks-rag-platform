@@ -1,6 +1,6 @@
-# S04.3 — Integrated locally; awaiting owner acceptance
+# S04.3 — Owner-approved correction active; S04.4 paused
 
-Activated by the owner from clean local `main` and `upstream/main` at `6224ea3de07f4c5e0d532e24719d69f37ade258c`. Implementation `3baea9b3ad21d29173d99a64d8d5b9a5e3252e5e` is integrated on local `main`. See [S04.3 evidence and limitations](S04.3-MODEL-BINDINGS.md#verification) and open [Models in the managed LAN preview](http://192.168.1.12:5173/admin/model-services/models) for owner review. Synthetic PostgreSQL, managed Chromium, and independent Quality, Principal, and rendered UX review passed. No push authorized. Stop here for owner acceptance; S04.4 remains inactive.
+The owner rejected the initial deployment-centered setup and approved [endpoint-first registration with inherited capacity and an optional existing binding pool](S04-REGISTRY-CONTRACT.md#s043--endpoint-first-model-registration-and-bindings). Correction starts from clean local `main` at `e92bc3d` (original delivery from `6224ea3de07f4c5e0d532e24719d69f37ade258c`). No live discovery, provider traffic/DNS or corpus. Keep S04.4 inactive and stop for review of the corrected Workbench. See [the execution record](S04.3-MODEL-BINDINGS.md).
 
 # S04.2b — Complete and owner-accepted
 
