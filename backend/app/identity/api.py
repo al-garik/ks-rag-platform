@@ -14,7 +14,7 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
 from ..model_registry.custody import CustodyError
-from ..model_registry.endpoints import EndpointChanged, EndpointCredentialConflict, EndpointMissing, EndpointPoolUnavailable
+from ..model_registry.endpoints import EndpointCapacityOccupied, EndpointChanged, EndpointCredentialConflict, EndpointMissing, EndpointPoolUnavailable
 from ..model_registry.models import ModelConfigConflict
 from ..model_registry.pools import PoolChanged, PoolMissing, VERSION_MAX, pool_text
 from . import admin, crypto, link_admin, profile, teams
@@ -452,9 +452,10 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
         return failure(409, "account-changed")
     except ModelConfigConflict as exc:
         return AccountResponse(identity, key, status=exc.status, read=partial(admin_receipt, payload={"status": exc.reason}))
-    except (EndpointMissing, EndpointChanged, EndpointPoolUnavailable, EndpointCredentialConflict, CustodyError) as exc:
+    except (EndpointMissing, EndpointChanged, EndpointCapacityOccupied, EndpointPoolUnavailable, EndpointCredentialConflict, CustodyError) as exc:
         code, reason = {
             EndpointMissing: (404, "endpoint-not-found"), EndpointChanged: (409, "endpoint-changed"),
+            EndpointCapacityOccupied: (409, "endpoint-capacity-occupied"),
             EndpointPoolUnavailable: (409, "endpoint-pool-unavailable"),
             EndpointCredentialConflict: (409, "endpoint-credential-conflict"),
             CustodyError: (503, "endpoint-custody-unavailable"),

@@ -105,7 +105,7 @@ def test_forward_upgrade_preserves_installation_sessions_and_existing_profile(ta
         old = migration_config()
         base = dev.ROOT / 'backend/migrations'
         scripts = tmp_path / 'prior-migrations'
-        excluded = ('006_*', '007_*', '008_*', '009_*', '010_*', '011_*', '012_*', '__pycache__') if has_profile else ('005_*', '006_*', '007_*', '008_*', '009_*', '010_*', '011_*', '012_*', '__pycache__')
+        excluded = ('006_*', '007_*', '008_*', '009_*', '010_*', '011_*', '012_*', '013_*', '__pycache__') if has_profile else ('005_*', '006_*', '007_*', '008_*', '009_*', '010_*', '011_*', '012_*', '013_*', '__pycache__')
         shutil.copytree(base, scripts, ignore=shutil.ignore_patterns(*excluded))
         old.set_main_option('script_location', str(scripts))
         await migrate.upgrade(target[0], old)

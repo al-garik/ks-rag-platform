@@ -324,7 +324,7 @@ def test_upgrade_from_accepted_revision_keeps_real_accounts_team_memberships_ses
     async def run():
         old = migration_config()
         scripts = tmp_path / 'accepted-migrations'
-        shutil.copytree('backend/migrations', scripts, ignore=shutil.ignore_patterns('007_*', '008_*', '009_*', '010_*', '011_*', '012_*', '__pycache__'))
+        shutil.copytree('backend/migrations', scripts, ignore=shutil.ignore_patterns('007_*', '008_*', '009_*', '010_*', '011_*', '012_*', '013_*', '__pycache__'))
         old.set_main_option('script_location', str(scripts))
         await migrate.upgrade(target[0], old)
         app = create_app(settings_loader=lambda: target[0], config_loader=lambda: old,

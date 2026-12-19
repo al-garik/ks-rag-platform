@@ -14,6 +14,7 @@ from ..identity.admin import AdminUsers
 from ..identity.service import ExpiredFreshness
 from ..model_adapters.wire import AuthMode
 from .custody import CredentialRef, CustodyError, Envelope
+from .gateway_ledger import occupied
 from .pools import CAP_MAX, PAGE_SIZE, VERSION_MAX, pool_text
 
 
@@ -26,6 +27,10 @@ class EndpointChanged(Exception):
 
 
 class EndpointPoolUnavailable(Exception):
+    pass
+
+
+class EndpointCapacityOccupied(Exception):
     pass
 
 
@@ -174,6 +179,11 @@ class EndpointRegistry:
             if fresh and actor.fresh_until <= now:
                 raise ExpiredFreshness
             async with self.identity.finish_before(connection, *self.entry.session_deadlines(actor, fresh=fresh)):
+                if previous is not None:
+                    old_url = json.loads(previous.config)['base_url']
+                    if (pool != previous.pool_id or old_url != config['base_url']) and await occupied(
+                            connection, (identifier,), (previous.pool_id, pool)):
+                        raise EndpointCapacityOccupied
                 if pool is not None and (previous is None or pool != previous.pool_id):
                     enabled = await connection.scalar(text('SELECT enabled FROM model_capacity_pool WHERE id=:id FOR SHARE'), {'id': pool})
                     if enabled is not True:

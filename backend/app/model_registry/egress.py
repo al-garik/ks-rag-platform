@@ -1,4 +1,4 @@
-"""Server-only S04.5a transport. No application caller or send-authority issuer yet."""
+"""Server-only transport. The Gateway owns durable send authority."""
 
 import asyncio
 import ipaddress as ip
@@ -19,10 +19,11 @@ from pydantic import SecretStr
 
 from ..identity.crypto import Invalid
 from ..model_adapters import MANIFESTS, AdapterError, ApprovedAttempt, Failure
+from ..model_adapters.adapters import OPENAI_MODEL_LIST
 from ..model_adapters.wire import BODY_BYTES, REQUEST_BYTES, STREAM_BYTES, AuthMode
 from . import custody
 from .endpoints import base_prefix
-from .resolution import BindingPin, RevisionRef
+from .resolution import BindingPin, ControlPlanePin, RevisionRef
 
 Address = ip.IPv4Address | ip.IPv6Address
 Network = ip.IPv4Network | ip.IPv6Network
@@ -78,7 +79,7 @@ class AudienceCredential:
 # Future caller checks current actor/operation, revisions, policy and eligibility
 # before DNS (no address), before connect and before HTTP handoff. This callback
 # is a check, never the issuer of a new attempt.
-Authorize = Callable[[BindingPin, Traffic, EgressApproval, Address | None], Awaitable[bool]]
+Authorize = Callable[[BindingPin | ControlPlanePin, Traffic, EgressApproval, Address | None], Awaitable[bool]]
 
 
 def _address_allowed(address: Address, approval: EgressApproval) -> bool:
@@ -128,19 +129,24 @@ class EgressConnector:
             raise AdapterError(Failure.EGRESS_TLS)
         self._tls = context
 
-    def attempt(self, pin: BindingPin, *, traffic: Traffic, approval: EgressApproval | None,
-                credential: AudienceCredential | None, authorize: Authorize) -> ApprovedAttempt:
+    def attempt(self, pin: BindingPin | ControlPlanePin, *, traffic: Traffic, approval: EgressApproval | None,
+                credential: AudienceCredential | None, authorize: Authorize,
+                before_send: Authorize | None = None) -> ApprovedAttempt:
         config = pin.connection
         audience = Audience(pin.endpoint, config.base_url, config.trust, config.auth)
         try:
             canonical = base_prefix(config.base_url, config.trust)
         except Invalid:
             canonical = None
-        manifest = next((entry for entry in MANIFESTS if
+        control = type(pin) is ControlPlanePin
+        manifests = (OPENAI_MODEL_LIST,) if control else MANIFESTS
+        method = "GET" if control else "POST"
+        manifest = next((entry for entry in manifests if
                          (entry.id, entry.version, entry.path, entry.operation) ==
                          (pin.adapter.id, pin.adapter.version, pin.adapter.path, pin.operation)), None)
         if (approval is None or approval.audience != audience or not approval.networks
                 or not isinstance(traffic, Traffic) or not callable(authorize)
+                or (control and before_send is None)
                 or canonical != config.base_url or manifest is None or config.auth not in manifest.auth_modes
                 or type(config.transport_ms) is not int or not 1 <= config.transport_ms <= 900_000
                 or (config.trust == 'local' and approval.forwarding is not Forwarding.LOCAL_ONLY)
@@ -165,20 +171,23 @@ class EgressConnector:
             host = None
         if host is None:
             raise AdapterError(Failure.EGRESS_DENIED)
-        transport = _DirectTransport(url, host, self._tls, pin, approval, traffic, authorize)
+        transport = _DirectTransport(url, host, self._tls, pin, approval, traffic, method, authorize,
+                                     before_send if before_send is not None else authorize)
         return ApprovedAttempt(transport, base_url=config.base_url, path=manifest.path,
-                               auth=config.auth, secret=credential.secret if credential else None)
+                               auth=config.auth, secret=credential.secret if credential else None, method=method)
 
 
 class _DirectTransport(httpx.AsyncBaseTransport):
-    def __init__(self, url, host, tls, pin, approval, traffic, authorize):
+    def __init__(self, url, host, tls, pin, approval, traffic, method, authorize, before_send):
         self._url, self._host, self._tls, self._pin = url, host, tls, pin
         self._approval, self._traffic, self._authorize = approval, traffic, authorize
+        self._method, self._before_send = method, before_send
         self._used = False
 
-    async def _fence(self, address):
+    async def _fence(self, address, *, final=False):
         try:
-            permitted = await self._authorize(self._pin, self._traffic, self._approval, address)
+            check = self._before_send if final else self._authorize
+            permitted = await check(self._pin, self._traffic, self._approval, address)
         except Exception:
             permitted = False
         if permitted is not True:
@@ -188,7 +197,7 @@ class _DirectTransport(httpx.AsyncBaseTransport):
         if self._used:
             raise AdapterError(Failure.ATTEMPT_USED)
         self._used = True
-        if request.method != 'POST' or request.url != self._url:
+        if request.method != self._method or request.url != self._url:
             raise AdapterError(Failure.EGRESS_DENIED)
         # Rebuild HTTP framing; there is no request-level proxy, Host override,
         # forwarding headers, Expect, transfer encoding, or arbitrary options.
@@ -201,6 +210,10 @@ class _DirectTransport(httpx.AsyncBaseTransport):
                        self._pin.connection.auth]}
         headers.extend((name.lower(), value) for name, value in request.headers.raw if name.lower() in allowed)
         machine = h11.Connection(h11.CLIENT, max_incomplete_event_size=_HEADER_BYTES)
+        message = machine.send(h11.Request(method=self._method.encode('ascii'),
+                                           target=self._url.raw_path, headers=headers))
+        data = machine.send(h11.Data(data=request.content)) if request.content else None
+        final = machine.send(h11.EndOfMessage())
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self._pin.connection.transport_ms / 1000
         sock = watchdog = None
@@ -227,12 +240,11 @@ class _DirectTransport(httpx.AsyncBaseTransport):
                     # No asyncio SSLProtocol debug trace with hostname-rich TLS errors.
                     stream = await TLSStream.wrap(stream, hostname=self._host, ssl_context=self._tls,
                                                   standard_compatible=False)
-                await self._fence(address)
+                await self._fence(address, final=True)
                 _check_deadline(deadline)
-                message = machine.send(h11.Request(method=b'POST', target=self._url.raw_path, headers=headers))
                 await stream.send(message)
-                await stream.send(machine.send(h11.Data(data=request.content)))
-                final = machine.send(h11.EndOfMessage())
+                if data:
+                    await stream.send(data)
                 if final:
                     await stream.send(final)
                 limit = STREAM_BYTES if request.headers['accept'] == 'text/event-stream' else BODY_BYTES

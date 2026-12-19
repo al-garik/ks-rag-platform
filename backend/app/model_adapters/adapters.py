@@ -20,7 +20,7 @@ from .wire import AdapterError, ApprovedAttempt, AuthMode, Failure, decode_json,
 class AdapterManifest:
     id: str
     version: int
-    operation: Operation
+    operation: Operation | str
     path: str  # Relative to the approved base prefix (including any provider version prefix).
     auth_modes: tuple[AuthMode, ...]
     parameters: tuple[str, ...]
@@ -41,6 +41,19 @@ TEI_SPARSE = AdapterManifest("tei-embed-sparse", 1, Operation.SPARSE, "embed_spa
 COHERE_RERANK = AdapterManifest("cohere-v2-rerank", 1, Operation.RERANK, "rerank", ("bearer", "none"),
                                  ("model", "query", "candidates", "top_n", "max_tokens_per_doc"))
 MANIFESTS = (OPENAI_CHAT, ANTHROPIC_CHAT, OPENAI_DENSE, TEI_SPARSE, COHERE_RERANK)
+
+# Endpoint-only protocol, deliberately not a model binding manifest.
+OPENAI_MODEL_LIST = AdapterManifest("openai-compatible-model-list", 1, "openai-model-list",
+                                    "models", ("bearer", "none"), ())
+
+
+async def verify_model_list(attempt: ApprovedAttempt) -> None:
+    async with attempt.response(path=OPENAI_MODEL_LIST.path, auth_modes=OPENAI_MODEL_LIST.auth_modes) as response:
+        data = _object(await read_json(response))
+    _expect(data.get("object") == "list")
+    for item in _array(data.get("data"), 4096):
+        identity = _object(item).get("id")
+        _expect(type(identity) is str and 0 < len(identity) <= 256)
 
 
 def require_support(manifest: AdapterManifest, operation: Operation, features: frozenset[str] = frozenset()):

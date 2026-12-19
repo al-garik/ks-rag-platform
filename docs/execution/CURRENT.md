@@ -1,8 +1,12 @@
+# S04.5c — Active
+
+Owner activated only S04.5c from verified `e2c1434`. Follow the [bounded gateway acceptance matrix](S04.5c-MODEL-GATEWAY.md). No owner traffic or live UI; stop before S04.5d.
+
 # S04.5b — Complete and owner-accepted
 
 The owner marked the bounded R09 proof complete and authorized committing and pushing it to `upstream/main`. The proof is integrated at `684ca1fade1eb352c8e76554ed5e7918fe66a530`. The post-commit managed matrix passed (23 cases), and independent Quality and mandatory Principal passed. See the [acceptance matrix, exact commands, and limitations](S04.5b-ADMISSION-PROOF.md). The LAN preview remained healthy with zero saved models, endpoints, or bindings.
 
-**S04.5c is next, not activated in this session.** In a fresh primary session, start only [the permanent Model Gateway for administrator effects](PLATFORM-ACCEPTANCE.md#s045c--shared-model-gateway-for-admitted-provider-effects) and follow the [registry scope](S04-REGISTRY-CONTRACT.md#s045c--permanent-model-gateway-administrator-effects). Use controlled providers only; no owner endpoint traffic or live Test/Discover. Stop before S04.5d.
+**S04.5c was subsequently activated above.** See [the permanent Model Gateway for administrator effects](PLATFORM-ACCEPTANCE.md#s045c--shared-model-gateway-for-admitted-provider-effects) and follow the [registry scope](S04-REGISTRY-CONTRACT.md#s045c--permanent-model-gateway-administrator-effects). Use controlled providers only; no owner endpoint traffic or live Test/Discover. Stop before S04.5d.
 
 # S04.5a — Owner-accepted, including approved local HTTP correction
 

@@ -57,28 +57,29 @@ class ApprovedAttempt:
     """
 
     def __init__(self, transport: httpx.AsyncBaseTransport, *, base_url: str,
-                 path: str, auth: AuthMode, secret: SecretStr | None):
+                 path: str, auth: AuthMode, secret: SecretStr | None, method: str = "POST"):
         url = None
         try:
             url = httpx.URL(base_url)
         except (httpx.InvalidURL, ValueError):
             pass
         if (url is None or url.scheme not in {"http", "https"} or not url.host or url.userinfo
-                or url.query or url.fragment or not _RELATIVE_PATH.fullmatch(path)):
+                or url.query or url.fragment or not _RELATIVE_PATH.fullmatch(path) or method not in {"GET", "POST"}):
             raise AdapterError(Failure.INVALID_REQUEST)
         self._transport = transport
         self._url = url.copy_with(raw_path=url.raw_path.rstrip(b"/") + b"/" + path.encode("ascii"))
         self._path = path
+        self._method = method
         self._auth = auth
         self._secret = secret
         self._used = False
 
     @asynccontextmanager
-    async def response(self, *, path: str, auth_modes: tuple[AuthMode, ...], payload: dict,
+    async def response(self, *, path: str, auth_modes: tuple[AuthMode, ...], payload: dict | None = None,
                        anthropic_version: bool = False, stream: bool = False):
         if self._used:
             raise AdapterError(Failure.ATTEMPT_USED)
-        if self._path != path:
+        if self._path != path or (payload is None) != (self._method == "GET"):
             raise AdapterError(Failure.INVALID_REQUEST)
         headers = {"Content-Type": "application/json", "Accept-Encoding": "identity",
                    "Accept": "text/event-stream" if stream else "application/json"}
@@ -102,16 +103,19 @@ class ApprovedAttempt:
                 raise AdapterError(Failure.UNSUPPORTED)
         content = None
         try:
-            content = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+            content = (b"" if payload is None else
+                       json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode())
         except (ValueError, RecursionError):
             pass
         if content is None or len(content) > REQUEST_BYTES:
             raise AdapterError(Failure.INVALID_REQUEST)
-        request = httpx.Request("POST", self._url, headers=headers, content=content)
+        request = httpx.Request(self._method, self._url, headers=headers, content=content)
         self._used = True  # Before any await; cancel/failure does not grant another handoff.
         response = await _handoff(self._transport, request)
         try:
-            if not 200 <= response.status_code < 300:
+            # These synchronous dialects specify a 200 response. In particular,
+            # a 202 with a well-formed body does not establish termination.
+            if response.status_code != 200:
                 code = {401: Failure.AUTH, 403: Failure.AUTH,
                         429: Failure.RATE_LIMITED}.get(response.status_code, Failure.HTTP_STATUS)
                 raise AdapterError(code)

@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import Field, ValidationError
@@ -11,6 +11,7 @@ from sqlalchemy import text
 from ..identity import crypto
 from ..identity.entry import AccountEntry
 from ..identity.service import Denied
+from ..model_adapters.adapters import OPENAI_MODEL_LIST
 from ..model_adapters.operations import ContractValue, DenseSpace, Operation, SparseSpace
 from .custody import CredentialRef
 from .endpoints import EndpointConfig
@@ -74,15 +75,22 @@ class DenseEffectiveSettings(ContractValue):
     send_dimensions: bool
 
 
-class BindingPin(ContractValue):
-    binding: RevisionRef
-    model: RevisionRef
+class EndpointPin(ContractValue):
     endpoint: RevisionRef  # id is also the inherited endpoint capacity key
     pool_ids: tuple[UUID, ...]  # ordered, distinct physical capacity keys, not current caps
     credential: CredentialRef | None
     adapter: AdapterRef
-    operation: Operation
     connection: EndpointConfig
+
+
+class ControlPlanePin(EndpointPin):
+    operation: Literal["openai-model-list"] = "openai-model-list"
+
+
+class BindingPin(EndpointPin):
+    binding: RevisionRef
+    model: RevisionRef
+    operation: Operation
     provider_model_id: str
     model_revision: str | None
     settings: ChatSettings | DenseEffectiveSettings | SparseSpace | RerankSettings
@@ -113,6 +121,36 @@ _CURRENT = text('''
         = (b.id, b.version, m.id, m.version, e.id, e.version)
     WHERE b.id=:binding_id
 ''')
+
+
+_CURRENT_ENDPOINT = text('''
+    SELECT e.id AS endpoint_id, e.version AS endpoint_version, e.trust_revoked, e.quarantined,
+           er.config, er.credential_version, c.state AS credential_state,
+           er.pool_id AS route_pool_id, rp.enabled AS route_pool_enabled
+    FROM model_endpoint e JOIN model_endpoint_revision er ON (er.endpoint_id, er.version)=(e.id, e.version)
+    LEFT JOIN model_endpoint_credential c
+        ON (c.endpoint_id, c.version)=(er.endpoint_id, er.credential_version) AND c.format=1
+    LEFT JOIN model_capacity_pool rp ON rp.id=er.pool_id
+    WHERE e.id=:endpoint_id
+''')
+
+
+def _connection(row, manifest):
+    try:
+        config = EndpointConfig.parse(row.config)
+        if not compatible(manifest, row.config):
+            raise crypto.Invalid
+    except (crypto.Invalid, KeyError, TypeError, AttributeError):
+        raise ResolutionRejected(Rejection.INCOMPATIBLE) from None
+    endpoint = _revision(row.endpoint_id, row.endpoint_version)
+    credential = None
+    if config.auth != 'none':
+        if row.credential_version is None or row.credential_state != 'current':
+            raise ResolutionRejected(Rejection.CREDENTIAL_UNAVAILABLE)
+        credential = CredentialRef(endpoint.id, row.credential_version)
+    elif row.credential_version is not None:
+        raise ResolutionRejected(Rejection.CREDENTIAL_UNAVAILABLE)
+    return endpoint, config, credential
 
 
 def _settings(manifest, supplied, model_revision, overrides):
@@ -171,20 +209,7 @@ def _pin(row, operation, overrides, candidate):
             if pool not in pools:
                 pools.append(UUID(bytes=pool.bytes))
     manifest = manifest_for(row.adapter_id, row.adapter_version, operation, row.path)
-    try:
-        config = EndpointConfig.parse(row.config)
-        if not compatible(manifest, row.config):
-            raise crypto.Invalid
-    except (crypto.Invalid, KeyError, TypeError, AttributeError):
-        raise ResolutionRejected(Rejection.INCOMPATIBLE) from None
-    endpoint = _revision(row.endpoint_id, row.endpoint_version)
-    credential = None
-    if config.auth != 'none':
-        if row.credential_version is None or row.credential_state != 'current':
-            raise ResolutionRejected(Rejection.CREDENTIAL_UNAVAILABLE)
-        credential = CredentialRef(endpoint.id, row.credential_version)
-    elif row.credential_version is not None:
-        raise ResolutionRejected(Rejection.CREDENTIAL_UNAVAILABLE)
+    endpoint, config, credential = _connection(row, manifest)
     if candidate is None:
         if not row.enabled:
             raise ResolutionRejected(Rejection.DISABLED)
@@ -211,6 +236,32 @@ def _pin(row, operation, overrides, candidate):
 class BindingResolver:
     def __init__(self, entry: AccountEntry):
         self.entry = entry
+
+    @staticmethod
+    async def candidate_pin(connection, binding_id, operation, candidate):
+        """Use only inside a transaction already holding current admin authority."""
+        row = (await connection.execute(_CURRENT, {'binding_id': binding_id})).one_or_none()
+        return _pin(row, operation, None, candidate)
+
+    @staticmethod
+    async def control_plane_pin(connection, selection: RevisionRef):
+        """Explicit versioned endpoint selection; no binding or binding pool applies."""
+        row = (await connection.execute(_CURRENT_ENDPOINT, {'endpoint_id': selection.id})).one_or_none()
+        if row is None:
+            raise ResolutionRejected(Rejection.MISSING)
+        if row.endpoint_version != selection.version:
+            raise ResolutionRejected(Rejection.CHANGED)
+        if row.trust_revoked:
+            raise ResolutionRejected(Rejection.TRUST_REVOKED)
+        if row.quarantined:
+            raise ResolutionRejected(Rejection.QUARANTINED)
+        if row.route_pool_id is not None and row.route_pool_enabled is not True:
+            raise ResolutionRejected(Rejection.POOL_DISABLED)
+        manifest = OPENAI_MODEL_LIST
+        endpoint, config, credential = _connection(row, manifest)
+        return ControlPlanePin(endpoint=endpoint, connection=config, credential=credential,
+                               pool_ids=(UUID(bytes=row.route_pool_id.bytes),) if row.route_pool_id else (),
+                               adapter=AdapterRef(id=manifest.id, version=manifest.version, path=manifest.path))
 
     async def resolve(self, binding_id: UUID, operation: Operation, *, overrides: dict | None = None,
                       candidate: AdminCandidate | None = None) -> BindingPin:
