@@ -1,6 +1,6 @@
-# S04.5c — Active
+# S04.5c — Implemented locally; owner review pending
 
-Owner activated only S04.5c from verified `e2c1434`. Follow the [bounded gateway acceptance matrix](S04.5c-MODEL-GATEWAY.md). No owner traffic or live UI; stop before S04.5d.
+The permanent administrator Model Gateway is integrated on local `main` at `f16a0c2c17697c935313f5def420669e56543457`. Independent Quality and mandatory Principal passed. Post-commit managed regression: 49 passed; isolated egress, adapter and backend checks: 184 passed. The managed preview is healthy and its registry, approvals and gateway operations are empty. See the [bounded matrix, commands and limitations](S04.5c-MODEL-GATEWAY.md). No push or live provider use. **Stop for owner review. S04.5d remains inactive.**
 
 # S04.5b — Complete and owner-accepted
 
