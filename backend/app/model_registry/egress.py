@@ -151,9 +151,10 @@ class EgressConnector:
         if config.auth == 'none':
             if credential is not None or pin.credential is not None:
                 raise AdapterError(Failure.EGRESS_DENIED)
+        # base_prefix requires HTTPS for external routes. Local HTTP is an explicit
+        # scheme in the independently approved audience and the exact credential audience.
         elif (credential is None or pin.credential is None or credential.audience != audience
-              or credential.ref != pin.credential or credential.ref.identity != pin.endpoint.id
-              or not config.base_url.startswith('https://')):
+              or credential.ref != pin.credential or credential.ref.identity != pin.endpoint.id):
             raise AdapterError(Failure.EGRESS_DENIED)
         url = httpx.URL(config.base_url + '/' + manifest.path)
         host = url.raw_host.decode('ascii')  # Do not let HTTPX decode an A-label for DNS or TLS.

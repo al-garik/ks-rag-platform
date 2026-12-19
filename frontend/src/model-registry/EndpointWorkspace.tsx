@@ -96,7 +96,7 @@ export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, ch
       <div><dt>{t('poolCap')}</dt><dd>{number.format(selected.concurrency_cap)}</dd></div>
       <div><dt>{t('endpointPool')}</dt><dd>{poolName(selected)}</dd></div>
     </dl>
-    {selected.auth !== 'none' && selected.base_url.startsWith('http://') && <Callout kind="notice">{t('endpointKeyNeedsHttps')}</Callout>}
+    {selected.trust === 'local' && selected.auth !== 'none' && selected.base_url.startsWith('http://') && <Callout kind="notice">{t('endpointKeyPlaintext')}</Callout>}
     {selected.pool?.enabled === false && <Callout kind="notice">{t('endpointPoolUnavailable')}</Callout>}
     <details className="registry-technical"><summary>{t('registryTechnical')}</summary>
       <dl className="pool-settings">

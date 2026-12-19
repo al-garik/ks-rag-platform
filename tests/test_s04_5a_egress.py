@@ -240,6 +240,32 @@ def test_real_local_private_lan_and_external_classification(isolated, monkeypatc
     run(check())
 
 
+@pytest.mark.parametrize('manifest,auth,header,value', [
+    (OPENAI_CHAT, 'bearer', b'authorization', f'Bearer {KEY}'.encode()),
+    (ANTHROPIC_CHAT, 'anthropic_key', b'x-api-key', KEY.encode()),
+])
+def test_approved_private_lan_http_sends_exact_auth_only_to_approved_peer(
+        isolated, monkeypatch, safe_dials, manifest, auth, header, value):
+    async def check():
+        async with observed(address=LAN, answer=answer(chat_reply(manifest, 'ok').content)) as (port, wire):
+            connector = EgressConnector()
+            route = record(port, scheme='http', manifest=manifest, auth=auth, networks=(LAN, EXTERNAL))
+            calls = dns(monkeypatch, (LAN, EXTERNAL))
+            with pytest.raises(AdapterError, match=Failure.EGRESS_DENIED):
+                await invoke(manifest, CHAT, attempt(connector, route))
+            assert calls == [(HOST, port)] and not safe_dials and not wire
+            calls = dns(monkeypatch, (LAN,))
+            assert (await invoke(manifest, CHAT, attempt(connector, route))).text == 'ok'
+            (line, headers, _), = wire
+            assert line == f'POST /team/v1/{manifest.path} HTTP/1.1'.encode()
+            assert headers[header] == value
+            assert ({b'authorization', b'x-api-key'} & headers.keys()) == {header}
+            assert calls == [(HOST, port)]
+            assert safe_dials == [('dial', LAN, port), ('connected', LAN, port)]
+
+    run(check())
+
+
 @pytest.mark.parametrize('bad', ['127.0.0.2', '169.254.169.254', '0.0.0.0', '100.64.0.1', '224.0.0.1',
                                  '::ffff:127.0.0.1', 'fe80::1', '8.8.8.8'])
 def test_mixed_dns_answers_fail_without_tcp(monkeypatch, safe_dials, bad):
@@ -289,7 +315,9 @@ def test_audience_policy_pin_and_fence_denials(monkeypatch, pki, safe_dials):
                 (pin, policy, replace(key, audience=replace(key.audience, endpoint=pin.endpoint.model_copy(update={'version': 2})))),
                 (pin.model_copy(update={'operation': OPENAI_DENSE.operation}), policy, key),
                 (pin.model_copy(update={'endpoint': pin.endpoint.model_copy(update={'version': 2})}), policy, key),
-                record(port, auth='bearer', scheme='http'),
+                (pin, policy, replace(key, audience=replace(key.audience,
+                     base_url=pin.connection.base_url.replace('https://', 'http://', 1)))),
+                record(port, auth='bearer', scheme='http', trust='external'),
             ]
             keyless, none_policy, _ = record(port)
             checks.append((keyless, none_policy, key))
@@ -334,7 +362,8 @@ def test_tls_denial_never_sends_http(monkeypatch, pki, safe_dials, hostname, tru
     run(check())
 
 
-def test_redirect_and_ambient_proxy_never_reach_sink(monkeypatch, pki, safe_dials, caplog, tmp_path):
+@pytest.mark.parametrize('scheme', ['http', 'https'])
+def test_redirect_and_ambient_proxy_never_reach_sink(monkeypatch, pki, safe_dials, caplog, tmp_path, scheme):
     calls = dns(monkeypatch, (LOCAL,))
     context, ca = pki
     caplog.set_level(logging.DEBUG)
@@ -347,10 +376,11 @@ def test_redirect_and_ambient_proxy_never_reach_sink(monkeypatch, pki, safe_dial
                 monkeypatch.setenv(name, f'http://{LOCAL}:{sink_port}')
             monkeypatch.setenv('NO_PROXY', '')
             redirect = f'Location: http://{LOCAL}:{sink_port}/redirect\r\n'.encode()
-            async with observed(tls=context, answer=answer(b'remote-diagnostic-marker', status=b'307 Temporary Redirect',
+            async with observed(tls=context if scheme == 'https' else None, answer=answer(b'remote-diagnostic-marker', status=b'307 Temporary Redirect',
                                                            extras=redirect)) as (port, wire):
                 with pytest.raises(AdapterError, match=Failure.HTTP_STATUS) as denied:
-                    await invoke(OPENAI_CHAT, CHAT, attempt(EgressConnector(ca_file=ca), record(port, auth='bearer')))
+                    await invoke(OPENAI_CHAT, CHAT, attempt(EgressConnector(ca_file=ca),
+                                                               record(port, auth='bearer', scheme=scheme)))
                 assert str(denied.value) == Failure.HTTP_STATUS and denied.value.__context__ is None
                 assert calls == [(HOST, port)] and len(wire) == 1 and not sink
                 assert safe_dials == [('dial', LOCAL, port), ('connected', LOCAL, port)]

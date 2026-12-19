@@ -155,7 +155,7 @@ export async function verifyEndpoints({ origin, page, context, checkA11y, checkL
     await dialog.locator('details.registry-technical summary').click()
     await dialog.getByText(first.id, { exact: true }).waitFor()
     await choose(page, 'Authentication', 'Bearer token')
-    await dialog.getByText(/must use HTTPS before/).waitFor()
+    await dialog.getByText(/HTTP does not encrypt the API key or request/).waitFor()
     await choose(page, 'Credential change', 'Set or replace')
     const secret = dialog.getByLabel(/^New credential/)
     await page.screenshot({ path: `${visual}/keyed-write-only.png` })
@@ -188,6 +188,10 @@ export async function verifyEndpoints({ origin, page, context, checkA11y, checkL
   await page.reload()
   await edit().waitFor()
   assert.equal((await after()).credential_configured, true)
+  assert.equal((await after()).base_url, 'http://127.0.0.1:8000/local/v1')
+  await button(row(), `View endpoint: ${name}`).click()
+  await detail.getByText(/HTTP does not encrypt the API key or request/).waitFor()
+  await button(detail, 'Hide details').click()
   assert.ok(await page.evaluate((secret) => ![document.documentElement.outerHTML,
     JSON.stringify(history.state), JSON.stringify(localStorage), JSON.stringify(sessionStorage)]
     .some((value) => value.includes(secret)), credential), 'Credential is not retained in browser state')

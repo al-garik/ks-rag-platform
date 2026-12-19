@@ -157,7 +157,7 @@ export function EndpointDialog({ endpoint, initialPool, credentialStorageAvailab
   const choices = [{ value: 'no-pool', label: t('endpointNoPool') }, ...pools.map((pool) => ({ value: pool.id,
     label: `${pool.name}${duplicateNames.indexOf(pool.name) !== duplicateNames.lastIndexOf(pool.name) ? ` · ${pool.id.slice(0, 8)}` : ''}${pool.enabled ? '' : ` · ${t('poolDisabled')}`}`,
     disabled: !pool.enabled && pool.id !== chosenPool?.id }))]
-  const keyedHttp = auth !== null && auth !== 'none' && values.base_url.startsWith('http://')
+  const keyedLocalHttp = trust === 'local' && auth !== null && auth !== 'none' && values.base_url.startsWith('http://')
   const configured = endpoint?.credential_configured
   const currentCredential = endpoint?.auth === 'none' ? 'endpointKeyless' : configured ? 'endpointStored' : 'endpointMissingCredential'
   return <WorkbenchDialog opened title={t(endpoint ? 'editEndpoint' : 'createEndpoint')} onClose={cancel} busy={attempt.busy} returnFocus={false}>
@@ -181,7 +181,7 @@ export function EndpointDialog({ endpoint, initialPool, credentialStorageAvailab
               else if (mode === 'none' && credential === 'replace') setCredential('unchanged')
             }} />
         </div>
-        {keyedHttp && <Callout kind="notice">{t('endpointKeyNeedsHttps')}</Callout>}
+        {keyedLocalHttp && <Callout kind="notice">{t('endpointKeyPlaintext')}</Callout>}
         {(endpoint || auth) && <fieldset className="endpoint-fields">
           <legend className="field-label">{t('endpointCredential')}</legend>
           {endpoint ? <p className="field-description">{t('endpointSavedCredential', { status: t(currentCredential) })}</p>

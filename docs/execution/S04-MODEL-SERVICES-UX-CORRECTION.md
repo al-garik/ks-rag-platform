@@ -5,7 +5,7 @@ Owner requested implementation after the [separate audit](S04-MODEL-SERVICES-UX-
 ## Correct now
 
 - Lead Model services with Endpoints; explain that shared pools are optional. Provide “Add endpoint using this pool” on enabled pool details, preselect the pool, and allow clearing/changing it. Use the existing endpoint creation receipt to show the newly saved endpoint and its persistent Add model next action; keep the endpoint prefill. Keep direct access to every workspace.
-- Show operations and saved/not-verified status in the model list; keep actionable blockers and ordinary configuration visible. Put internal IDs, revisions and wire paths in a consistent expandable technical section. Improve endpoint/pool choice labels and explain that keyed connections need HTTPS for use; do not infer trust or authentication or assume capabilities. Stay in the existing responsive Workbench and keep authorization and save behavior authoritative.
+- Show operations and saved/not-verified status in the model list; keep actionable blockers and ordinary configuration visible. Put internal IDs, revisions and wire paths in a consistent expandable technical section. Improve endpoint/pool choice labels and explain credential transport (the later policy correction allows approved local HTTP and warns about plaintext) for use; do not infer trust or authentication or assume capabilities. Stay in the existing responsive Workbench and keep authorization and save behavior authoritative.
 
 ## Carry forward, not implement here
 
