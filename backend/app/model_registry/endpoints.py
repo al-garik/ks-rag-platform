@@ -98,7 +98,9 @@ class EndpointConfig:
         if trust not in ('local', 'external') or auth not in ('none', 'bearer', 'anthropic_key'):
             raise crypto.Invalid
         queue, transport, rate, retries = (values[n] for n in ('queue_ms', 'transport_ms', 'rate_per_minute', 'retries'))
-        if (not 1 <= queue <= 300_000 or not 1 <= transport <= 900_000 or not 0 <= retries <= 3
+        if (any(type(value) is not int for value in (queue, transport, retries))
+                or (rate is not None and type(rate) is not int)
+                or not 1 <= queue <= 300_000 or not 1 <= transport <= 900_000 or not 0 <= retries <= 3
                 or rate is not None and not 1 <= rate <= 1_000_000):
             raise crypto.Invalid
         return cls(pool_text(values['name'], 128, required=True), base_prefix(values['base_url'], trust), trust,

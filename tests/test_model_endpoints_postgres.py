@@ -49,7 +49,7 @@ def test_upgrade_and_restart_with_exact_credential_ref(target, tmp_path, caplog)
     async def run():
         prior = migration_config()
         copied = tmp_path / 'prior'
-        shutil.copytree('backend/migrations', copied, ignore=shutil.ignore_patterns('009_*', '010_*', '011_*', '__pycache__'))
+        shutil.copytree('backend/migrations', copied, ignore=shutil.ignore_patterns('009_*', '010_*', '011_*', '012_*', '__pycache__'))
         prior.set_main_option('script_location', str(copied))
         await migrate.upgrade(target[0], prior)
         ring = keys(tmp_path)
