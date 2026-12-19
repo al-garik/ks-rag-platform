@@ -1,6 +1,6 @@
 """One-shot HTTP framing over an already approved, injected transport.
 
-This is not egress authorization. The future connector owns destination binding,
+This is not egress authorization. The connector owns destination binding,
 real deadlines, physical dispatch, and safe connection and cancellation policy.
 """
 
@@ -20,6 +20,8 @@ class Failure(StrEnum):
     INVALID_REQUEST = "invalid_request"
     ATTEMPT_USED = "attempt_used"
     TRANSPORT = "transport"
+    EGRESS_DENIED = "egress_denied"
+    EGRESS_TLS = "egress_tls"
     TIMEOUT = "timeout"
     AUTH = "provider_auth"
     RATE_LIMITED = "provider_rate_limited"
@@ -48,7 +50,7 @@ AuthMode = Literal["bearer", "anthropic_key", "none"]
 
 
 class ApprovedAttempt:
-    """Server-owned synthetic capability for one operation/path; never comes from request data.
+    """Server-owned capability for one operation/path; never comes from request data.
 
     One call to the injected transport is the handoff counted here. The injected
     transport must not retry or reroute internally; S04.5a/b prove that separately.
@@ -204,9 +206,12 @@ async def events(response):
     fields: list[bytes] = []
     size = count = 0
     name: bytes | None = None
+    check = response.extensions.get("model_deadline_check")
     async for chunk in _chunks(response, STREAM_BYTES):
         start = 0
         while start < len(chunk):
+            if check is not None:
+                check()
             end = chunk.find(b"\n", start)
             stop = len(chunk) if end < 0 else end
             if size + len(line) + stop - start > EVENT_BYTES:
