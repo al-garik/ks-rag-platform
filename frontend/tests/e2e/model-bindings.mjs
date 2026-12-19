@@ -19,10 +19,9 @@ async function chooseReference(page, label, name, supportingText) {
   await field.click()
   const option = page.getByRole('option').filter({ hasText: `${name} · ${supportingText}` })
   const text = await option.textContent()
-  assert.match(text, /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
+  assert.equal(text, `${name} · ${supportingText}`)
   await option.click()
   assert.equal(await field.inputValue(), text)
-  return text.split(' · ').at(-1)
 }
 
 
@@ -39,6 +38,15 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
   await mkdir(visual, { recursive: true, mode: 0o700 })
   stage('S04.3: set up two synthetic pools and one keyless proxy')
   await page.getByRole('link', { name: 'Model services', exact: true }).click()
+  await page.getByText('No endpoints yet.').waitFor()
+  await page.getByText(/A shared capacity pool is optional/).waitFor()
+  await page.getByRole('link', { name: 'Models', exact: true }).click()
+  await btn(page, 'Add model').click()
+  await dialog.getByText(/No eligible endpoints/).waitFor()
+  assert.equal(await dialog.getByRole('link', { name: 'Endpoints', exact: true }).count(), 1)
+  await btn(dialog, 'Cancel').click()
+  await page.getByRole('link', { name: 'Capacity pools', exact: true }).click()
+  const poolIds = new Map()
   for (const [name, cap] of [[poolA, '2'], [poolB, '1']]) {
     await btn(page, 'Create pool').click()
     await textbox('Pool name').fill(name)
@@ -47,6 +55,17 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
     await btn(dialog, 'Create pool').click()
     await btn(page, `View pool: ${name}`).waitFor()
   }
+  const poolRecords = await page.evaluate(async () => {
+    const { session } = await (await fetch('/api/identity/account')).json()
+    const result = await fetch('/api/identity/admin/model-services/pools/list', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-KSRAG-Request': 'identity', 'X-KSRAG-CSRF': session.csrf },
+      body: JSON.stringify({ after_name: '', after_id: '' }),
+    })
+    if (!result.ok) throw new Error('Pool fixture read failed')
+    return (await result.json()).pools.map(({ name, id }) => [name, id])
+  })
+  for (const [name, id] of poolRecords) poolIds.set(name, id)
+  assert.ok(poolIds.has(poolA) && poolIds.has(poolB))
   await page.getByRole('link', { name: 'Endpoints', exact: true }).click()
   await btn(page, 'Create endpoint').click()
   await textbox('Endpoint name').fill(proxy)
@@ -56,10 +75,14 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
   await textbox('Concurrency cap').fill('7')
   assert.equal(await dialog.getByText('Operation', { exact: true }).count(), 0)
   await btn(dialog, 'Create endpoint').click()
-  await btn(page, `View endpoint: ${proxy}`).click()
   const endpointInspector = page.locator('#endpoint-inspector')
   await endpointInspector.getByText('http://proxy.invalid/tenant/api/v1', { exact: true }).waitFor()
-  const endpointId = await endpointInspector.locator('code').textContent()
+  await endpointInspector.getByText('Saved · Connection not tested').waitFor()
+  const endpointId = new URL(page.url()).searchParams.get('endpoint')
+  assert.match(endpointId, /^[0-9a-f-]{36}$/)
+  await endpointInspector.getByText('No shared pool', { exact: true }).waitFor()
+  assert.equal(await endpointInspector.locator('details').evaluate((element) => element.open), false)
+  await page.waitForFunction(() => document.activeElement?.id === 'endpoint-inspector')
   await capture('reference-endpoint-1440')
 
   stage('S04.3: endpoint-first add model, default settings, and atomic Chat save')
@@ -72,7 +95,11 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
   await textbox('Model display name').fill(chat)
   assert.equal(await dialog.getByRole('combobox', { name: 'Installed adapter' }).inputValue(), '')
   await choose(page, 'Installed adapter', 'OpenAI Chat Completions · v1')
-  await dialog.getByText('chat/completions', { exact: true }).waitFor()
+  const protocol = dialog.locator('details').filter({ hasText: 'Relative operation path' })
+  assert.equal(await protocol.evaluate((element) => element.open), false)
+  await protocol.locator('summary').press('Enter')
+  await protocol.getByText('chat/completions', { exact: true }).waitFor()
+  await protocol.locator('summary').press('Enter')
   await dialog.getByRole('checkbox', { name: 'Declare vision input' }).check()
   await dialog.getByRole('checkbox', { name: 'Declare tool calling' }).check()
   await textbox('Context limit (tokens)').fill('8192')
@@ -97,10 +124,14 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
   await capture('model-and-chat-companion-1440')
 
   await detailButton(page, chat).waitFor()
+  const chatRow = list('Registered models').getByRole('listitem').filter({ hasText: chat })
+  await chatRow.getByText('Saved · Not enabled', { exact: true }).waitFor()
+  await chatRow.getByText('Chat', { exact: true }).waitFor()
   const chooseEndpoint = () => chooseReference(page, 'Endpoint', proxy, 'http://proxy.invalid/tenant/api/v1')
   async function pickPool(name, cap) {
     await btn(dialog, 'Advanced capacity').click()
-    return chooseReference(page, 'Additional capacity pool', name, `Cap ${cap}`)
+    await chooseReference(page, 'Additional capacity pool', name, `Cap ${cap}`)
+    return poolIds.get(name)
   }
   async function register(exactId, expectedName, pool, cap, previouslyRegistered) {
     await btn(page, 'Add model').click()
@@ -265,7 +296,7 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
   await page.setViewportSize({ width: 390, height: 844 })
   await btn(detail, `Edit Chat binding: ${proxy}`).click()
   const capacity = dialog.getByRole('combobox', { name: 'Additional capacity pool', exact: true })
-  const targetOption = page.getByRole('option', { name: `${poolB} · Cap 1 · ${poolBId}`, exact: true })
+  const targetOption = page.getByRole('option', { name: `${poolB} · Cap 1`, exact: true })
   await page.waitForFunction((field) => !field.disabled, await capacity.elementHandle())
   await capacity.press('ArrowDown')
   await targetOption.waitFor()
@@ -275,9 +306,8 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
   await checkLayout(page)
   await capture('pool-picker-390-keyboard')
   await capacity.press('Enter')
-  const selectedSummary = dialog.locator('p.pool-reference').filter({ hasText: poolBId })
-  await selectedSummary.getByText(poolBId, { exact: true }).waitFor()
-  await selectedSummary.scrollIntoViewIfNeeded()
+  assert.equal(await capacity.inputValue(), `${poolB} · Cap 1`)
+  await capacity.scrollIntoViewIfNeeded()
   await checkLayout(page)
   await capture('pool-picker-selected-390')
   await btn(dialog, 'Cancel').click()

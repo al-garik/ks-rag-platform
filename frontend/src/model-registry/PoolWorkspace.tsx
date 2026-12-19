@@ -12,10 +12,10 @@ import './pools.css'
 export const modelServicesRoute = '/admin/model-services'
 type Page = Awaited<ReturnType<typeof identity.pools>>
 
-export function PoolWorkspace({ active, snapshot, verify, reauthenticate, change, layout }: {
+export function PoolWorkspace({ active, snapshot, verify, reauthenticate, change, layout, onAddEndpoint }: {
   layout: ReturnType<typeof useRegistryDetails>;
   active: boolean; snapshot: Snapshot; verify: () => Promise<void>; reauthenticate: (password: string) => Promise<void>
-  change: (change: PoolChange) => Promise<void>
+  change: (change: PoolChange) => Promise<void>; onAddEndpoint: (pool: Pool) => void
 }) {
   const { t, i18n } = useTranslation()
   const toast = useFeedback()
@@ -84,7 +84,10 @@ export function PoolWorkspace({ active, snapshot, verify, reauthenticate, change
   const setHasDetail = layout.setHasDetail
   useEffect(() => { setHasDetail(!!selected) }, [selected, setHasDetail])
   const detail = selected && <>
-    <h3><bdi>{selected.name}</bdi></h3>
+    <div className="pools-toolbar"><h3><bdi>{selected.name}</bdi></h3>
+      {selected.enabled && <Button className="button secondary" disabled={loading} leftSection={<Icon name="plus" />}
+        onClick={() => onAddEndpoint(selected)}>{t('poolAddEndpoint')}</Button>}
+    </div>
     {selected.description && <p><bdi>{selected.description}</bdi></p>}
     <dl className="pool-settings"><div><dt>{t('poolCap')}</dt><dd>{formatCap.format(selected.concurrency_cap)}</dd></div>
       <div><dt>{t('poolState')}</dt><dd>{t(selected.enabled ? 'poolEnabled' : 'poolDisabled')}</dd></div></dl>
@@ -105,7 +108,7 @@ export function PoolWorkspace({ active, snapshot, verify, reauthenticate, change
   const list = <section className="pools-view" aria-labelledby="pools-heading">
     <h1 id="pools-heading" ref={heading} tabIndex={-1}>{t('capacityPools')}</h1>
     <div className="pools-toolbar">
-      <p>{t('poolsHelp')}</p>
+      <p>{t('poolsHelp')} <Link to="/admin/model-services/endpoints">{t('poolGoToEndpoints')}</Link></p>
       <Button className="button primary" leftSection={<Icon name="plus" />} disabled={loading || !!failure}
         onClick={(event) => setIntent({ source: event.currentTarget })}>{t('createPool')}</Button>
     </div>

@@ -63,7 +63,7 @@ export type ModelOperation = typeof modelOperations[number]
 export type ModelAdapter = { id: string; version: number; operation: ModelOperation; path: string; auth_modes: AuthMode[]; features: string[] }
 type RegistryVersion = { id: string; version: string }
 export type RegisteredModelValues = { name: string; provider_model_id: string; model_revision: string | null }
-export type RegisteredModel = RegistryVersion & RegisteredModelValues & { has_embeddings: boolean }
+export type RegisteredModel = RegistryVersion & RegisteredModelValues & { has_embeddings: boolean; operations: ModelOperation[] }
 export type BindingSettings = Record<string, string | number | boolean | null | Record<string, string | number>>
 export type BindingValues = { operation: ModelOperation; adapter_id: string; adapter_version: number; path: string; settings: BindingSettings;
   endpoint_id: string; pool_id: string }
@@ -382,6 +382,11 @@ export const identity = {
       || !result.items.every((item) => { const { id, version } = object(item); return validId(id) && typeof version === 'string' && /^[1-9]\d{0,18}$/.test(version) })) {
       throw new IdentityError('unavailable')
     }
+    if (kind === 'models' && !result.items.every((item) => {
+      const { operations } = object(item)
+      return Array.isArray(operations) && operations.length <= modelOperations.length
+        && operations.every((value) => option(modelOperations, value)) && new Set(operations).size === operations.length
+    })) throw new IdentityError('unavailable')
     return { items: result.items, next: result.next }
   },
   async modelAdapters(csrf: string, signal: AbortSignal): Promise<ModelAdapter[]> {
@@ -431,7 +436,11 @@ export const identity = {
     if (endpoint) {
       if (!validId(endpoint.id)) throw new IdentityError('missing')
       await request(`${endpointsPath}/${endpoint.id}`, { ...values, version: endpoint.version }, csrf)
-    } else await request(endpointsPath, values, csrf)
+      return endpoint.id
+    }
+    const { id } = object(await (await request(endpointsPath, values, csrf)).json())
+    if (!validId(id)) throw new IdentityError('unavailable')
+    return id
   },
   async pools(after: PoolCursor | undefined, csrf: string, signal: AbortSignal): Promise<{ pools: Pool[]; next: PoolCursor | null }> {
     const { pools, next } = object(await (await request(`${poolsPath}/list`, {

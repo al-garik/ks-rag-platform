@@ -24,6 +24,7 @@ export async function verifyPools({ origin, page, context, checkLayout, checkA11
   await mkdir(visual, { recursive: true, mode: 0o700 })
   stage('Capacity pools: admin navigation, keyboard dialog, invalid cap and create')
   await page.getByRole('link', { name: 'Model services', exact: true }).press('Enter')
+  await page.getByRole('link', { name: 'Capacity pools', exact: true }).click()
   await heading.waitFor()
   await page.getByText('No capacity pools yet.').waitFor()
   assert.equal(new URL(page.url()).pathname, route)
@@ -54,6 +55,9 @@ export async function verifyPools({ origin, page, context, checkLayout, checkA11
 
   const poolList = page.getByRole('list', { name: 'Capacity pools', exact: true })
   async function checkBoundedList() {
+    // Panel resizing and container queries settle on the browser's layout frame.
+    await page.waitForFunction(([list, action]) => Math.abs(list.getBoundingClientRect().right - action.getBoundingClientRect().right) <= 2,
+      [await poolList.elementHandle(), await edit().elementHandle()])
     const pane = await page.getByRole('main').boundingBox()
     const list = await poolList.boundingBox()
     const create = await button('Create pool').boundingBox()
@@ -146,6 +150,7 @@ export async function verifyPools({ origin, page, context, checkLayout, checkA11
   await choose(page, 'Appearance', 'Dark')
   await choose(page, 'Language', 'Русский')
   await page.getByRole('link', { name: 'Модельные сервисы', exact: true }).click()
+  await page.getByRole('link', { name: 'Пулы ресурсов', exact: true }).click()
   await page.setViewportSize({ width: 390, height: 844 })
   await row().getByText('Включён', { exact: true }).waitFor()
   const mobileList = await page.getByRole('list', { name: 'Пулы ресурсов', exact: true }).boundingBox()

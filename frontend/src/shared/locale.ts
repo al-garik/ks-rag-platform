@@ -2,6 +2,15 @@ import i18next from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
 const en = {
+  poolGoToEndpoints: 'Go to endpoint setup',
+  poolAddEndpoint: 'Add endpoint using this pool',
+  registryTechnical: 'Technical details',
+  endpointNotTested: 'Saved · Connection not tested',
+  endpointKeyNeedsHttps: 'An endpoint that uses an API key must use HTTPS before it can send requests. You can save these settings as a draft.',
+  modelListNotEnabled: 'Saved · Not enabled',
+  modelListEmbeddingVersionNeeded: 'Not enabled · Embedding version needed',
+  modelNoEligibleEndpoint: 'No eligible endpoints. Add an endpoint or check whether its shared pool is enabled.',
+  modelProtocolSuggested: 'Selected because it is the only compatible option. It has not been tested.',
   modelChooseEndpointFirst: "Choose the endpoint to enter a model ID and see compatible operation settings.",
   modelNameDefault: "Defaults to the exact provider model ID if it fits.",
   modelEmbeddingVersionUnknown: "Embedding model version is unknown. This draft cannot establish embedding compatibility.",
@@ -115,7 +124,7 @@ const en = {
   endpointNoCredentialStorage: "This server cannot currently store provider credentials. You can save the settings without a credential and add one after storage is configured.",
   endpointWorkbenchPassword: "Workbench password",
   endpointFreshHelp: "Confirm your Workbench password to change the stored provider credential.",
-  endpointsHelp: "Configure connection routes and their limits. Saving does not contact a provider or enable model use.",
+  endpointsHelp: "Start here: add a connection to a model server or provider, then add its models. A shared capacity pool is optional.",
   noEndpoints: "No endpoints yet.",
   noEndpointsPage: "No endpoints on this page. Go back or refresh.",
   endpointDenied: "Endpoint configuration requires administrator access.",
@@ -183,7 +192,7 @@ const en = {
 
 
   modelServices: 'Model services', capacityPools: 'Capacity pools',
-  poolsHelp: 'Set one shared concurrent request limit for each constrained resource, such as a GPU group or service quota.',
+  poolsHelp: 'Create a pool only when endpoints or model operations share a limit, such as a GPU group or service quota. Otherwise, set the limit on the endpoint.',
   poolListControls: 'Capacity pool list controls', noPools: 'No capacity pools yet.', noPoolsPage: 'No pools on this page. Go back or refresh.',
   poolReadFailed: 'Could not load capacity pools. Refresh to try again.', poolDenied: 'Capacity pool configuration requires administrator access.',
   createPool: 'Create pool', editPool: 'Edit pool', editNamedPool: 'Edit pool: {{name}}', savePool: 'Save pool',
@@ -446,6 +455,15 @@ const en = {
 } as const
 
 const ru: Record<keyof typeof en, string> = {
+  poolGoToEndpoints: 'Перейти к настройке эндпоинтов',
+  poolAddEndpoint: 'Добавить эндпоинт в этот пул',
+  registryTechnical: 'Технические сведения',
+  endpointNotTested: 'Сохранено · Подключение не проверено',
+  endpointKeyNeedsHttps: 'Для отправки запросов с ключом API требуется HTTPS. Эти настройки можно сохранить как черновик.',
+  modelListNotEnabled: 'Сохранено · Не включено',
+  modelListEmbeddingVersionNeeded: 'Не включено · Нужна версия модели эмбеддингов',
+  modelNoEligibleEndpoint: 'Нет доступных эндпоинтов. Добавьте эндпоинт или проверьте, включён ли его общий пул.',
+  modelProtocolSuggested: 'Выбран единственный совместимый вариант. Он ещё не проверен.',
   modelChooseEndpointFirst: "Выберите эндпоинт, чтобы ввести ID модели и увидеть совместимые настройки операции.",
   modelNameDefault: "По умолчанию используется точный ID модели у провайдера, если он помещается.",
   modelEmbeddingVersionUnknown: "Версия модели эмбеддингов неизвестна. Совместимость векторов для этого черновика не установлена.",
@@ -559,7 +577,7 @@ const ru: Record<keyof typeof en, string> = {
   endpointNoCredentialStorage: "Сервер пока не может хранить данные доступа провайдера. Сохраните настройки без них и добавьте данные после настройки хранилища.",
   endpointWorkbenchPassword: "Пароль учётной записи",
   endpointFreshHelp: "Подтвердите пароль учётной записи, чтобы изменить сохранённые данные доступа провайдера.",
-  endpointsHelp: "Настройте маршруты подключения и их ограничения. Сохранение не вызывает провайдера и не разрешает использование моделей.",
+  endpointsHelp: "Начните здесь: добавьте подключение к серверу моделей или провайдеру, затем добавьте модели. Общий пул не обязателен.",
   noEndpoints: "Эндпоинтов пока нет.",
   noEndpointsPage: "На этой странице нет эндпоинтов. Вернитесь назад или обновите список.",
   endpointDenied: "Настройка эндпоинтов доступна только администраторам.",
@@ -627,7 +645,7 @@ const ru: Record<keyof typeof en, string> = {
 
 
   modelServices: 'Модельные сервисы', capacityPools: 'Пулы ресурсов',
-  poolsHelp: 'Задайте общий лимит одновременных запросов для каждого ограниченного ресурса, например группы GPU или квоты сервиса.',
+  poolsHelp: 'Создайте пул, только если эндпоинты или операции делят общий лимит, например ресурсы GPU или квоту сервиса. Иначе задайте лимит в эндпоинте.',
   poolListControls: 'Управление списком пулов', noPools: 'Пулов ресурсов пока нет.', noPoolsPage: 'На этой странице нет пулов. Вернитесь назад или обновите список.',
   poolReadFailed: 'Не удалось загрузить пулы ресурсов. Обновите список.', poolDenied: 'Настройка пулов ресурсов доступна только администраторам.',
   createPool: 'Создать пул', editPool: 'Изменить пул', editNamedPool: 'Изменить пул: {{name}}', savePool: 'Сохранить пул',

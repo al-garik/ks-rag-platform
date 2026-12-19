@@ -133,8 +133,8 @@ class ModelConfiguration:
                 LEFT JOIN model_capacity_pool rp ON rp.id=er.pool_id'''
             scope_filter = 'AND h.model_id=:scope'
         else:
-            extra = ''', EXISTS (SELECT 1 FROM model_binding b JOIN model_binding_revision br USING (id, version)
-                WHERE b.model_id=h.id AND br.operation IN ('dense_embedding', 'learned_sparse_embedding')) AS has_embeddings'''
+            extra = ''', ARRAY(SELECT DISTINCT br.operation FROM model_binding b JOIN model_binding_revision br USING (id, version)
+                WHERE b.model_id=h.id ORDER BY br.operation) AS operations'''
             joins = ''
             scope_filter = 'AND (CAST(:scope AS uuid) IS NULL OR h.id=:scope)'
         rows = (await connection.execute(text(f'''
@@ -150,7 +150,8 @@ class ModelConfiguration:
         value = {'id': str(row.id), 'version': str(row.version)}
         if kind == 'models':
             return {**value, 'name': row.name, 'provider_model_id': row.provider_model_id,
-                    'model_revision': row.model_revision, 'has_embeddings': row.has_embeddings}
+                    'model_revision': row.model_revision, 'operations': row.operations,
+                    'has_embeddings': any(operation in EMBEDDINGS for operation in row.operations)}
         pool = ref(row.pool_id, row.pool_name, enabled=row.pool_enabled) if row.pool_id is not None else None
         endpoint = json.loads(row.endpoint_config)
         route_pool = (ref(row.route_pool_id, row.route_pool_name, enabled=row.route_pool_enabled)

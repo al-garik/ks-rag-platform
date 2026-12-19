@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, Checkbox, TextInput } from '@mantine/core'
-import { useBeforeUnload, useBlocker } from 'react-router'
+import { Link, useBeforeUnload, useBlocker } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAttempt } from '../identity/Entry'
 import { identity, IdentityError, modelOperations, type Binding, type BindingValues, type Endpoint, type ModelAdapter,
@@ -18,9 +18,9 @@ export type ModelEditor = { kind: 'models'; record: RegisteredModel }
 
 type Choice = { id: string; name: string }
 type ReadChoices<T, C> = (at: C | undefined, signal: AbortSignal) => Promise<{ items: T[]; next: C | null }>
-function ReferenceSelect<T extends Choice, C>({ label, selected, select, read, disabled, error, empty, eligible, caption, denied, autofocus }: {
+function ReferenceSelect<T extends Choice, C>({ label, selected, select, read, disabled, error, empty, eligible, caption, denied, autofocus, emptyHint }: {
   label: Message; selected: T | null; select: (value: T | null) => void; read: ReadChoices<T, C>; disabled: boolean;
-  error?: string; empty?: Message; autofocus?: boolean; eligible?: (value: T) => boolean; caption?: (value: T) => string; denied: () => void
+  error?: string; empty?: Message; emptyHint?: ReactNode; autofocus?: boolean; eligible?: (value: T) => boolean; caption?: (value: T) => string; denied: () => void
 }) {
   const { t } = useTranslation()
   const [history, setHistory] = useState<C[]>([])
@@ -40,8 +40,11 @@ function ReferenceSelect<T extends Choice, C>({ label, selected, select, read, d
   }, [history, read, retry, denied])
   const choices = page?.items ?? []
   const available = selected && !choices.some((item) => item.id === selected.id) ? [selected, ...choices] : choices
-  const options = available.map((item) => ({ value: item.id, label: `${eligible && !eligible(item)
-    ? t('modelChoiceUnavailable', { name: item.name }) : item.name} · ${caption ? `${caption(item)} · ` : ''}${item.id}`,
+  const display = (item: T) => [eligible && !eligible(item) ? t('modelChoiceUnavailable', { name: item.name }) : item.name,
+    caption?.(item)].filter(Boolean).join(' · ')
+  const labels = available.map(display)
+  const options = available.map((item, index) => ({ value: item.id,
+    label: labels.indexOf(labels[index]) === labels.lastIndexOf(labels[index]) ? labels[index] : `${labels[index]} · ${item.id.slice(0, 8)}`,
     disabled: !!eligible && !eligible(item) }))
   function go(to: C[]) { setPage(undefined); setFailed(false); setHistory(to) }
   return <div>
@@ -50,11 +53,11 @@ function ReferenceSelect<T extends Choice, C>({ label, selected, select, read, d
       renderOption={({ option }) => <span className="model-reference-option">{option.label}</span>}
       data-autofocus={autofocus || undefined} disabled={disabled || !page} placeholder={t(!page ? 'linksLoading' : 'modelChoose')}
       onChange={(value) => select(available.find((item) => item.id === value) ?? null)} />
-    {selected && <p className="pool-reference">{t(label)}: <bdi>{selected.name}</bdi>{caption && <> · <bdi>{caption(selected)}</bdi></>} · <code>{selected.id}</code></p>}
     {failed ? <div className="pools-controls"><span role="alert">{t('modelChoicesFailed')}</span>
       <Button className="button secondary" type="button" disabled={disabled} onClick={() => { setFailed(false); setRetry(retry + 1) }}>{t('retry')}</Button></div>
       : page && <>
-        {!options.length && <span className="field-description">{t('modelNoChoices')}</span>}
+        {!history.length && !page.next && !options.some((item) => !item.disabled) && emptyHint
+          ? emptyHint : !options.length && <span className="field-description">{t('modelNoChoices')}</span>}
         {(!!history.length || page.next !== null) && <div className="pools-controls" aria-label={t(label)} role="group">
           <Button className="button secondary" type="button" disabled={disabled || !history.length} onClick={() => go(history.slice(0, -1))}>{t('previousPage')}</Button>
           <Button className="button secondary" type="button" disabled={disabled || page.next === null} onClick={() => { if (page.next !== null) go([...history, page.next]) }}>{t('nextPage')}</Button>
@@ -199,6 +202,7 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
             mark('endpoint'); setRoute(value)
             if (!binding) setAdapterKey('')
           }} read={readRefs.endpoint} caption={(value) => value.base_url} autofocus={!route} disabled={locked}
+            emptyHint={<p className="field-description">{t('modelNoEligibleEndpoint')} <Link to="/admin/model-services/endpoints">{t('endpoints')}</Link></p>}
             eligible={(value) => value.pool?.enabled !== false} error={errors.endpoint && t(errors.endpoint)} denied={denied} />
           {kind === 'register' && !route && <p className="field-description">{t('modelChooseEndpointFirst')}</p>}
         </>}
@@ -228,8 +232,10 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
             {catalogFailed && <div className="pools-controls"><span role="alert">{t('modelChoicesFailed')}</span>
               <Button className="button secondary" disabled={locked} type="button" onClick={() => { setCatalogFailed(false); setCatalogRetry(catalogRetry + 1) }}>{t('retry')}</Button></div>}
             {adapters && !protocolChoices.length && <Callout>{t('bindingIncompatible')}</Callout>}
-            {adapter && <p className="field-description">{t('bindingPath')}: <code>{adapter.path}</code>
-              {route && <><br />{t('bindingConfiguredUrl')}: <code>{route.base_url}/{adapter.path}</code></>}</p>}
+            {recommendation && <p className="field-description">{t('modelProtocolSuggested')}</p>}
+            {adapter && <details className="registry-technical"><summary>{t('registryTechnical')}</summary>
+              <p>{t('bindingPath')}: <code>{adapter.path}</code><br />
+                {t('bindingConfiguredUrl')}: <code>{route.base_url}/{adapter.path}</code></p></details>}
           </fieldset>
           <fieldset className="endpoint-fields"><legend>{t('bindingSettings')}</legend>
             {operation === 'chat' && <p className="field-description">{t('bindingDeclarationHelp')}</p>}

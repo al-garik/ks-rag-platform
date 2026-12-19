@@ -34,3 +34,7 @@
 .registry-detail-body { display: grid; align-content: start; gap: var(--sp-2); overflow: auto; min-height: 0; padding: var(--sp-3); overflow-wrap: anywhere; }
 .registry-detail-body ul { margin-block: 0; padding-inline-start: var(--sp-3); }
 @container (max-width: 575px) { .registry-row-actions { grid-column: 1 / -1; justify-content: flex-start; } }
+
+.registry-technical { margin-block: var(--sp-1); color: var(--muted); font-size: .8125rem; overflow-wrap: anywhere; }
+.registry-technical summary { cursor: pointer; inline-size: fit-content; }
+.registry-technical[open] > :not(summary) { margin-block-start: var(--sp-2); }

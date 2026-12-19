@@ -14,10 +14,10 @@ import { Callout } from '../shared/ui'
 const authLabel: Record<AuthMode, Message> = { none: 'endpointKeyless', bearer: 'endpointBearer', anthropic_key: 'endpointAnthropic' }
 const invalidText = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u
 
-export function EndpointDialog({ endpoint, credentialStorageAvailable, snapshot, verify, change, reauthenticate, close, complete }: {
-  endpoint?: Endpoint; credentialStorageAvailable: boolean; snapshot: Snapshot; verify: () => Promise<void>
-  change: (change: EndpointChange) => Promise<void>; reauthenticate: (password: string) => Promise<void>
-  close: (reload: boolean) => void; complete: () => void
+export function EndpointDialog({ endpoint, initialPool, credentialStorageAvailable, snapshot, verify, change, reauthenticate, close, complete }: {
+  endpoint?: Endpoint; initialPool?: NonNullable<Endpoint['pool']>; credentialStorageAvailable: boolean; snapshot: Snapshot; verify: () => Promise<void>
+  change: (change: EndpointChange) => Promise<string>; reauthenticate: (password: string) => Promise<void>
+  close: (reload: boolean) => void; complete: (id: string) => void
 }) {
   const { t } = useTranslation()
   const [values, setValues] = useState({ name: endpoint?.name ?? '', base_url: endpoint?.base_url ?? '',
@@ -27,7 +27,7 @@ export function EndpointDialog({ endpoint, credentialStorageAvailable, snapshot,
   const [auth, setAuth] = useState<AuthMode | null>(endpoint?.auth ?? null)
   const [trust, setTrust] = useState<EndpointChange['trust'] | null>(endpoint?.trust ?? null)
   const [credential, setCredential] = useState<EndpointChange['credential_action']>('unchanged')
-  const [chosenPool, setChosenPool] = useState<Endpoint['pool']>(endpoint?.pool ?? null)
+  const [chosenPool, setChosenPool] = useState<Endpoint['pool']>(endpoint?.pool ?? initialPool ?? null)
   const [poolHistory, setPoolHistory] = useState<PoolCursor[]>([])
   const [poolPage, setPoolPage] = useState<{ pools: Pool[]; next: PoolCursor | null }>()
   const [poolFailed, setPoolFailed] = useState(false)
@@ -68,7 +68,7 @@ export function EndpointDialog({ endpoint, credentialStorageAvailable, snapshot,
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const finish = useRef(complete)
   useEffect(() => {
-    finish.current = () => { if (blocked.state === 'blocked') blocked.reset(); complete() }
+    finish.current = (id) => { if (blocked.state === 'blocked') blocked.reset(); complete(id) }
   }, [blocked, complete])
   const hadPassword = useRef(needsPassword)
   useEffect(() => {
@@ -128,11 +128,11 @@ export function EndpointDialog({ endpoint, credentialStorageAvailable, snapshot,
     await attempt.run(async () => {
       const secret = secretInput?.value ?? ''
       if (secretInput) secretInput.value = ''
-      await change({ endpoint, name: values.name, base_url: values.base_url, trust, auth,
+      const id = await change({ endpoint, name: values.name, base_url: values.base_url, trust, auth,
         concurrency_cap: Number(values.cap), queue_ms: Number(values.queue), transport_ms: Number(values.transport),
         retries: Number(values.retries), rate_per_minute: values.rate ? Number(values.rate) : null,
         pool_id: chosenPool?.id ?? '', credential_action: credential, secret })
-      if (alive.current) finish.current()
+      if (alive.current) finish.current(id)
     }, (error) => {
       if (!alive.current) return
       if (error.kind === 'freshness') setForcedPassword(true)
@@ -153,16 +153,18 @@ export function EndpointDialog({ endpoint, credentialStorageAvailable, snapshot,
   }
   const pools = [...(poolPage?.pools ?? [])]
   if (chosenPool && !pools.some((pool) => pool.id === chosenPool.id)) pools.unshift({ ...chosenPool, description: '', version: '', concurrency_cap: 0, endpoint_count: 0 })
+  const duplicateNames = pools.map((pool) => pool.name)
   const choices = [{ value: 'no-pool', label: t('endpointNoPool') }, ...pools.map((pool) => ({ value: pool.id,
-    label: `${pool.name} · ${pool.id.slice(0, 8)}${pool.enabled ? '' : ` · ${t('poolDisabled')}`}`,
+    label: `${pool.name}${duplicateNames.indexOf(pool.name) !== duplicateNames.lastIndexOf(pool.name) ? ` · ${pool.id.slice(0, 8)}` : ''}${pool.enabled ? '' : ` · ${t('poolDisabled')}`}`,
     disabled: !pool.enabled && pool.id !== chosenPool?.id }))]
+  const keyedHttp = auth !== null && auth !== 'none' && values.base_url.startsWith('http://')
   const configured = endpoint?.credential_configured
   const currentCredential = endpoint?.auth === 'none' ? 'endpointKeyless' : configured ? 'endpointStored' : 'endpointMissingCredential'
   return <WorkbenchDialog opened title={t(endpoint ? 'editEndpoint' : 'createEndpoint')} onClose={cancel} busy={attempt.busy} returnFocus={false}>
     <form method="post" ref={form} className="endpoint-form" aria-busy={attempt.busy} onSubmit={(event) => { void submit(event) }} noValidate>
       <div className="pools-form endpoint-form-fields">
         <p className="field-description">{t('endpointSaveOnly')}</p>
-        {endpoint && <p className="pool-reference">{t('endpointId')}: <code>{endpoint.id}</code> · {t('endpointRevision')}: {endpoint.version}</p>}
+        {endpoint && <details className="registry-technical"><summary>{t('registryTechnical')}</summary><p>{t('endpointId')}: <code>{endpoint.id}</code> · {t('endpointRevision')}: {endpoint.version}</p></details>}
         {field('name', 'endpointName')}
         {field('base_url', 'endpointBase', 'endpointBaseHelp')}
         <div className="endpoint-field-grid">
@@ -179,6 +181,7 @@ export function EndpointDialog({ endpoint, credentialStorageAvailable, snapshot,
               else if (mode === 'none' && credential === 'replace') setCredential('unchanged')
             }} />
         </div>
+        {keyedHttp && <Callout kind="notice">{t('endpointKeyNeedsHttps')}</Callout>}
         {(endpoint || auth) && <fieldset className="endpoint-fields">
           <legend className="field-label">{t('endpointCredential')}</legend>
           {endpoint ? <p className="field-description">{t('endpointSavedCredential', { status: t(currentCredential) })}</p>

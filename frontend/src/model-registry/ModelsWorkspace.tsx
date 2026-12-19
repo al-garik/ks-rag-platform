@@ -49,14 +49,10 @@ function BindingDetails({ binding, edit, loading }: {
     <p>{t(bindingStatus[binding.state])}</p>
     <Settings entries={[
       [t('bindingEndpoint'), <Link to={`/admin/model-services/endpoints?endpoint=${encodeURIComponent(endpoint.id)}`}><bdi>{endpoint.name}</bdi></Link>],
-      [t('bindingAuth'), t(authLabels[endpoint.auth])],
       [t('bindingEndpointCap'), number.format(endpoint.concurrency_cap)],
       [t('bindingRoutePool'), endpoint.pool ? <bdi>{endpoint.pool.name}{!endpoint.pool.enabled && ` · ${t('poolDisabled')}`}</bdi> : t('endpointNoPool')],
       [t('bindingPool'), binding.pool ? <bdi>{binding.pool.name}{!binding.pool.enabled && ` · ${t('poolDisabled')}`}</bdi> : t('bindingInheritCapacity')],
-      [t('bindingAdapter'), `${adapterLabels[binding.adapter_id] ?? binding.adapter_id} · v${binding.adapter_version}`],
-      [t('bindingPath'), <code>{binding.path}</code>],
     ]} />
-    <Settings entries={[[t('bindingConfiguredUrl'), <code>{endpoint.base_url}/{binding.path}</code>]]} />
     <h5>{t('bindingSettings')}</h5>
     <Settings entries={settingsFields[binding.operation].map(({ key, label, choices }) => {
       const value = settingValue(binding, key)
@@ -64,7 +60,16 @@ function BindingDetails({ binding, edit, loading }: {
       return [t(label), choice ? t(choice) : typeof value === 'boolean' ? t(value ? 'bindingDeclared' : 'bindingNotDeclared')
         : typeof value === 'number' ? number.format(value) : typeof value === 'string' && value !== '' ? <bdi className="model-exact">{value}</bdi> : t('endpointRateUnset')]
     })} />
-    <p className="pool-reference">{t('bindingIdentity')}: <code>{binding.id}</code> · {t('modelConfigVersion', { version: binding.version })}</p>
+    <details className="registry-technical"><summary>{t('registryTechnical')}</summary>
+      <Settings entries={[
+        [t('bindingAuth'), t(authLabels[endpoint.auth])],
+        [t('bindingAdapter'), `${adapterLabels[binding.adapter_id] ?? binding.adapter_id} · v${binding.adapter_version}`],
+        [t('bindingPath'), <code>{binding.path}</code>],
+        [t('bindingConfiguredUrl'), <code>{endpoint.base_url}/{binding.path}</code>],
+        [t('bindingIdentity'), <code>{binding.id}</code>],
+        [t('endpointRevision'), binding.version],
+      ]} />
+    </details>
   </article>
 }
 
@@ -187,7 +192,9 @@ export function ModelsWorkspace({ active, snapshot, verify, change, layout, addF
     <h3><bdi>{model.name}</bdi></h3>
     <Settings entries={[[t('modelExactId'), <bdi className="model-exact">{model.provider_model_id}</bdi>],
       ...(model.has_embeddings ? [[t('modelSemanticRevision'), model.model_revision ? <bdi>{model.model_revision}</bdi> : t('modelUnknownRevision')]] as [ReactNode, ReactNode][] : [])]} />
-    <p className="pool-reference">{t('modelIdentity')}: <code>{model.id}</code> · {t('modelConfigVersion', { version: model.version })}</p>
+    <details className="registry-technical"><summary>{t('registryTechnical')}</summary>
+      <Settings entries={[[t('modelIdentity'), <code>{model.id}</code>], [t('endpointRevision'), model.version]]} />
+    </details>
     <div className="pools-toolbar model-binding-heading"><h4>{t('operationBindings')}</h4>
       <Button className="button secondary" leftSection={<Icon name="plus" />} disabled={loading || loadingBindings || bindingsFailed || !bindingPage}
         onClick={(event) => showEditor({ kind: 'bindings', model, endpoint: suggestedEndpoint }, event.currentTarget)}>{t('bindingAdd')}</Button></div>
@@ -212,8 +219,11 @@ export function ModelsWorkspace({ active, snapshot, verify, change, layout, addF
       {!loading && !failure && page?.items.length === 0 && <p role="status">{t(after ? 'modelEmptyPage' : 'modelEmpty')}</p>}
       {!!page?.items.length && <ul className="pools-list" aria-label={listName}>{page.items.map((item) => <li className="pool-row model-row" key={item.id}>
         <div className="pool-summary"><strong><bdi>{item.name}</bdi></strong>
-          <span><bdi className="model-exact">{item.provider_model_id}</bdi></span></div>
-        <Settings entries={item.has_embeddings ? [[t('modelSemanticRevision'), item.model_revision ? <bdi>{item.model_revision}</bdi> : t('modelUnknownRevision')]] : []} />
+          {item.provider_model_id !== item.name && <span><bdi className="model-exact">{item.provider_model_id}</bdi></span>}</div>
+        <Settings entries={[
+          [t('bindingOperation'), item.operations.length ? item.operations.map((op) => t(operationLabels[op])).join(' · ') : t('modelNoBindings')],
+          [t('poolState'), item.has_embeddings && !item.model_revision ? t('modelListEmbeddingVersionNeeded') : t('modelListNotEnabled')],
+        ]} />
         <div className="registry-row-actions">
           <Button className="button secondary" disabled={loading} aria-label={t('modelViewNamed', { name: item.name })}
             aria-controls="models-inspector" aria-expanded={layout.open && item.id === modelId} onClick={(event) => {

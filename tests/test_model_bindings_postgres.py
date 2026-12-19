@@ -100,6 +100,9 @@ def test_configuration_capacity_topology_and_operation_contracts(target):
                 assert (await post(browser, csrf, 'deployments/list', {'after_id': ''})).status_code == 404
                 stored, = await items(browser, csrf, 'models', scope=ma)
                 assert stored['id'] == ma and stored['provider_model_id'] == 'Proxy/Chat-Exact:Q4' and stored['has_embeddings']
+                assert stored['operations'] == ['chat', 'dense_embedding', 'rerank']
+                unembedded, = await items(browser, csrf, 'models', scope=alias)
+                assert unembedded['operations'] == ['chat'] and not unembedded['has_embeddings']
                 rows_a, rows_b, rows_alias = [await items(browser, csrf, f'models/{model}/bindings') for model in (ma, mb, alias)]
                 for rows, pool, cap in ((rows_a, pool_a, 2), (rows_b, pool_b, 1), (rows_alias, pool_a, 2)):
                     assert all((row['pool']['id'], row['state']) == (pool, 'configured') for row in rows)

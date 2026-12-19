@@ -13,14 +13,14 @@ import './endpoints.css'
 export const endpointsRoute = '/admin/model-services/endpoints'
 type Page = Awaited<ReturnType<typeof identity.endpoints>>
 
-export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, change, layout, onAddModel }: {
+export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, change, layout, addFor, consumeAddFor, onAddModel }: {
   layout: ReturnType<typeof useRegistryDetails>;
   active: boolean; snapshot: Snapshot; verify: () => Promise<void>; reauthenticate: (password: string) => Promise<void>
-  change: (change: EndpointChange) => Promise<void>; onAddModel: (endpoint: Endpoint) => void
+  change: (change: EndpointChange) => Promise<string>; addFor?: NonNullable<Endpoint['pool']>; consumeAddFor: () => void; onAddModel: (endpoint: Endpoint) => void
 }) {
   const { t, i18n } = useTranslation()
   const toast = useFeedback()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const requested = params.get('endpoint')
   const focusId = requested && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(requested) ? requested : null
   const [selection, select] = useState<string>()
@@ -29,8 +29,8 @@ export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, ch
   const [page, setPage] = useState<Page>()
   const [loading, setLoading] = useState(true)
   const [failure, setFailure] = useState<'endpointDenied' | 'endpointReadFailed'>()
-  const [intent, setIntent] = useState<{ endpoint?: Endpoint; source: HTMLElement }>()
-  const detailTrigger = useRef<HTMLButtonElement>(null)
+  const [intent, setIntent] = useState<{ endpoint?: Endpoint; initialPool?: NonNullable<Endpoint['pool']>; source: HTMLElement }>()
+  const selectedDetailsButton = useRef<HTMLButtonElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     if (!active || !focusId) return
@@ -60,6 +60,11 @@ export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, ch
     })
     return () => controller.abort()
   }, [active, after, revision, snapshot.csrf, verify, focusId])
+  useEffect(() => {
+    if (!active || !addFor || !page || loading || failure || !heading.current) return
+    setIntent({ initialPool: addFor, source: heading.current })
+    consumeAddFor()
+  }, [active, addFor, page, loading, failure, consumeAddFor])
   function close(reload: boolean) {
     const trigger = intent?.source
     setIntent(undefined)
@@ -72,6 +77,9 @@ export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, ch
   }
   const number = new Intl.NumberFormat(i18n.language)
   const selected = page?.endpoints.find((endpoint) => endpoint.id === (focusId ?? selection))
+  useEffect(() => {
+    if (active && !loading && focusId && selected) document.getElementById('endpoint-inspector')?.focus({ preventScroll: true })
+  }, [active, loading, focusId, selected])
   const setHasDetail = layout.setHasDetail
   useEffect(() => { setHasDetail(!!selected) }, [selected, setHasDetail])
   const credentialStatus = (endpoint: Endpoint) => t(endpoint.auth === 'none' ? 'endpointNoCredentialRequired' : endpoint.credential_configured ? 'endpointStored' : 'endpointMissingCredential')
@@ -80,21 +88,27 @@ export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, ch
     <div className="pools-toolbar"><h3><bdi>{selected.name}</bdi></h3>
       <Button className="button secondary" leftSection={<Icon name="plus" />} disabled={loading || selected.pool?.enabled === false}
         onClick={() => onAddModel(selected)}>{t('modelCreate')}</Button></div>
-            <p>{t('endpointSaveOnly')}</p>
-            <dl className="pool-settings">
-              <div><dt>{t('endpointBase')}</dt><dd><bdi>{selected.base_url}</bdi></dd></div>
-              <div><dt>{t('endpointTrust')}</dt><dd>{t(selected.trust === 'local' ? 'endpointLocal' : 'endpointExternal')}</dd></div>
-              <div><dt>{t('endpointAuth')}</dt><dd>{t(selected.auth === 'none' ? 'endpointKeyless' : selected.auth === 'bearer' ? 'endpointBearer' : 'endpointAnthropic')}</dd></div>
-              <div><dt>{t('endpointCredential')}</dt><dd>{credentialStatus(selected)}</dd></div>
-              <div><dt>{t('poolCap')}</dt><dd>{number.format(selected.concurrency_cap)}</dd></div>
-              <div><dt>{t('endpointPool')}</dt><dd>{poolName(selected)}</dd></div>
-              <div><dt>{t('endpointQueue')}</dt><dd>{number.format(selected.queue_ms)}</dd></div>
-              <div><dt>{t('endpointTransport')}</dt><dd>{number.format(selected.transport_ms)}</dd></div>
-              <div><dt>{t('endpointRate')}</dt><dd>{selected.rate_per_minute === null ? t('endpointRateUnset') : number.format(selected.rate_per_minute)}</dd></div>
-              <div><dt>{t('endpointRetries')}</dt><dd>{number.format(selected.retries)}</dd></div>
-              <div><dt>{t('endpointId')}</dt><dd><code>{selected.id}</code></dd></div>
-              <div><dt>{t('endpointRevision')}</dt><dd>{selected.version}</dd></div>
-            </dl>
+    <p>{t('endpointNotTested')}</p>
+    <dl className="pool-settings">
+      <div><dt>{t('endpointBase')}</dt><dd><bdi>{selected.base_url}</bdi></dd></div>
+      <div><dt>{t('endpointTrust')}</dt><dd>{t(selected.trust === 'local' ? 'endpointLocal' : 'endpointExternal')}</dd></div>
+      <div><dt>{t('endpointCredential')}</dt><dd>{credentialStatus(selected)}</dd></div>
+      <div><dt>{t('poolCap')}</dt><dd>{number.format(selected.concurrency_cap)}</dd></div>
+      <div><dt>{t('endpointPool')}</dt><dd>{poolName(selected)}</dd></div>
+    </dl>
+    {selected.auth !== 'none' && selected.base_url.startsWith('http://') && <Callout kind="notice">{t('endpointKeyNeedsHttps')}</Callout>}
+    {selected.pool?.enabled === false && <Callout kind="notice">{t('endpointPoolUnavailable')}</Callout>}
+    <details className="registry-technical"><summary>{t('registryTechnical')}</summary>
+      <dl className="pool-settings">
+        <div><dt>{t('endpointAuth')}</dt><dd>{t(selected.auth === 'none' ? 'endpointKeyless' : selected.auth === 'bearer' ? 'endpointBearer' : 'endpointAnthropic')}</dd></div>
+        <div><dt>{t('endpointQueue')}</dt><dd>{number.format(selected.queue_ms)}</dd></div>
+        <div><dt>{t('endpointTransport')}</dt><dd>{number.format(selected.transport_ms)}</dd></div>
+        <div><dt>{t('endpointRate')}</dt><dd>{selected.rate_per_minute === null ? t('endpointRateUnset') : number.format(selected.rate_per_minute)}</dd></div>
+        <div><dt>{t('endpointRetries')}</dt><dd>{number.format(selected.retries)}</dd></div>
+        <div><dt>{t('endpointId')}</dt><dd><code>{selected.id}</code></dd></div>
+        <div><dt>{t('endpointRevision')}</dt><dd>{selected.version}</dd></div>
+      </dl>
+    </details>
   </>
   const list = <section className="pools-view" aria-labelledby="endpoints-heading">
     <h1 id="endpoints-heading" ref={heading} tabIndex={-1}>{t('endpoints')}</h1>
@@ -116,9 +130,9 @@ export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, ch
             <div><dt>{t('endpointCredential')}</dt><dd>{credentialStatus(endpoint)}</dd></div></dl>
           <div className="registry-row-actions">
             <Button className="button secondary" aria-label={t('endpointViewNamed', { name: endpoint.name })} disabled={loading}
+              ref={selected?.id === endpoint.id ? selectedDetailsButton : undefined}
               aria-expanded={layout.open && selected?.id === endpoint.id} aria-controls={selected?.id === endpoint.id ? 'endpoint-inspector' : undefined}
-              onClick={(event) => {
-                detailTrigger.current = event.currentTarget
+              onClick={() => {
                 select(endpoint.id); layout.show()
                 requestAnimationFrame(() => document.getElementById('endpoint-inspector')?.focus())
               }}>{t('registryDetails')}</Button>
@@ -140,16 +154,20 @@ export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, ch
         }}>{t('nextPage')}</Button>
       </>}
     </nav>}
-    {active && intent && page && <EndpointDialog endpoint={intent.endpoint} credentialStorageAvailable={page.credentialStorageAvailable} snapshot={snapshot}
-      verify={verify} change={change} reauthenticate={reauthenticate} close={close} complete={() => {
+    {active && intent && page && <EndpointDialog endpoint={intent.endpoint} initialPool={intent.initialPool} credentialStorageAvailable={page.credentialStorageAvailable} snapshot={snapshot}
+      verify={verify} change={change} reauthenticate={reauthenticate} close={close} complete={(id) => {
         toast(intent.endpoint ? 'endpointSaved' : 'endpointCreated')
-        if (!intent.endpoint) setHistory([])
-        close(true)
+        if (!intent.endpoint) {
+          setHistory([])
+          setIntent(undefined)
+          setLoading(true)
+          setParams({ endpoint: id }, { replace: true })
+        } else close(true)
       }} />}
   </section>
   return <RegistrySplit id="endpoint-inspector" primary={list} detail={detail} layout={layout}
     name={selected && t('endpointViewNamed', { name: selected.name })} onClose={() => {
       layout.hide()
-      requestAnimationFrame(() => (detailTrigger.current?.isConnected ? detailTrigger.current : heading.current)?.focus())
+      requestAnimationFrame(() => (selectedDetailsButton.current?.offsetWidth ? selectedDetailsButton.current : heading.current)?.focus())
     }} />
 }

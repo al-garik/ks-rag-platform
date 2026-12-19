@@ -62,6 +62,8 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
   const { t } = useTranslation()
   const [focused, setFocused] = useState(false)
   const navigate = useNavigate()
+  const [addForPool, setAddForPool] = useState<NonNullable<Endpoint['pool']>>()
+  const consumeAddForPool = useCallback(() => setAddForPool(undefined), [])
   const [addForEndpoint, setAddForEndpoint] = useState<Endpoint>()
   const consumeAddFor = useCallback(() => setAddForEndpoint(undefined), [])
   const canAdmin = snapshot.account.role === 'admin'
@@ -97,12 +99,12 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
     activeLinks={[
       { href: '/account', label: 'account', icon: 'account', active: pathname.startsWith('/account') },
       ...(canAdmin ? [{ href: adminHref, label: 'adminNav', icon: 'users', active: adminActive } as const,
-        { href: modelServicesRoute, label: 'modelServices', icon: 'server', active: pools.active } as const] : []),
+        { href: endpointsRoute, label: 'modelServices', icon: 'server', active: pools.active } as const] : []),
     ]}
     explorer={pools.active ? { label: 'modelServices', heading: 'modelServices', links: [
-      { href: modelServicesRoute, label: 'capacityPools', end: true },
       { href: endpointsRoute, label: 'endpoints', end: true },
       { href: modelsRoute, label: 'modelRegistryTitle', end: true },
+      { href: modelServicesRoute, label: 'capacityPools', end: true },
     ] } : adminActive ? { label: 'adminNavigation', heading: 'peopleAccess', links: [
       { href: users.href, label: 'users', icon: 'users' }, { href: teams.href, label: 'teams', icon: 'team' },
       { href: invitations.href, label: 'invitations' },
@@ -125,9 +127,9 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
       kind={invitations.id === 'recovery' ? 'recovery' : 'invitations'} snapshot={snapshot} verify={verify}
       reauthenticate={reauthenticate} change={linkChange} /></div>}
     {pools.mounted && <div hidden={!pools.active || endpointActive || modelsActive} className="pools-task"><PoolWorkspace layout={poolDetails} active={pools.active && !endpointActive && !modelsActive}
-      snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={poolChange} /></div>}
+      snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={poolChange} onAddEndpoint={(pool) => { setAddForPool(pool); void navigate(endpointsRoute) }} /></div>}
     {pools.mounted && <div hidden={!endpointActive} className="pools-task"><EndpointWorkspace layout={endpointDetails} active={endpointActive}
-      snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={endpointChange} onAddModel={(endpoint) => { setAddForEndpoint(endpoint); void navigate(modelsRoute) }} /></div>}
+      snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={endpointChange} addFor={addForPool} consumeAddFor={consumeAddForPool} onAddModel={(endpoint) => { setAddForEndpoint(endpoint); void navigate(modelsRoute) }} /></div>}
     {pools.mounted && <div hidden={!modelsActive} className="pools-task"><ModelsWorkspace layout={modelDetails} active={modelsActive}
       snapshot={snapshot} verify={verify} change={modelConfigChange} addFor={addForEndpoint} consumeAddFor={consumeAddFor} /></div>}
     {!adminActive && !pools.active && <div className="settings-workspace" key={pathname}><Outlet context={context} /></div>}
