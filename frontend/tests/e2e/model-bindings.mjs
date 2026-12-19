@@ -96,15 +96,13 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
   assert.equal(await page.getByRole('button', { name: /^(Test|Discover|Serving deployments)$/ }).count(), 0)
   await capture('model-and-chat-companion-1440')
 
-  const allModels = () => btn(page, 'Show all models').click()
-  await allModels()
   await detailButton(page, chat).waitFor()
   const chooseEndpoint = () => chooseReference(page, 'Endpoint', proxy, 'http://proxy.invalid/tenant/api/v1')
   async function pickPool(name, cap) {
     await btn(dialog, 'Advanced capacity').click()
     return chooseReference(page, 'Additional capacity pool', name, `Cap ${cap}`)
   }
-  async function register(exactId, expectedName, pool, cap) {
+  async function register(exactId, expectedName, pool, cap, previouslyRegistered) {
     await btn(page, 'Add model').click()
     assert.equal(await textbox('Exact provider model ID').count(), 0)
     await capture('pick-endpoint-first')
@@ -121,14 +119,15 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
     await dialog.waitFor({ state: 'hidden' })
     await detail.getByRole('heading', { name: expectedName, exact: true }).waitFor()
     await detail.getByText(pool, { exact: true }).waitFor()
-    await allModels()
     await detailButton(page, expectedName).waitFor()
+    for (const name of previouslyRegistered) await detailButton(page, name).waitFor({ timeout: 5000 })
     return poolId
   }
   stage('S04.3: optional additional pools and alias sharing')
-  const inheritedAlias = await register('Proxy/Alias', alias, poolA, 2)
-  const poolBId = await register(modelB, modelB, poolB, 1)
+  const inheritedAlias = await register('Proxy/Alias', alias, poolA, 2, [chat])
+  const poolBId = await register(modelB, modelB, poolB, 1, [chat, alias])
   assert.notEqual(inheritedAlias, poolBId)
+  await capture('models-after-register-1440')
   await detailButton(page, chat).click()
   await detail.getByRole('heading', { name: chat, exact: true }).waitFor()
   await btn(detail, `Edit Chat binding: ${proxy}`).click()
@@ -321,6 +320,83 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
   await capture('models-ru-dark-zoom200')
   await zoom(1)
 
+  stage('S04.3: registering on page two preserves the list and off-page Details')
+  const configPath = `${origin}/api/identity${base}/config`
+  const adminCsrf = (await (await page.request.get(`${origin}/api/identity/account`)).json()).session.csrf
+  const headers = { Origin: origin, 'X-KSRAG-Request': 'identity', 'X-KSRAG-CSRF': adminCsrf }
+  for (let i = 1; i <= 20; i++) {
+    const name = `Synthetic paging fixture ${i}`
+    const receipt = await page.request.post(`${configPath}/register`, { headers,
+      data: { ...savedChat, name, provider_model_id: name } })
+    assert.equal(receipt.status(), 201)
+  }
+  await page.goto(`${origin}${route}`)
+  const modelList = list('Зарегистрированные модели')
+  const previous = btn(page, 'Предыдущая страница')
+  const next = btn(page, 'Следующая страница')
+  const addModel = 'Добавить модель'
+  await next.click()
+  await previous.click({ trial: true })
+  const currentRows = modelList.getByRole('button', { name: /^Сведения: / })
+  const before = await currentRows.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
+  assert.equal(before.length, 3)
+  await btn(page, addModel).click()
+  await chooseReference(page, 'Эндпоинт', proxy, 'http://proxy.invalid/tenant/api/v1')
+  const recent = 'Synthetic registration from page two'
+  await textbox('Точный ID модели у провайдера').fill(recent)
+  await choose(page, 'Установленный адаптер', 'OpenAI Chat Completions · v1')
+  await btn(dialog, addModel).click()
+  await dialog.waitFor({ state: 'hidden' })
+  const recentDetail = detail.getByRole('heading', { name: recent, exact: true })
+  await recentDetail.waitFor()
+  await previous.click({ trial: true })
+  assert.ok(await next.isDisabled())
+  for (const label of before) await btn(modelList, label).waitFor()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await btn(detail, 'К списку').click()
+  for (const label of before) await btn(modelList, label).waitFor()
+  await capture('models-after-register-back-390')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await btn(page, 'Показать подробности').click()
+  const recentRow = btn(modelList, `Сведения: ${recent}`)
+  if (await recentRow.count()) {
+    await previous.click()
+    await next.click({ trial: true })
+  }
+  assert.equal(await recentRow.count(), 0)
+  await recentDetail.waitFor()
+
+  stage('S04.3: an access denial clears the list and cancels an earlier read')
+  await btn(detail, 'Добавить привязку').click({ trial: true })
+  const listApi = `${configPath}/models/list`
+  const captured = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const late = Promise.withResolvers()
+  await page.route(listApi, async (intercepted) => {
+    try {
+      const response = await intercepted.fetch({ timeout: 5000 })
+      captured.resolve(response.status())
+      await release.promise
+      await intercepted.fulfill({ response }).catch(() => {})
+    } catch (error) { captured.reject(error) } finally { late.resolve() }
+  }, { times: 1 })
+  await page.route(/\/bindings\/list$/, async (intercepted) => {
+    assert.equal(await captured.promise, 200)
+    await intercepted.fulfill({ status: 403, json: { status: 'denied' } })
+  }, { times: 1 })
+  const [cancelled] = await Promise.all([
+    page.waitForEvent('requestfailed', { predicate: (request) => request.url() === listApi }),
+    (async () => {
+      try {
+        await btn(page, 'Обновить').click()
+        await page.getByRole('alert').getByText('Настройка моделей доступна только администраторам.').waitFor()
+      } finally { release.resolve() }
+      await late.promise
+    })(),
+  ])
+  assert.match(cancelled.failure().errorText, /ERR_ABORTED/)
+  assert.equal(await modelList.count(), 0)
+
   stage('S04.3: ordinary-member UI and API denial')
   const invitation = await fixture('invite-ordinary')
   await page.locator('.account-trigger').click()
@@ -344,5 +420,5 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
   const csrf = (await (await page.request.get(`${origin}/api/identity/account`)).json()).session.csrf
   assert.equal((await page.request.post(`${origin}/api/identity${base}/config/models/list`, { data: { after_id: '' }, headers: { Origin: origin,
     'X-KSRAG-Request': 'identity', 'X-KSRAG-CSRF': csrf } })).status(), 403)
-  console.error('PASS Models: four operations, shared capacity relationships, stale edit, Workbench companion, narrow RU dark, axe and ordinary denial')
+  console.error('PASS Models: four operations, shared capacity, list retention after save, stale edit, Workbench companion, narrow RU dark, axe and ordinary denial')
 }

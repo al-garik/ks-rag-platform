@@ -4,7 +4,6 @@ import { initReactI18next } from 'react-i18next'
 const en = {
   modelChooseEndpointFirst: "Choose the endpoint to enter a model ID and see compatible operation settings.",
   modelNameDefault: "Defaults to the exact provider model ID if it fits.",
-  modelShowAll: "Show all models",
   modelEmbeddingVersionUnknown: "Embedding model version is unknown. This draft cannot establish embedding compatibility.",
   bindingEndpointCap: "Endpoint concurrency cap",
   bindingPool: "Additional capacity pool",
@@ -449,7 +448,6 @@ const en = {
 const ru: Record<keyof typeof en, string> = {
   modelChooseEndpointFirst: "Выберите эндпоинт, чтобы ввести ID модели и увидеть совместимые настройки операции.",
   modelNameDefault: "По умолчанию используется точный ID модели у провайдера, если он помещается.",
-  modelShowAll: "Показать все модели",
   modelEmbeddingVersionUnknown: "Версия модели эмбеддингов неизвестна. Совместимость векторов для этого черновика не установлена.",
   bindingEndpointCap: "Лимит параллельных запросов эндпоинта",
   bindingPool: "Дополнительный пул ёмкости",

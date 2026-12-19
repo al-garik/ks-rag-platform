@@ -76,8 +76,9 @@ export function ModelsWorkspace({ active, snapshot, verify, change, layout, addF
   const toast = useFeedback()
   const [cursor, setCursor] = useState<string[]>([])
   const [selected, setSelected] = useState<string>()
-  const [scope, setScope] = useState<string>()
-  const [result, setResult] = useState<{ scope?: string; page: ConfigPage<RegisteredModel> }>()
+  const [savedId, setSavedId] = useState<string>()
+  const [savedDetail, setSavedDetail] = useState<{ id: string; model?: RegisteredModel }>()
+  const [page, setPage] = useState<ConfigPage<RegisteredModel>>()
   const [bindings, setBindings] = useState<{ model: string; page: ConfigPage<Binding> }>()
   const [bindingCursors, setBindingCursors] = useState<string[]>([])
   const [loadVersion, setLoadVersion] = useState(0)
@@ -89,9 +90,12 @@ export function ModelsWorkspace({ active, snapshot, verify, change, layout, addF
   const heading = useRef<HTMLHeadingElement>(null)
   const listTrigger = useRef<HTMLButtonElement>(null)
   const editTrigger = useRef<HTMLElement | null>(null)
-  const after = scope ? '' : cursor.at(-1) ?? ''
-  const page = result?.scope === scope ? result?.page : undefined
-  const model = page?.items.find(({ id }) => id === selected)
+  const accessReads = useRef(new AbortController())
+  const after = cursor.at(-1) ?? ''
+  const listedModel = page?.items.find(({ id }) => id === selected)
+  const offPageId = savedId === selected && !listedModel ? savedId : undefined
+  const offPageDetail = savedDetail?.id === offPageId ? savedDetail : undefined
+  const model = listedModel ?? offPageDetail?.model
   const modelId = model?.id
   const bindingAfter = bindingCursors.at(-1) ?? ''
   const bindingPage = bindings?.model === modelId ? bindings?.page : undefined
@@ -100,7 +104,7 @@ export function ModelsWorkspace({ active, snapshot, verify, change, layout, addF
     ? bindingPage?.items[0]?.endpoint : undefined
   const bindingsOpen = active && !!modelId && layout.open
   const setHasDetail = layout.setHasDetail
-  useEffect(() => { setHasDetail(!!model) }, [model, setHasDetail])
+  useEffect(() => { setHasDetail(!!model || !!offPageId) }, [model, offPageId, setHasDetail])
   useEffect(() => { if (active) heading.current?.focus({ preventScroll: true }) }, [active])
   useEffect(() => {
     if (!active || !addFor) return
@@ -109,30 +113,50 @@ export function ModelsWorkspace({ active, snapshot, verify, change, layout, addF
     consumeAddFor()
   }, [active, addFor, consumeAddFor])
   const denied = useCallback(() => {
-    setEditor(undefined); setResult(undefined); setBindings(undefined); setSelected(undefined); setScope(undefined); setFailure('modelDenied'); void verify()
+    // A sibling read may have been authorized before this denial but still be in flight.
+    accessReads.current.abort()
+    accessReads.current = new AbortController()
+    setEditor(undefined); setPage(undefined); setBindings(undefined); setSelected(undefined)
+    setSavedId(undefined); setSavedDetail(undefined); setFailure('modelDenied'); void verify()
   }, [verify])
   useEffect(() => {
     if (!active) return
     const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, accessReads.current.signal])
     setLoading(true); setFailure(undefined)
-    void identity.modelConfig('models', after, snapshot.csrf, controller.signal, scope).then((value) => {
-      if (!controller.signal.aborted) { setResult({ scope, page: value }); setLoading(false) }
+    void identity.modelConfig('models', after, snapshot.csrf, signal).then((value) => {
+      if (!signal.aborted) { setPage(value); setLoading(false) }
     }).catch((error: unknown) => {
-      if (controller.signal.aborted) return
-      setLoading(false); setResult(undefined)
+      if (signal.aborted) return
+      setLoading(false); setPage(undefined)
       if (error instanceof IdentityError && (error.kind === 'denied' || error.kind === 'unauthenticated')) denied()
       else setFailure('modelReadFailed')
     })
     return () => controller.abort()
-  }, [active, after, snapshot.csrf, denied, loadVersion, scope])
+  }, [active, after, snapshot.csrf, denied, loadVersion])
+  useEffect(() => {
+    // Auto-open a new model even when it sorts onto another page, without filtering the list.
+    if (!active || !offPageId || loading || failure) return
+    const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, accessReads.current.signal])
+    void identity.modelConfig('models', '', snapshot.csrf, signal, offPageId).then(({ items }) => {
+      if (!signal.aborted) setSavedDetail({ id: offPageId, model: items.find(({ id }) => id === offPageId) })
+    }).catch((error: unknown) => {
+      if (signal.aborted) return
+      if (error instanceof IdentityError && (error.kind === 'denied' || error.kind === 'unauthenticated')) denied()
+      else setSavedDetail({ id: offPageId })
+    })
+    return () => controller.abort()
+  }, [active, offPageId, loading, failure, snapshot.csrf, denied, loadVersion])
   useEffect(() => {
     if (!bindingsOpen || !modelId) return
     const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, accessReads.current.signal])
     setLoadingBindings(true); setBindingsFailed(false)
-    void identity.modelConfig('bindings', bindingAfter, snapshot.csrf, controller.signal, modelId).then((value) => {
-      if (!controller.signal.aborted) { setBindings({ model: modelId, page: value }); setLoadingBindings(false) }
+    void identity.modelConfig('bindings', bindingAfter, snapshot.csrf, signal, modelId).then((value) => {
+      if (!signal.aborted) { setBindings({ model: modelId, page: value }); setLoadingBindings(false) }
     }).catch((error: unknown) => {
-      if (controller.signal.aborted) return
+      if (signal.aborted) return
       setLoadingBindings(false); setBindings(undefined)
       if (error instanceof IdentityError && (error.kind === 'denied' || error.kind === 'unauthenticated')) denied()
       else setBindingsFailed(true)
@@ -152,8 +176,11 @@ export function ModelsWorkspace({ active, snapshot, verify, change, layout, addF
     })
   }
   const listName = t('registeredModels')
-  function selectModel(id: string) {
-    if (id !== selected) { setBindingCursors([]); setBindings(undefined); setBindingsFailed(false) }
+  function selectModel(id: string, justSaved = false) {
+    if (id !== selected) {
+      setBindingCursors([]); setBindings(undefined); setBindingsFailed(false)
+      setSavedId(justSaved ? id : undefined); setSavedDetail(undefined)
+    }
     setSelected(id); layout.show()
   }
   const detail = model ? <>
@@ -171,17 +198,18 @@ export function ModelsWorkspace({ active, snapshot, verify, change, layout, addF
     <div className="pools-controls"><Paging history={bindingCursors} next={bindingPage?.next} loading={loadingBindings} change={(next) => {
       setLoadingBindings(true); setBindings(undefined); setBindingCursors(next)
     }} /></div>
-  </> : undefined
+  </> : offPageId ? (loading || !offPageDetail && !failure
+    ? <p role="status">{t('linksLoading')}</p>
+    : <Callout>{t('modelReadFailed')} <Button className="button secondary" onClick={refresh}>{t('retry')}</Button></Callout>) : undefined
   const list = <section className="pools-view" aria-labelledby="models-heading">
     <h1 id="models-heading" ref={heading} tabIndex={-1}>{t('modelRegistryTitle')}</h1>
     <div className="pools-toolbar"><p>{t('modelsHelp')} <Link to="/admin/model-services/endpoints">{t('endpoints')}</Link></p>
       <Button className="button primary" leftSection={<Icon name="plus" />} disabled={loading || !!failure}
         onClick={(event) => showEditor({ kind: 'register' }, event.currentTarget)}>{t('modelCreate')}</Button></div>
-    {scope && <div><Button className="button secondary" onClick={() => { setScope(undefined); setCursor([]); setLoading(true) }}>{t('modelShowAll')}</Button></div>}
     <div aria-busy={loading}>
       {loading && <p role="status">{t('linksLoading')}</p>}
       {failure && <Callout>{t(failure)}</Callout>}
-      {!loading && !failure && page?.items.length === 0 && <p role="status">{t(scope || after ? 'modelEmptyPage' : 'modelEmpty')}</p>}
+      {!loading && !failure && page?.items.length === 0 && <p role="status">{t(after ? 'modelEmptyPage' : 'modelEmpty')}</p>}
       {!!page?.items.length && <ul className="pools-list" aria-label={listName}>{page.items.map((item) => <li className="pool-row model-row" key={item.id}>
         <div className="pool-summary"><strong><bdi>{item.name}</bdi></strong>
           <span><bdi className="model-exact">{item.provider_model_id}</bdi></span></div>
@@ -199,9 +227,9 @@ export function ModelsWorkspace({ active, snapshot, verify, change, layout, addF
     </div>
     {failure !== 'modelDenied' && <nav aria-label={listName} className="pools-controls">
       <Button className="button secondary" disabled={loading} onClick={refresh}>{t('refreshLinks')}</Button>
-      {!scope && <Paging history={cursor} next={page?.next} loading={loading} change={(next) => {
+      <Paging history={cursor} next={page?.next} loading={loading} change={(next) => {
         setLoading(true); setCursor(next)
-      }} />}
+      }} />
     </nav>}
   </section>
   return <>
@@ -211,7 +239,7 @@ export function ModelsWorkspace({ active, snapshot, verify, change, layout, addF
     }} />
     {active && editor && <ModelConfigDialog editor={editor} snapshot={snapshot} change={change} close={closeEditor} denied={denied} complete={(id) => {
       toast('modelSaved'); closeEditor(true)
-      if (editor.kind === 'register') { setScope(id); selectModel(id); listTrigger.current = null }
+      if (editor.kind === 'register') { selectModel(id, true); listTrigger.current = null }
     }} />}
   </>
 }
