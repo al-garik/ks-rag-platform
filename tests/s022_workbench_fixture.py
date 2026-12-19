@@ -32,6 +32,43 @@ async def run():
         raise RuntimeError("Chromium is required")
     engine = load_managed_postgres().engine(migration=True)
     budget = NativeBudget(directory)
+    provider = None
+    provider_requests = []
+    provider_errors = []
+
+    async def verify_wire(reader, writer):
+        try:
+            async with asyncio.timeout(3):
+                raw = await reader.readuntil(b"\r\n\r\n")
+                first, *headers = raw.decode("ascii").strip().split("\r\n")
+                fields = dict(line.lower().split(": ", 1) for line in headers)
+                body = await reader.readexactly(int(fields["content-length"]))
+                assert "authorization" not in fields
+                if first == "GET /synthetic/v1/models HTTP/1.1":
+                    assert not body
+                    provider_requests.append("connection")
+                    payload = {"object": "list", "data": [{"id": "synthetic-not-browser-data"}]}
+                else:
+                    assert first == "POST /synthetic/v1/chat/completions HTTP/1.1"
+                    data = json.loads(body)
+                    assert data["model"] == "Fixture/Chat:Exact" and data["max_completion_tokens"] == 32
+                    assert data["messages"] == [{"role": "user", "content": "Reply with a short verification response."}]
+                    provider_requests.append("chat")
+                    payload = {"object": "chat.completion", "choices": [{"index": 0, "finish_reason": "stop",
+                               "message": {"role": "assistant", "content": "synthetic-not-browser-data"}}]}
+                response = json.dumps(payload).encode()
+                writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                             + str(len(response)).encode() + b"\r\n\r\n" + response)
+                await writer.drain()
+        except asyncio.IncompleteReadError as exc:
+            if exc.partial:
+                provider_errors.append(True)
+        except Exception:
+            provider_errors.append(True)
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
     try:
         identity = Identity(engine, schema_head(migration_config()), budget, times)
         installation, status = await identity.operator_status()
@@ -41,6 +78,9 @@ async def run():
         password = secrets.token_urlsafe(24) + " é У  "
         credential = secrets.token_urlsafe(27) if "--endpoints-only" in sys.argv else None
         protected = [proof, password] + ([credential] if credential else [])
+        if "--verification-only" in sys.argv:
+            provider = await asyncio.start_server(verify_wire, "127.0.0.1", 0)
+        base_url = f"http://127.0.0.1:{provider.sockets[0].getsockname()[1]}/synthetic/v1" if provider else None
         entry = AccountEntry(identity)
         admin = None
         child = await asyncio.create_subprocess_exec(
@@ -48,7 +88,7 @@ async def run():
             stdout=asyncio.subprocess.PIPE, env={**os.environ, "DEBUG": ""},
         )
         try:
-            child.stdin.write((json.dumps(dict(proof=proof, password=password, chromium=chromium, credential=credential)) + "\n").encode())
+            child.stdin.write((json.dumps(dict(proof=proof, password=password, chromium=chromium, credential=credential, verification_base_url=base_url)) + "\n").encode())
             await child.stdin.drain()
             async for line in child.stdout:
                 if line == b"expire-session\n":
@@ -58,6 +98,19 @@ async def run():
                         if result.rowcount != 1:
                             raise RuntimeError("expected one session to expire")
                     child.stdin.write(b"expired\n")
+                    await child.stdin.drain()
+                elif line == b"approve-verification-fixture\n" and provider is not None:
+                    async with engine.begin() as conn:
+                        result = await conn.execute(text("""INSERT INTO model_egress_approval
+                            (endpoint_id, endpoint_version, base_url, trust, auth, forwarding, networks)
+                            SELECT endpoint_id, version, :url, 'local', 'none', 'local-only', ARRAY['127.0.0.1/32'::cidr]
+                            FROM model_endpoint_revision WHERE config->>'base_url'=:url AND version=1"""), {"url": base_url})
+                        assert result.rowcount == 1
+                    child.stdin.write(b'{"approved":true}\n')
+                    await child.stdin.drain()
+                elif line == b"observe-verification-fixture\n" and provider is not None:
+                    assert not provider_errors
+                    child.stdin.write((json.dumps(provider_requests) + "\n").encode())
                     await child.stdin.drain()
                 elif line == b"seed-workbench-users\n":
                     # No credentials or application fixture routes; these accounts only exercise
@@ -112,6 +165,9 @@ async def run():
                 child.terminate()
                 await child.wait()
     finally:
+        if provider:
+            provider.close()
+            await provider.wait_closed()
         await budget.close()
         await dispose(engine)
 

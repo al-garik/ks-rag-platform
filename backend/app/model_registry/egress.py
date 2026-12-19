@@ -11,6 +11,8 @@ from pathlib import Path
 
 import certifi
 import h11
+from urllib.parse import urlsplit
+
 import httpx
 from anyio import BrokenResourceError, EndOfStream
 from anyio.abc import ByteStream
@@ -94,6 +96,16 @@ def _address_allowed(address: Address, approval: EgressApproval) -> bool:
     return address in _EXTERNAL_V6 and not any(address in network for network in _SPECIAL_V6)
 
 
+def literal_destination_allowed(approval: EgressApproval) -> bool:
+    # DNS names still require independent resolution/address checks at send time.
+    host = urlsplit(approval.audience.base_url).hostname
+    try:
+        address = ip.ip_address(host)
+    except ValueError:
+        return True
+    return _address_allowed(address, approval)
+
+
 async def _resolve(host: str, port: int) -> tuple[Address, ...]:
     try:
         return (ip.ip_address(host),)
@@ -111,6 +123,11 @@ async def _resolve(host: str, port: int) -> tuple[Address, ...]:
             raise AdapterError(Failure.EGRESS_DENIED)
         addresses.append(ip.ip_address(sockaddr[0]))
     return tuple(addresses)
+
+
+def forwarding_allowed(trust: str, forwarding: Forwarding, traffic: Traffic) -> bool:
+    return ((trust == 'local' and forwarding is Forwarding.LOCAL_ONLY)
+            or (trust == 'external' and forwarding is Forwarding.EXTERNAL and traffic is not Traffic.CONFIDENTIAL))
 
 
 class EgressConnector:
@@ -149,10 +166,7 @@ class EgressConnector:
                 or (control and before_send is None)
                 or canonical != config.base_url or manifest is None or config.auth not in manifest.auth_modes
                 or type(config.transport_ms) is not int or not 1 <= config.transport_ms <= 900_000
-                or (config.trust == 'local' and approval.forwarding is not Forwarding.LOCAL_ONLY)
-                or (config.trust == 'external' and (approval.forwarding is not Forwarding.EXTERNAL
-                                                     or traffic is Traffic.CONFIDENTIAL))
-                or config.trust not in ('local', 'external')):
+                or not forwarding_allowed(config.trust, approval.forwarding, traffic)):
             raise AdapterError(Failure.EGRESS_DENIED)
         if config.auth == 'none':
             if credential is not None or pin.credential is not None:

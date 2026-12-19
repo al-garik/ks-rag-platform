@@ -124,7 +124,7 @@ class ModelConfiguration:
         table, _ = TABLES[kind]
         if kind == 'bindings':
             extra = ''', CAST(er.config AS text) AS endpoint_config, er.pool_id AS route_pool_id,
-                rp.name AS route_pool_name, rp.enabled AS route_pool_enabled, er.concurrency_cap,
+                rp.name AS route_pool_name, rp.enabled AS route_pool_enabled, er.concurrency_cap, e.version AS endpoint_version,
                 p.name AS pool_name, p.enabled AS pool_enabled, mr.model_revision'''
             joins = '''JOIN model_endpoint e ON e.id=r.endpoint_id
                 JOIN model_endpoint_revision er ON (er.endpoint_id, er.version)=(e.id, e.version)
@@ -165,7 +165,7 @@ class ModelConfiguration:
         return {**value, 'operation': row.operation, 'adapter_id': row.adapter_id, 'adapter_version': row.adapter_version,
                 'path': row.path, 'settings': row.settings, 'state': state, 'pool': pool,
                 'endpoint': ref(row.endpoint_id, endpoint['name'], base_url=endpoint['base_url'], auth=endpoint['auth'],
-                                concurrency_cap=row.concurrency_cap, pool=route_pool)}
+                                concurrency_cap=row.concurrency_cap, pool=route_pool, version=str(row.endpoint_version))}
 
     async def save(self, key, csrf, kind, supplied, *, identifier=None, expected=None,
                    model=None, model_expected=None):

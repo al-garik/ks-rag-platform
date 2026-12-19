@@ -17,6 +17,7 @@ from pydantic import SecretStr, ValidationError
 from sqlalchemy import text
 
 from ..identity import crypto
+from ..identity.admin import AdminUsers
 from ..identity.entry import AccountEntry
 from ..identity.service import Denied
 from ..model_adapters import AdapterError, Failure, invoke, stream_chat
@@ -24,7 +25,7 @@ from ..model_adapters.adapters import verify_model_list
 from ..model_adapters.operations import (Candidate, ChatComplete, ChatRequest, DenseRequest, Operation, RerankRequest,
                                          SparseRequest, UserMessage)
 from . import custody, gateway_ledger as ledger
-from .egress import Audience, AudienceCredential, EgressApproval, EgressConnector, Forwarding, Traffic
+from .egress import Audience, AudienceCredential, EgressApproval, EgressConnector, Forwarding, Traffic, forwarding_allowed, literal_destination_allowed
 from .models import manifest_for
 from .resolution import AdminCandidate, BindingPin, BindingResolver, ControlPlanePin, Rejection, ResolutionRejected, RevisionRef
 
@@ -141,6 +142,12 @@ def _view(row, *, queued_code=None):
     return Verification(row.id, state, row.attempt_id, row.code or queued_code, row.cancel_requested)
 
 
+def _chat_evidence(result):
+    if result.finish == 'filtered':
+        return 'provider-filtered'
+    return 'verified' if result.text.strip() else 'no-chat-answer'
+
+
 def _request(pin):
     question = 'Reply with a short verification response.'
     if pin.operation is Operation.CHAT:
@@ -167,6 +174,7 @@ class ModelGateway:
         # Trusted deployment dependency only. Never accept proof directly from an admin request.
         self._verify_termination = termination_verifier
         self._sender_id = uuid4()
+        self._inspector_running: set[UUID] = set()
 
     @asynccontextmanager
     async def _admin(self, session, *, fresh=False):
@@ -188,6 +196,111 @@ class ModelGateway:
             raise GatewayDenied('operation-unavailable')
         return row
 
+    @staticmethod
+    async def _resolve_choice(db, session, endpoint, binding, model, operation):
+        if binding is None:
+            return await BindingResolver.control_plane_pin(db, endpoint)
+        selection = AdminCandidate(binding.version, model, endpoint, session.digest, session.csrf)
+        return await BindingResolver.candidate_pin(db, binding.id, operation, selection)
+
+    async def _policy(self, db, pin):
+        approval, snapshot = await _approval(db, pin)
+        credential = await _credential(db, pin, self._keys)
+        if not literal_destination_allowed(approval):
+            raise _Refusal(Failure.EGRESS_DENIED)
+        if not forwarding_allowed(pin.connection.trust, approval.forwarding, Traffic.SYNTHETIC):
+            raise _Refusal('forwarding-policy-incompatible')
+        if pin.connection.rate_per_minute is not None:
+            raise _Refusal('rate-policy-unsupported')
+        return approval, snapshot, credential
+
+    async def inspector(self, db, install, actor, *, session, endpoint, binding, model, operation):
+        AdminUsers.require_admin(actor)
+        self._identity.synchronize(actor, session.csrf)
+        reason = None
+        retries_ignored = False
+        current = None
+        approval = None
+        try:
+            current = await self._resolve_choice(db, session, endpoint, binding, model, operation)
+            retries_ignored = current.connection.retries > 0
+            _, approval, _ = await self._policy(db, current)
+            if await ledger.capacity(db, install.id, current) is None:
+                raise _Refusal('capacity-unavailable')
+        except (ResolutionRejected, _Refusal) as exc:
+            reason = str(exc)
+        rows = await ledger.recent(db, actor.id, endpoint.id, binding and binding.id)
+        now = await self._identity.database_time(db)
+        results = []
+        for row in rows:
+            pin = _pin(row)
+            if row.completed_at is not None:
+                state, code = 'settled', row.code
+            elif row.attempt_id is None and row.expires_at <= now:
+                state, code = 'settled', 'queue-expired'
+            elif row.attempt_id is not None and (row.code or row.id not in self._inspector_running):
+                state, code = 'unresolved', row.code
+            elif row.code == 'drive-started' or row.id in self._inspector_running:
+                state, code = 'pending', None
+            else:
+                state, code = 'prepared', None
+            results.append(dict(id=str(row.id), state=state, code=code,
+                                at=(row.completed_at or row.submitted_at).isoformat(),
+                                current=current == pin and approval == row.approval,
+                                revisions=dict(endpoint=str(pin.endpoint.version),
+                                               model=str(pin.model.version) if isinstance(pin, BindingPin) else None,
+                                               binding=str(pin.binding.version) if isinstance(pin, BindingPin) else None)))
+        return dict(reason=reason, retries_ignored=retries_ignored, results=results)
+
+    @staticmethod
+    def _matching(row, actor, probe, endpoint, binding, model, operation):
+        if row.actor_id != actor.id:
+            raise GatewayDenied('operation-unavailable')
+        pin = _pin(row)
+        return (row.probe == probe and pin.endpoint == endpoint and (not isinstance(pin, BindingPin) or
+                (pin.binding, pin.model, pin.operation) == (binding, model, operation)))
+
+    async def prepare_inspector(self, action, previous, session, *, endpoint, binding, model, operation):
+        # Register an intent without sending. The browser only requests the
+        # one-shot drive after this preparation is acknowledged.
+        probe = Probe.BASIC if binding else Probe.MODEL_LIST
+        async with self._admin(session) as (db, install, actor, now):
+            existing = await ledger.operation(db, action)
+            if existing is not None:
+                return ('replay' if self._matching(existing, actor, probe, endpoint, binding, model, operation)
+                        else 'conflict')
+            latest = await ledger.recent(db, actor.id, endpoint.id, binding and binding.id, limit=1)
+            latest = latest[0] if latest else None
+            if previous != (latest.id if latest else None):
+                return 'changed'
+            if latest and latest.completed_at is None and (latest.attempt_id is not None or latest.expires_at > now):
+                return 'in-progress'
+            try:
+                pin = await self._resolve_choice(db, session, endpoint, binding, model, operation)
+                _, approval, _ = await self._policy(db, pin)
+                if await ledger.capacity(db, install.id, pin) is None:
+                    return 'ineligible'
+            except (ResolutionRejected, _Refusal):
+                return 'ineligible'
+            await ledger.create(db, action, actor.id, pin, json.dumps(approval), probe,
+                                now + timedelta(milliseconds=pin.connection.queue_ms), code='inspector-prepared')
+            return 'prepared'
+
+    async def run_inspector(self, action, session, *, endpoint, binding, model, operation):
+        probe = Probe.BASIC if binding else Probe.MODEL_LIST
+        async with self._admin(session) as (db, _, actor, _):
+            row = await self._owned(db, actor, action)
+            if not self._matching(row, actor, probe, endpoint, binding, model, operation):
+                return 'conflict'
+            if not await ledger.claim_inspector(db, action):
+                return 'replay'
+        self._inspector_running.add(action)
+        try:
+            await self.run(action, session, refuse_at_capacity=True)
+        finally:
+            self._inspector_running.discard(action)
+        return 'recorded'
+
     async def submit(self, operation_id: UUID, session: AdminSession, *, endpoint: RevisionRef,
                      binding: RevisionRef | None = None, model: RevisionRef | None = None,
                      operation: Operation | None = None, probe: Probe = Probe.BASIC) -> Verification:
@@ -199,11 +312,7 @@ class ModelGateway:
         async with self._admin(session) as (db, _, actor, now):
             row = await ledger.operation(db, operation_id)
             if row is not None:
-                if row.actor_id != actor.id:
-                    raise GatewayDenied('operation-unavailable')
-                pin = _pin(row)
-                if (row.probe != probe or pin.endpoint != endpoint or (isinstance(pin, BindingPin) and
-                        (pin.binding, pin.model, pin.operation) != (binding, model, operation))):
+                if not self._matching(row, actor, probe, endpoint, binding, model, operation):
                     raise GatewayDenied('operation-conflict')
             else:
                 if probe is Probe.MODEL_LIST:
@@ -241,17 +350,12 @@ class ModelGateway:
             raise _Refusal(exc.reason) from None
         if current != pin:
             raise _Refusal(Rejection.CHANGED)
-        approval, snapshot = await _approval(db, pin)
+        approval, snapshot, credential = await self._policy(db, pin)
         if snapshot != row.approval:
             raise _Refusal(Failure.EGRESS_DENIED)
-        credential = await _credential(db, pin, self._keys)
         cap = await ledger.capacity(db, install.id, pin)
         if cap is not True:
             raise _Refusal('capacity-unavailable' if cap is None else 'at-capacity')
-        # An operational rate limit is not a concurrency cap. Fail closed rather
-        # than ignoring a saved rate policy; retries are always disabled here.
-        if pin.connection.rate_per_minute is not None:
-            raise _Refusal('rate-policy-unsupported')
         return approval, credential
 
     async def _receipt(self, operation_id, attempt_id, code, *, terminal):
@@ -262,7 +366,7 @@ class ModelGateway:
             else:
                 await ledger.note_uncertain(db, operation_id, attempt_id, code)
 
-    async def run(self, operation_id: UUID, session: AdminSession) -> Verification:
+    async def run(self, operation_id: UUID, session: AdminSession, *, refuse_at_capacity=False) -> Verification:
         """Drive only the original queued effect; a busy call remains queued until its deadline."""
         attempt_id = None
         refusal = None
@@ -312,7 +416,7 @@ class ModelGateway:
             connector = self._connector if self._connector is not None else EgressConnector()
             attempt = connector.attempt(pin, traffic=Traffic.SYNTHETIC, approval=approval,
                                               credential=credential, authorize=fence, before_send=before_send)
-            filtered = False
+            terminal_code = 'verified'
             async with asyncio.timeout(30):
                 if probe is Probe.MODEL_LIST:
                     await verify_model_list(attempt)
@@ -325,18 +429,19 @@ class ModelGateway:
                             async for event in stream:
                                 if isinstance(event, ChatComplete):
                                     completed = True
-                                    filtered = event.result.finish == 'filtered'
+                                    terminal_code = _chat_evidence(event.result)
                         if not completed:
                             raise AdapterError(Failure.INCOMPLETE_STREAM)
                     else:
                         result = await invoke(manifest, request, attempt)
-                        filtered = pin.operation is Operation.CHAT and result.finish == 'filtered'
+                        if pin.operation is Operation.CHAT:
+                            terminal_code = _chat_evidence(result)
         except (_Refusal, AdapterError, TimeoutError, ValidationError) as exc:
             if not owned:
                 raise
             code = refusal or (str(exc) if isinstance(exc, (_Refusal, AdapterError)) else
                                Failure.TIMEOUT if isinstance(exc, TimeoutError) else Failure.INVALID_REQUEST)
-            if code not in {'already-driven', 'at-capacity', 'forbidden', 'ledger-unavailable'}:
+            if code not in {'already-driven', 'forbidden', 'ledger-unavailable'} and (code != 'at-capacity' or refuse_at_capacity):
                 await self._receipt(operation_id, attempt_id, code, terminal=attempt_id is None)
             return await self._status(operation_id, session, code)
         else:
@@ -344,7 +449,7 @@ class ModelGateway:
                 raise crypto.Unavailable
             # Only a successfully parsed complete operation (or dialect-specific
             # streaming terminal) establishes termination. No raw provider data.
-            await self._receipt(operation_id, attempt_id, 'provider-filtered' if filtered else 'verified', terminal=True)
+            await self._receipt(operation_id, attempt_id, terminal_code, terminal=True)
             return await self.status(operation_id, session)
 
     async def _status(self, operation_id, session, queued_code):

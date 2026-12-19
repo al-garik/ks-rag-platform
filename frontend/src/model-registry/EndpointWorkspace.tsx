@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@mantine/core'
 import { useSearchParams, Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -6,6 +6,7 @@ import { identity, IdentityError, type Endpoint, type EndpointChange, type Snaps
 import { useFeedback } from '../shared/overlays'
 import { Callout, Icon } from '../shared/ui'
 import { EndpointDialog } from './EndpointDialog'
+import { Verification } from './Verification'
 import { RegistrySplit, type useRegistryDetails } from './RegistrySplit'
 import './pools.css'
 import './endpoints.css'
@@ -21,7 +22,7 @@ export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, ch
   const { t, i18n } = useTranslation()
   const toast = useFeedback()
   const [params, setParams] = useSearchParams()
-  const requested = params.get('endpoint')
+  const requested = active ? params.get('endpoint') : null
   const focusId = requested && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(requested) ? requested : null
   const [selection, select] = useState<string>()
   const [history, setHistory] = useState<string[]>([])
@@ -30,6 +31,12 @@ export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, ch
   const [loading, setLoading] = useState(true)
   const [failure, setFailure] = useState<'endpointDenied' | 'endpointReadFailed'>()
   const [intent, setIntent] = useState<{ endpoint?: Endpoint; initialPool?: NonNullable<Endpoint['pool']>; source: HTMLElement }>()
+  const accessReads = useRef(new AbortController())
+  const denied = useCallback(() => {
+    accessReads.current.abort()
+    accessReads.current = new AbortController()
+    setPage(undefined); setIntent(undefined); select(undefined); setLoading(false); setFailure('endpointDenied'); void verify()
+  }, [verify])
   const selectedDetailsButton = useRef<HTMLButtonElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -44,22 +51,22 @@ export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, ch
   useEffect(() => {
     if (!active) return
     const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, accessReads.current.signal])
     setLoading(true)
     setFailure(undefined)
-    void identity.endpoints(after, snapshot.csrf, controller.signal, focusId ? { endpoint_id: focusId } : undefined).then((value) => {
-      if (controller.signal.aborted) return
+    void identity.endpoints(after, snapshot.csrf, signal, focusId ? { endpoint_id: focusId } : undefined).then((value) => {
+      if (signal.aborted) return
       setPage(value)
       setLoading(false)
     }).catch((error: unknown) => {
-      if (controller.signal.aborted) return
-      const denied = error instanceof IdentityError && (error.kind === 'denied' || error.kind === 'unauthenticated')
+      if (signal.aborted) return
       setPage(undefined)
-      if (denied) { setIntent(undefined); void verify() }
-      setFailure(denied ? 'endpointDenied' : 'endpointReadFailed')
+      if (error instanceof IdentityError && (error.kind === 'denied' || error.kind === 'unauthenticated')) denied()
+      else setFailure('endpointReadFailed')
       setLoading(false)
     })
     return () => controller.abort()
-  }, [active, after, revision, snapshot.csrf, verify, focusId])
+  }, [active, after, revision, snapshot.csrf, denied, focusId])
   useEffect(() => {
     if (!active || !addFor || !page || loading || failure || !heading.current) return
     setIntent({ initialPool: addFor, source: heading.current })
@@ -78,7 +85,10 @@ export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, ch
   const number = new Intl.NumberFormat(i18n.language)
   const selected = page?.endpoints.find((endpoint) => endpoint.id === (focusId ?? selection))
   useEffect(() => {
-    if (active && !loading && focusId && selected) document.getElementById('endpoint-inspector')?.focus({ preventScroll: true })
+    if (active && !loading && focusId && selected) {
+      select(selected.id)
+      document.getElementById('endpoint-inspector')?.focus({ preventScroll: true })
+    }
   }, [active, loading, focusId, selected])
   const setHasDetail = layout.setHasDetail
   useEffect(() => { setHasDetail(!!selected) }, [selected, setHasDetail])
@@ -88,7 +98,8 @@ export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, ch
     <div className="pools-toolbar"><h3><bdi>{selected.name}</bdi></h3>
       <Button className="button secondary" leftSection={<Icon name="plus" />} disabled={loading || selected.pool?.enabled === false}
         onClick={() => onAddModel(selected)}>{t('modelCreate')}</Button></div>
-    <p>{t('endpointNotTested')}</p>
+    <Verification key={`${selected.id}:${selected.version}`} selection={{ endpoint_id: selected.id, endpoint_version: selected.version }}
+      active={active && layout.open && !loading} csrf={snapshot.csrf} onDenied={denied} />
     <dl className="pool-settings">
       <div><dt>{t('endpointBase')}</dt><dd><bdi>{selected.base_url}</bdi></dd></div>
       <div><dt>{t('endpointTrust')}</dt><dd>{t(selected.trust === 'local' ? 'endpointLocal' : 'endpointExternal')}</dd></div>

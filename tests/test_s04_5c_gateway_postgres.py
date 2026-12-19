@@ -159,7 +159,7 @@ class Provider:
             response = await self.releases[serial]
             self.trace.append(('end', serial, label))
             if response and model not in {'broken-stream', 'accepted'}:
-                body = MODELS if method == 'GET' else CHAT
+                body = MODELS if method == 'GET' else CHAT.replace(b'private-synthetic-provider-result', b' ') if model == 'blank-answer' else CHAT
                 declared = len(body) if response != 'oversize' else 5 * 1024 * 1024
                 writer.write(b'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: '
                              + str(declared).encode() + b'\r\n\r\n' + body)
@@ -584,7 +584,7 @@ def test_egress_pin_and_exact_denials(target, tmp_path):
             await f.approve(ep, scope='10.1.1.0/24')
             await f.execute(await f.submit(selection), 'egress_denied')
             await f.approve(ep, forwarding='external')
-            await f.execute(await f.submit(selection), 'egress_denied')
+            await f.execute(await f.submit(selection), 'forwarding-policy-incompatible')
             await f.approve(ep)
             pending = await f.submit(selection)
             # Even replacing with an equivalent-looking approval is a new revision.

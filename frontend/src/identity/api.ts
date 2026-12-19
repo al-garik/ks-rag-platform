@@ -68,11 +68,20 @@ export type BindingSettings = Record<string, string | number | boolean | null | 
 export type BindingValues = { operation: ModelOperation; adapter_id: string; adapter_version: number; path: string; settings: BindingSettings;
   endpoint_id: string; pool_id: string }
 export type Binding = RegistryVersion & Omit<BindingValues, 'endpoint_id' | 'pool_id'> & {
-  endpoint: Pick<Endpoint, 'id' | 'name' | 'base_url' | 'auth' | 'concurrency_cap' | 'pool'>; pool: Endpoint['pool'];
+  endpoint: Pick<Endpoint, 'id' | 'version' | 'name' | 'base_url' | 'auth' | 'concurrency_cap' | 'pool'>; pool: Endpoint['pool'];
   state: 'configured' | 'reference-unavailable' | 'incompatible' | 'capacity-review' | 'embedding-version-unknown' }
 export type ModelConfigChange = { kind: 'register'; values: RegisteredModelValues & BindingValues }
   | { kind: 'models'; values: RegisteredModelValues; editing: RegistryVersion }
   | { kind: 'bindings'; values: BindingValues; model: RegistryVersion; editing?: RegistryVersion }
+const verificationPath = 'admin/model-services/verification'
+type VerificationPath = `${typeof verificationPath}/${'read' | 'prepare' | 'test'}`
+export type VerificationSelection = { endpoint_id: string; endpoint_version: string } & (
+  { binding_id: string; binding_version: string; model_id: string; model_version: string; operation: 'chat' }
+  | { binding_id?: never })
+const verificationStates = ['prepared', 'pending', 'settled', 'unresolved'] as const
+const verificationCommands = ['prepared', 'recorded', 'replay', 'conflict', 'changed', 'in-progress', 'ineligible'] as const
+export type VerificationResult = { id: string; at: string; state: typeof verificationStates[number]; code: string | null; current: boolean; revisions: { endpoint: string; model: string | null; binding: string | null } }
+export type VerificationStatus = { reason: string | null; retries_ignored: boolean; results: VerificationResult[] }
 type ConfigRecords = { models: RegisteredModel; bindings: Binding }
 export type ConfigPage<T> = { items: T[]; next: string | null }
 type TeamsPath = 'admin/teams' | `admin/teams/${string}`
@@ -203,7 +212,7 @@ function linkEvent(value: unknown): LinkEvent {
   return { action, at, actor, target, outcome, team, team_id, login, role }
 }
 
-async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activity' | 'register' | 'recover' | 'change-password' | 'profile' | 'reauthenticate' | 'admin/users' | `admin/users/${string}` | TeamsPath | LinksPath | PoolsPath | EndpointsPath | ModelConfigPath,
+async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activity' | 'register' | 'recover' | 'change-password' | 'profile' | 'reauthenticate' | 'admin/users' | `admin/users/${string}` | TeamsPath | LinksPath | PoolsPath | EndpointsPath | ModelConfigPath | VerificationPath,
                        body?: Credentials | Setup | ProofEntry | PasswordChange | Profile | AdminSearch | { command: AdminCommand; version: string } | { password: string } | Record<string, string> | (PoolValues & { version?: string }) | (EndpointChange & { version?: string }) | Record<string, unknown>,
                        csrf?: string, signal?: AbortSignal, configStatus?: 200 | 201 | 204): Promise<Response> {
   try {
@@ -372,6 +381,30 @@ export const identity = {
       throw new IdentityError('unavailable')
     }
     return { id, expires_at, proof }
+  },
+  async verification(selection: VerificationSelection, csrf: string, signal: AbortSignal): Promise<VerificationStatus> {
+    const { reason, retries_ignored, results } = object(await (await request(`${verificationPath}/read`, selection, csrf, signal, 200)).json())
+    if (!nullableText(reason) || typeof retries_ignored !== 'boolean' || !Array.isArray(results) || results.length > 12) {
+      throw new IdentityError('unavailable')
+    }
+    return { reason, retries_ignored, results: results.map((value) => {
+      const { id, at, state, code, current } = object(value)
+      if (!validId(id) || !dateString(at) || !option(verificationStates, state) || !nullableText(code) || typeof current !== 'boolean') {
+        throw new IdentityError('unavailable')
+      }
+      const { endpoint, model, binding } = object(object(value).revisions)
+      if (!versionString(endpoint) || (model !== null && !versionString(model)) || (binding !== null && !versionString(binding))) {
+        throw new IdentityError('unavailable')
+      }
+      return { id, at, state, code, current, revisions: { endpoint, model, binding } }
+    }) }
+  },
+  async verificationCommand(phase: 'prepare' | 'test', selection: VerificationSelection, id: string, csrf: string,
+                            signal: AbortSignal, previous?: string) {
+    const { command } = object(await (await request(`${verificationPath}/${phase}`,
+      { ...selection, action_id: id, ...(phase === 'prepare' ? { previous: previous ?? '' } : {}) }, csrf, signal, 200)).json())
+    if (!option(verificationCommands, command)) throw new IdentityError('unavailable')
+    return command
   },
   async modelConfig<K extends keyof ConfigRecords>(kind: K, after: string, csrf: string, signal: AbortSignal, scope?: string): Promise<ConfigPage<ConfigRecords[K]>> {
     if (scope && !validId(scope) || kind === 'bindings' && !scope) throw new IdentityError('missing')

@@ -13,6 +13,9 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
+from ..model_adapters.operations import Operation
+from ..model_registry.gateway import AdminSession, GatewayDenied
+from ..model_registry.resolution import RevisionRef
 from ..model_registry.custody import CustodyError
 from ..model_registry.endpoints import EndpointCapacityOccupied, EndpointChanged, EndpointCredentialConflict, EndpointMissing, EndpointPoolUnavailable
 from ..model_registry.models import ModelConfigConflict
@@ -50,13 +53,14 @@ class IdentityHeaders:
 class AccountResponse(Response):
     """Authorize through the final, small ASGI response handoff, not route return."""
 
-    def __init__(self, identity, key, *, read=None, status=200, not_after=None):
+    def __init__(self, identity, key, *, read=None, status=200, not_after=None, fenced=False):
         super().__init__()
         self.identity = identity
         self.key = key
         self.read = read
         self.status = status
         self.not_after = not_after
+        self.fenced = fenced or not_after is not None
 
     async def read_with_status(self, connection, install, actor):
         try:
@@ -93,7 +97,7 @@ class AccountResponse(Response):
             if self.read is None:
                 await self.identity.service.observe(self.key, handoff)
             else:
-                options = {} if self.not_after is None else {"fenced": True, "not_after": self.not_after}
+                options = {"fenced": self.fenced, "not_after": self.not_after}
                 await self.identity.service.observe(self.key, handoff, read=self.read_with_status, **options)
         except NotAuthenticated:
             await failure(401, "not-authenticated")(scope, receive, send)
@@ -203,6 +207,12 @@ async def admin_receipt(_connection, _install, actor, *, payload):
     # The command committed before this read; only current admin authority may receive its result.
     admin.AdminUsers.require_admin(actor)
     return payload
+
+
+async def verification_receipt(_connection, _install, actor, *, service, csrf, command):
+    admin.AdminUsers.require_admin(actor)
+    service.synchronize(actor, csrf)
+    return {"command": command}
 
 
 async def dispatch(request: Request, action: str, *, user_id: str | None = None,
@@ -334,6 +344,44 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
                 fresh = True
             return AccountResponse(identity, key, status=201, not_after=issued.expires_at,
                 read=partial(link_admin.receipt, entry, purpose=purpose, issued=issued, csrf=csrf, fresh=fresh))
+        if action in {"model-verification-read", "model-verification-prepare", "model-verification-test"}:
+            preparing = action == "model-verification-prepare"
+            testing = action == "model-verification-test"
+            binding_fields = {"binding_id", "binding_version", "model_id", "model_version", "operation"}
+            values = await read_json(request, {"endpoint_id", "endpoint_version"} |
+                                     ({"action_id"} if preparing or testing else set()) | ({"previous"} if preparing else set()),
+                                     optional=frozenset(binding_fields))
+            selected_fields = binding_fields.intersection(values)
+            if selected_fields and selected_fields != binding_fields:
+                raise crypto.Invalid
+
+            def revision(prefix):
+                return RevisionRef(id=account_id(values[prefix + "_id"]), version=registry_version(values[prefix + "_version"]))
+
+            endpoint, binding, model = revision("endpoint"), None, None
+            operation = None
+            if selected_fields:
+                binding, model = revision("binding"), revision("model")
+                try:
+                    operation = Operation(values["operation"])
+                except ValueError:
+                    raise crypto.Invalid from None
+                if operation is not Operation.CHAT:
+                    raise crypto.Invalid  # First rendered exemplar only.
+            session = AdminSession(key, csrf)
+            selection = dict(endpoint=endpoint, binding=binding, model=model, operation=operation)
+            if preparing or testing:
+                operation_id = account_id(values["action_id"])
+                if operation_id.version != 4:
+                    raise crypto.Invalid
+                if preparing:
+                    previous = account_id(values["previous"]) if values["previous"] else None
+                    receipt = await identity.model_gateway.prepare_inspector(operation_id, previous, session, **selection)
+                else:
+                    receipt = await identity.model_gateway.run_inspector(operation_id, session, **selection)
+                return AccountResponse(identity, key, read=partial(verification_receipt, service=service, csrf=csrf, command=receipt))
+            return AccountResponse(identity, key, fenced=True,
+                                   read=partial(identity.model_gateway.inspector, session=session, **selection))
         if action == "model-config-list":
             if config_kind not in {"models", "bindings", "adapters"}:
                 raise crypto.Invalid
@@ -475,7 +523,7 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
         return AccountResponse(identity, key, status=409, read=partial(admin_receipt, payload={"status": "already-issued"}))
     except admin.LastAdministrator:
         return failure(409, "last-administrator")
-    except Denied:
+    except (Denied, GatewayDenied):
         if action in ENTRY_ACTIONS:
             return failure(400, "entry-unavailable")
         return failure(400 if action == "setup" else 403, "invalid-request")
@@ -609,6 +657,21 @@ async def pool_create(request: Request):
 @router.post("/admin/model-services/pools/{pool_id}", status_code=204)
 async def pool_edit(request: Request, pool_id: str):
     return await dispatch(request, "pool-edit", pool_id=pool_id)
+
+
+@router.post("/admin/model-services/verification/read")
+async def model_verification_read(request: Request):
+    return await dispatch(request, "model-verification-read")
+
+
+@router.post("/admin/model-services/verification/prepare")
+async def model_verification_prepare(request: Request):
+    return await dispatch(request, "model-verification-prepare")
+
+
+@router.post("/admin/model-services/verification/test")
+async def model_verification_test(request: Request):
+    return await dispatch(request, "model-verification-test")
 
 
 @router.post("/admin/model-services/endpoints/list")

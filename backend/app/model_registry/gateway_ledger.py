@@ -3,19 +3,31 @@
 from sqlalchemy import text
 
 
-_OPERATION = '''SELECT id, actor_id, CAST(pin AS text) AS pin, approval, probe, expires_at, attempt_id,
-                       sender_id, completed_at, cancel_requested, code
-                FROM model_gateway_operation WHERE id=:id'''
+_FIELDS = '''id, actor_id, CAST(pin AS text) AS pin, approval, probe, expires_at,
+             attempt_id, sender_id, completed_at, cancel_requested, code'''
+_OPERATION = f'SELECT {_FIELDS} FROM model_gateway_operation WHERE id=:id'
 
 
 async def operation(db, operation_id):
     return (await db.execute(text(_OPERATION), {'id': operation_id})).one_or_none()
 
 
-async def create(db, operation_id, actor, pin, approval, probe, expires):
-    await db.execute(text('''INSERT INTO model_gateway_operation (id, actor_id, pin, approval, probe, expires_at)
-        VALUES (:id, :actor, CAST(:pin AS jsonb), CAST(:approval AS jsonb), :probe, :expires)'''),
-        dict(id=operation_id, actor=actor, pin=pin.model_dump_json(), approval=approval, probe=probe, expires=expires))
+async def recent(db, actor, endpoint, binding, *, limit=12):
+    # The immutable pin contains the original queue duration, so subtract it
+    # from the saved deadline to recover the submission time without a new ledger.
+    scope = ("probe='model-list' AND pin#>>'{endpoint,id}'=:target" if binding is None else
+             "probe='basic' AND pin#>>'{binding,id}'=:target")
+    statement = f"""SELECT {_FIELDS},
+        expires_at - (CAST(pin#>>'{{connection,queue_ms}}' AS integer) * interval '1 millisecond') AS submitted_at
+        FROM model_gateway_operation WHERE actor_id=:actor AND {scope}
+        ORDER BY submitted_at DESC, id DESC LIMIT :limit"""
+    return (await db.execute(text(statement), dict(actor=actor, target=str(binding or endpoint), limit=limit))).all()
+
+
+async def create(db, operation_id, actor, pin, approval, probe, expires, *, code=None):
+    await db.execute(text('''INSERT INTO model_gateway_operation (id, actor_id, pin, approval, probe, expires_at, code)
+        VALUES (:id, :actor, CAST(:pin AS jsonb), CAST(:approval AS jsonb), :probe, :expires, :code)'''),
+        dict(id=operation_id, actor=actor, pin=pin.model_dump_json(), approval=approval, probe=probe, expires=expires, code=code))
 
 
 async def capacity(db, installation_id, pin):
@@ -39,9 +51,16 @@ async def capacity(db, installation_id, pin):
               pools=list(pin.pool_ids), expected=2 + len(pin.pool_ids)))
 
 
+async def claim_inspector(db, operation_id):
+    # Persist drive consumption even if the request dies before the send fence.
+    return await db.scalar(text("""UPDATE model_gateway_operation SET code='drive-started'
+        WHERE id=:id AND attempt_id IS NULL AND completed_at IS NULL AND code='inspector-prepared' RETURNING id"""),
+        {'id': operation_id}) is not None
+
+
 async def authorize(db, installation_id, pin, operation_id, attempt_id, sender_id):
     row = await db.scalar(text('''UPDATE model_gateway_operation
-        SET attempt_id=:attempt, sender_id=:sender, authorized_at=clock_timestamp()
+        SET attempt_id=:attempt, sender_id=:sender, authorized_at=clock_timestamp(), code=NULL
         WHERE id=:id AND attempt_id IS NULL AND completed_at IS NULL AND expires_at>clock_timestamp()
         RETURNING attempt_id'''), dict(id=operation_id, attempt=attempt_id, sender=sender_id))
     if row is None:

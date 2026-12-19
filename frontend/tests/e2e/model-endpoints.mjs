@@ -88,7 +88,7 @@ export async function verifyEndpoints({ origin, page, context, checkA11y, checkL
   await page.screenshot({ path: `${visual}/create-keyless.png` })
   await save('Create endpoint', 201)
   await dialog.waitFor({ state: 'hidden' })
-  await page.locator('.workbench-toast').getByText('Settings saved. Connection not tested.').waitFor()
+  await page.locator('.workbench-toast').getByText('Endpoint settings saved.').waitFor()
   await row().getByText(pool, { exact: true }).waitFor()
   const detail = page.getByRole('region', { name: `View endpoint: ${name}` })
   await detail.getByText('No credential required.', { exact: true }).waitFor()

@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 const identityRoutes = new Set(
   ['setup', 'login', 'account', 'activity', 'logout', 'reauthenticate', 'register', 'recover', 'change-password', 'profile', 'admin/users', 'admin/teams', 'admin/teams/search', 'admin/model-services/pools', 'admin/model-services/pools/list', 'admin/model-services/endpoints', 'admin/model-services/endpoints/list'].map((route) => `/api/identity/${route}`),
 )
+const verificationRoute = /^\/api\/identity\/admin\/model-services\/verification\/(?:read|prepare|test)$/
 const userDetailRoute = /^\/api\/identity\/admin\/users\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 const teamDetailRoute = /^\/api\/identity\/admin\/teams\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/(?:members|candidates|commands\/(?:add|remove|rename|disable|enable)))?$/
 const registryEditRoute = /^\/api\/identity\/admin\/model-services\/(?:pools|endpoints)\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
@@ -37,7 +38,7 @@ function guardIdentityRequests(): Plugin {
           if (seen.has(name)) duplicate = true
           seen.add(name)
         }
-        if (!duplicate && (identityRoutes.has(url) || userDetailRoute.test(url) || teamDetailRoute.test(url) || linkRoute.test(url) || registryEditRoute.test(url) || modelConfigRoute.test(url))) return next()
+        if (!duplicate && (identityRoutes.has(url) || userDetailRoute.test(url) || teamDetailRoute.test(url) || linkRoute.test(url) || registryEditRoute.test(url) || modelConfigRoute.test(url) || verificationRoute.test(url))) return next()
         response.writeHead(403, {
           'Cache-Control': 'no-store',
           'Referrer-Policy': 'no-referrer',

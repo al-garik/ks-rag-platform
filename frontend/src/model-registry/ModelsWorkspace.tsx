@@ -8,6 +8,7 @@ import { useFeedback } from '../shared/overlays'
 import { Callout, Icon } from '../shared/ui'
 import { ModelConfigDialog, type ModelEditor } from './ModelConfigDialog'
 import { adapterLabels, operationLabels, settingValue, settingsFields } from './ModelSettings'
+import { Verification } from './Verification'
 import { RegistrySplit, type useRegistryDetails } from './RegistrySplit'
 import './pools.css'
 import './models.css'
@@ -34,8 +35,9 @@ const bindingStatus = { configured: 'bindingNotVerified', incompatible: 'binding
   'reference-unavailable': 'bindingReferenceUnavailable', 'capacity-review': 'bindingCapacityReview',
   'embedding-version-unknown': 'modelEmbeddingVersionUnknown' } as const
 
-function BindingDetails({ binding, edit, loading }: {
-  binding: Binding; edit: (source: HTMLElement) => void; loading: boolean
+function BindingDetails({ binding, model, edit, loading, active, csrf, denied }: {
+  binding: Binding; model: RegisteredModel; edit: (source: HTMLElement) => void; loading: boolean
+  active: boolean; csrf: string; denied: () => void
 }) {
   const { t, i18n } = useTranslation()
   const number = new Intl.NumberFormat(i18n.language)
@@ -46,7 +48,10 @@ function BindingDetails({ binding, edit, loading }: {
       <Button className="button secondary" disabled={loading} onClick={(event) => edit(event.currentTarget)}
         aria-label={t('bindingEditNamed', { operation, route: endpoint.name })}>{t('bindingEdit')}</Button>
     </div>
-    <p>{t(bindingStatus[binding.state])}</p>
+    {binding.operation === 'chat' ? <Verification
+      key={`${binding.version}:${model.version}:${endpoint.version}`} selection={{ binding_id: binding.id, binding_version: binding.version,
+        model_id: model.id, model_version: model.version, endpoint_id: endpoint.id, endpoint_version: endpoint.version, operation: binding.operation }}
+      active={active && !loading} csrf={csrf} onDenied={denied} /> : <p>{t(bindingStatus[binding.state])}</p>}
     <Settings entries={[
       [t('bindingEndpoint'), <Link to={`/admin/model-services/endpoints?endpoint=${encodeURIComponent(endpoint.id)}`}><bdi>{endpoint.name}</bdi></Link>],
       [t('bindingEndpointCap'), number.format(endpoint.concurrency_cap)],
@@ -200,7 +205,7 @@ export function ModelsWorkspace({ active, snapshot, verify, change, layout, addF
         onClick={(event) => showEditor({ kind: 'bindings', model, endpoint: suggestedEndpoint }, event.currentTarget)}>{t('bindingAdd')}</Button></div>
     {loadingBindings && <p role="status">{t('linksLoading')}</p>}
     {bindingsFailed ? <Callout>{t('modelReadFailed')} <Button className="button secondary" onClick={refresh}>{t('retry')}</Button></Callout>
-      : bindingPage?.items.length ? bindingPage.items.map((binding) => <BindingDetails key={binding.id} binding={binding}
+      : bindingPage?.items.length ? bindingPage.items.map((binding) => <BindingDetails key={binding.id} binding={binding} model={model} active={bindingsOpen} csrf={snapshot.csrf} denied={denied}
         loading={loading || loadingBindings} edit={(source) => showEditor({ kind: 'bindings', model, record: binding }, source)} />) : !loadingBindings && bindingPage && <p>{t('modelNoBindings')}</p>}
     <div className="pools-controls"><Paging history={bindingCursors} next={bindingPage?.next} loading={loadingBindings} change={(next) => {
       setLoadingBindings(true); setBindings(undefined); setBindingCursors(next)

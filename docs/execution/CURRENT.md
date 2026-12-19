@@ -1,6 +1,10 @@
+# S04.5d — First controlled exemplar: owner review pending
+
+Owner authorized S04.5d only. The first controlled endpoint-to-chat exemplar runs in the existing Endpoint and Model inspectors through the authorized API and permanent Model Gateway. Focused API and rendered browser verification passed; the owner has not yet approved the rendered pattern. See the [bounded acceptance matrix and status](S04.5d-ADMIN-VERIFICATION.md). Stop for owner rendered approval before replication. Live sends are not authorized by activation. S04.6a remains inactive.
+
 # S04.5c — Complete and owner-accepted
 
-The owner accepted S04.5c and authorized pushing it to `upstream/main`. The permanent administrator Model Gateway is integrated at `f16a0c2c17697c935313f5def420669e56543457`. Independent Quality and mandatory Principal passed. Post-commit managed regression: 49 passed; isolated egress, adapter and backend checks: 184 passed. The managed preview is healthy and its registry, approvals and gateway operations are empty. See the [bounded matrix, commands and limitations](S04.5c-MODEL-GATEWAY.md). No live provider use in S04.5c. **S04.5d is next and is not activated in this session.**
+The owner accepted S04.5c and authorized pushing it to `upstream/main`. The permanent administrator Model Gateway is integrated at `f16a0c2c17697c935313f5def420669e56543457`. Independent Quality and mandatory Principal passed. Post-commit managed regression: 49 passed; isolated egress, adapter and backend checks: 184 passed. The managed preview is healthy and its registry, approvals and gateway operations are empty. See the [bounded matrix, commands and limitations](S04.5c-MODEL-GATEWAY.md). No live provider use in S04.5c. S04.5d was subsequently activated above.
 
 In a fresh primary session for S04.5d only, use the [S04.5d implementation order](S04-REGISTRY-CONTRACT.md#s045d--real-administrator-verification-first-live-vertical) and [live preflight and Workbench checks](PLATFORM-ACCEPTANCE.md#s045d--administrator-verification-and-first-real-live-vertical). Prove the existing-inspector workflow in isolation first; make eligibility and durable outcome recovery visible, and agree on exact-attempt recovery before first live traffic. These are S04.5d obligations, not a change to the completed synthetic Gateway evidence or blanket authorization to contact live providers.
 

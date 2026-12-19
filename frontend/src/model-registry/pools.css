@@ -38,3 +38,6 @@
 .registry-technical { margin-block: var(--sp-1); color: var(--muted); font-size: .8125rem; overflow-wrap: anywhere; }
 .registry-technical summary { cursor: pointer; inline-size: fit-content; }
 .registry-technical[open] > :not(summary) { margin-block-start: var(--sp-2); }
+
+.registry-verification { margin-block: 8px; overflow-wrap: anywhere; }
+.registry-verification-actions { display: flex; flex-wrap: wrap; gap: 8px; }

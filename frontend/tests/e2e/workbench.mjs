@@ -1,3 +1,4 @@
+import { verifyCandidateWorkflow } from './model-verification.mjs'
 import { verifyModels } from './model-bindings.mjs'
 import { verifyEndpoints } from './model-endpoints.mjs'
 import { verifyPools } from './model-pools.mjs'
@@ -165,7 +166,14 @@ try {
   await page.screenshot({ path: `${visual}/account-en-light-1440x900.png` })
   console.error('PASS protected deep link, non-consuming fragment, validation, setup, sign-in and current account')
 
-  if (process.argv.includes('--models-only')) {
+  if (process.argv.includes('--verification-only')) {
+    await verifyCandidateWorkflow({ page, checkLayout, checkA11y, baseUrl: input.verification_base_url,
+      stage: (name) => { stage = name }, fixture: async (method) => {
+        process.stdout.write(method + '\n')
+        return JSON.parse((await messages.next()).value)
+      } })
+    assert.equal(errors + leaks.length, 0)
+  } else if (process.argv.includes('--models-only')) {
     await verifyModels({ origin, page, context, checkLayout, checkA11y, stage: (name) => { stage = name }, fixture: async (method) => {
       process.stdout.write(method + '\n')
       return JSON.parse((await messages.next()).value)
@@ -372,7 +380,7 @@ try {
 } catch (error) {
   // Report only a fixed stage and axe rule IDs; errors can contain selectors, payloads or proof-bearing URLs.
   const ruleIds = /^Accessibility rules: [a-z0-9,-]+$/.test(error?.message ?? '') ? ` (${error.message})` : ''
-  const testLine = String(error?.stack ?? '').match(/(?:workbench|admin-users|admin-teams|admin-links|users-workbench|profile|account-entry|controls|model-pools|model-endpoints|model-bindings)\.mjs:\d+/)?.[0]
+  const testLine = String(error?.stack ?? '').match(/(?:workbench|admin-users|admin-teams|admin-links|users-workbench|profile|account-entry|controls|model-pools|model-endpoints|model-bindings|model-verification)\.mjs:\d+/)?.[0]
   const endpointLine = String(error?.stack ?? '').match(/model-endpoints\.mjs:\d+/)?.[0]
   console.error(`FAIL Workbench browser workflow: ${stage}${ruleIds}${testLine ? ` [${testLine}]` : ''}${endpointLine && endpointLine !== testLine ? ` [${endpointLine}]` : ''}`)
   process.exitCode = 1
