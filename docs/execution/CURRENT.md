@@ -1,6 +1,10 @@
+# S04.5b — Active
+
+Owner activated only S04.5b. See the [predeclared acceptance matrix](S04.5b-ADMISSION-PROOF.md). S04.5c remains inactive; stop for owner review after this proof.
+
 # S04.5a — Owner-accepted
 
-The owner accepted S04.5a and the endpoint-first setup correction on 2026-12-19 and authorized pushing both to `upstream/main`. Controlled egress is integrated at `68ed6db6c5a3c0ee42ff18e1305479a10e12cf76` ([verification and limitations](S04.5a-CONTROLLED-EGRESS.md)); the accepted setup correction is at `4bd8bf222a37118a6aee1df46ad20f10a45e0bc7` ([verification and follow-ups](S04-MODEL-SERVICES-UX-CORRECTION.md)). The LAN preview remained healthy with zero saved models, endpoints or bindings. No owner endpoint traffic was authorized. **S04.5b is next but not activated.** In a fresh primary session, follow the [R09 contract](PLATFORM-ACCEPTANCE.md#s045b--r09-uncertain-send-capacity-research) and [registry scope](S04-REGISTRY-CONTRACT.md#s045b--r09-uncertain-send-and-durable-admission-proof). Stop for owner review before S04.5c.
+The owner accepted S04.5a and the endpoint-first setup correction on 2026-12-19 and authorized pushing both to `upstream/main`. Controlled egress is integrated at `68ed6db6c5a3c0ee42ff18e1305479a10e12cf76` ([verification and limitations](S04.5a-CONTROLLED-EGRESS.md)); the accepted setup correction is at `4bd8bf222a37118a6aee1df46ad20f10a45e0bc7` ([verification and follow-ups](S04-MODEL-SERVICES-UX-CORRECTION.md)). The LAN preview remained healthy with zero saved models, endpoints or bindings. No owner endpoint traffic was authorized. **S04.5b was subsequently activated above.** In a fresh primary session, follow the [R09 contract](PLATFORM-ACCEPTANCE.md#s045b--r09-uncertain-send-capacity-research) and [registry scope](S04-REGISTRY-CONTRACT.md#s045b--r09-uncertain-send-and-durable-admission-proof). Stop for owner review before S04.5c.
 
 # S04.4 — Complete and owner-accepted
 
