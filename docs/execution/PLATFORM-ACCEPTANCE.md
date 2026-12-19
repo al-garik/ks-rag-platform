@@ -125,10 +125,15 @@ Before S04.5c, also show durable non-job effect identity and receipts, process r
 - Independent review: Quality Engineer, rendered UX Reviewer and Principal Reviewer validating S04.5c guarantees on the actual route. See [model routing](../15-MODEL-ROUTING.md).
 - Resources and integration: Authorized product endpoints only with trusted loader per doc 16, never engineering model credentials. Record sanitized operation-level live results separately from fake-provider contract evidence.
 
-### Live workbench integration
-Integrate verification into the real registry UI and shared feedback, use authorized durable result reads; no separate SSE/job manager. Retain all required operation-specific live tests.
+### First live endpoint preflight
 
-Use docs 09/13, extend the actual existing authorized administration, and obtain owner review on the managed preview for consequential UI. No fixture routes or simulated success.
+Before the first approved live send, confirm the exact revision has independent egress approval, usable custody and compatible policy; use only the authorized endpoints and synthetic inputs already required above. In isolation, demonstrate that the real verification workflow exposes refusal, retained capacity and verified recovery honestly. The default global cap is one, and an ambiguous send or a provider rejection without confirmed termination can prevent unrelated verification attempts from being admitted. Establish the verified operator recovery procedure for the first live route: independently establish cessation and exact-sender quiescence, then conditionally record audited reconciliation in the existing ledger. An unconfigured verifier fails closed. If the route cannot meet these requirements, record the live check as blocked. No blind resend, automatic release on timeout, or cap increase as a substitute for reconciliation.
+
+### Live workbench integration
+
+Use the existing Endpoint and Model inspectors, approved shared controls and feedback, and docs 09/13. Show the action and current eligibility beside its target, with an actionable explanation for missing/mismatched approval, unavailable credentials or unsupported saved policy. Keep dated operation results in context; use the shared toast for confirmed outcomes only. Preserve authorized selection and drafts across navigation, resizing and inspector close/reopen, and clear affected state on authority loss. Obtain owner review of the first rendered workflow on the managed preview before applying the pattern elsewhere; cover applicable W01–W09, including keyboard, EN/RU and both themes. No fixture routes, simulated success or second SSE/job manager.
+
+Exercise the real authorized route in isolation: duplicate submit or lost acknowledgement yields one effect; refresh and navigation recover the original result, not a new effect; stale revisions retain historical evidence without current success; at-capacity and expired-before-send have distinct truthful feedback; timeout or interrupted streaming after possible handoff shows unconfirmed outcome and retained capacity, with no blind retry. Cancellation must distinguish preventing a queued send from requesting cancellation of an admitted attempt. Verify before-send denials and auth loss on replay with safe diagnostics. Keep approval, connection/auth, discovery (where offered), exact operation or feature evidence, and explicit activation independently observable. Retain all required operation-specific live tests and record that evidence separately.
 
 ## S04.6a — Selection profiles
 

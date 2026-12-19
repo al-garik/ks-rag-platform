@@ -1,6 +1,8 @@
-# S04.5c — Implemented locally; owner review pending
+# S04.5c — Complete and owner-accepted
 
-The permanent administrator Model Gateway is integrated on local `main` at `f16a0c2c17697c935313f5def420669e56543457`. Independent Quality and mandatory Principal passed. Post-commit managed regression: 49 passed; isolated egress, adapter and backend checks: 184 passed. The managed preview is healthy and its registry, approvals and gateway operations are empty. See the [bounded matrix, commands and limitations](S04.5c-MODEL-GATEWAY.md). No push or live provider use. **Stop for owner review. S04.5d remains inactive.**
+The owner accepted S04.5c and authorized pushing it to `upstream/main`. The permanent administrator Model Gateway is integrated at `f16a0c2c17697c935313f5def420669e56543457`. Independent Quality and mandatory Principal passed. Post-commit managed regression: 49 passed; isolated egress, adapter and backend checks: 184 passed. The managed preview is healthy and its registry, approvals and gateway operations are empty. See the [bounded matrix, commands and limitations](S04.5c-MODEL-GATEWAY.md). No live provider use in S04.5c. **S04.5d is next and is not activated in this session.**
+
+In a fresh primary session for S04.5d only, use the [S04.5d implementation order](S04-REGISTRY-CONTRACT.md#s045d--real-administrator-verification-first-live-vertical) and [live preflight and Workbench checks](PLATFORM-ACCEPTANCE.md#s045d--administrator-verification-and-first-real-live-vertical). Prove the existing-inspector workflow in isolation first; make eligibility and durable outcome recovery visible, and agree on exact-attempt recovery before first live traffic. These are S04.5d obligations, not a change to the completed synthetic Gateway evidence or blanket authorization to contact live providers.
 
 # S04.5b — Complete and owner-accepted
 
