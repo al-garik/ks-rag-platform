@@ -135,6 +135,8 @@ Use the existing Endpoint and Model inspectors, approved shared controls and fee
 
 Exercise the real authorized route in isolation: duplicate submit or lost acknowledgement yields one effect; refresh and navigation recover the original result, not a new effect; stale revisions retain historical evidence without current success; at-capacity and expired-before-send have distinct truthful feedback; timeout or interrupted streaming after possible handoff shows unconfirmed outcome and retained capacity, with no blind retry. Cancellation must distinguish preventing a queued send from requesting cancellation of an admitted attempt. Verify before-send denials and auth loss on replay with safe diagnostics. Keep approval, connection/auth, discovery (where offered), exact operation or feature evidence, and explicit activation independently observable. Retain all required operation-specific live tests and record that evidence separately.
 
+For the corrected embedding setup, prove an inactive dense or sparse candidate saves without advanced metadata and cannot resolve as executable while incomplete. Prove what the live service reports versus what an operation probe observes; neither fills unproven compatibility values or overwrites administrator edits. Native TEI rerank must be verified against its own wire contract, not treated as compatible with Cohere on the basis of the path alone.
+
 ## S04.6a — Selection profiles
 
 - Dependencies: S04.4 and S04.5d.

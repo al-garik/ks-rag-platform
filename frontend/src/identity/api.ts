@@ -64,12 +64,12 @@ export type ModelAdapter = { id: string; version: number; operation: ModelOperat
 type RegistryVersion = { id: string; version: string }
 export type RegisteredModelValues = { name: string; provider_model_id: string; model_revision: string | null }
 export type RegisteredModel = RegistryVersion & RegisteredModelValues & { has_embeddings: boolean; operations: ModelOperation[] }
-export type BindingSettings = Record<string, string | number | boolean | null | Record<string, string | number>>
+export type BindingSettings = Record<string, string | number | boolean | null | Record<string, string | number | null>>
 export type BindingValues = { operation: ModelOperation; adapter_id: string; adapter_version: number; path: string; settings: BindingSettings;
   endpoint_id: string; pool_id: string }
 export type Binding = RegistryVersion & Omit<BindingValues, 'endpoint_id' | 'pool_id'> & {
   endpoint: Pick<Endpoint, 'id' | 'version' | 'name' | 'base_url' | 'auth' | 'concurrency_cap' | 'pool'>; pool: Endpoint['pool'];
-  state: 'configured' | 'reference-unavailable' | 'incompatible' | 'capacity-review' | 'embedding-version-unknown' }
+  state: 'configured' | 'reference-unavailable' | 'incompatible' | 'capacity-review' | 'embedding-version-unknown' | 'embedding-settings-incomplete' }
 export type ModelConfigChange = { kind: 'register'; values: RegisteredModelValues & BindingValues }
   | { kind: 'models'; values: RegisteredModelValues; editing: RegistryVersion }
   | { kind: 'bindings'; values: BindingValues; model: RegistryVersion; editing?: RegistryVersion }

@@ -625,3 +625,35 @@ def test_local_repair_refuses_before_target_access_if_live_identity_is_enabled(m
     with pytest.raises(dev.LifecycleError, match='stopped or identity disabled'):
         dev.identity_operator(Namespace(operation_action='repair-admin'))
     dev.managed_postgres.assert_not_called()
+
+
+def test_preview_provider_custody_is_backend_only_and_explicit(monkeypatch, tmp_path):
+    runtime = tmp_path / 'runtime'
+    runtime.mkdir()
+    root = tmp_path / 'checkout'
+    root.mkdir()
+    key = tmp_path / 'synthetic-key'
+    key.write_bytes(bytes(32))
+    key.chmod(0o600)
+    monkeypatch.setattr(dev, 'RUNTIME', runtime)
+    monkeypatch.setattr(dev, 'ROOT', root)
+    monkeypatch.setattr(dev, 'identity_environment', lambda test: {'RAG_IDENTITY_ORIGIN': 'synthetic'})
+    launch = mock.Mock(side_effect=lambda *args: {})
+    monkeypatch.setattr(dev, 'start_process', launch)
+    assert dev.preview_custody_environment() == {}
+    config = runtime / 'preview-provider-custody.json'
+    key_id = 'e535aba6-d679-4910-a46f-cc4ea56753e0'
+    config.write_text(json.dumps({'key_id': key_id, 'key_file': str(key)}))
+    config.chmod(0o600)
+    desired = dev.preview_custody_environment()
+    assert desired['KS_RAG_CREDENTIAL_ACTIVE_KEY'] == key_id
+    assert json.loads(desired['KS_RAG_CREDENTIAL_KEY_FILES']) == {key_id: str(key)}
+    target = ('container', '172.20.0.3')
+    assert dev.start_backend('backend', target)['preview_custody'] == desired
+    assert desired.items() <= launch.call_args.args[2].items()
+    assert 'preview_custody' not in dev.start_backend('test_backend', target)
+    assert not set(desired).intersection(launch.call_args.args[2])
+    assert not set(desired).intersection(dev.app_environment(False))
+    key.chmod(0o644)
+    with pytest.raises(dev.LifecycleError, match='key file is invalid'):
+        dev.preview_custody_environment()

@@ -1,6 +1,8 @@
-# S04.5d — First controlled exemplar: owner review pending
+# S04.5d — Controlled checkpoint accepted; live Workbench continuation next
 
-Owner authorized S04.5d only. The first controlled endpoint-to-chat exemplar runs in the existing Endpoint and Model inspectors through the authorized API and permanent Model Gateway. Focused API and rendered browser verification passed; the owner has not yet approved the rendered pattern. See the [bounded acceptance matrix and status](S04.5d-ADMIN-VERIFICATION.md). Stop for owner rendered approval before replication. Live sends are not authorized by activation. S04.6a remains inactive.
+The owner accepted the current controlled Endpoint-to-chat checkpoint and the save-without-embedding-internals correction as the baseline, requested the remaining UI flow changes, and authorized committing and pushing this checkpoint. **S04.5d is not complete.** Resume S04.5d only using the [continuation prompt](S04.5d-CONTINUATION.md), the [execution record](S04.5d-ADMIN-VERIFICATION.md), and the [registry contract](S04-REGISTRY-CONTRACT.md#s045d--real-administrator-verification-first-live-vertical). Do not start S04.6a.
+
+The owner authorizes real implementation and acceptance probes against the development product endpoints already entered in the managed app, including the first VPN-local LiteLLM route and any of the three named direct TEI services already saved. Use actual saved records, recheck current revisions and route eligibility, and use the permanent Gateway after preflight; no separate approval dialogue for ordinary implementation steps. Cloud routes are outside this authorization. No live result has been observed. The first LiteLLM route still needs its exact-revision Gateway approval and usable audited recovery. Start there, then extend the corrected real UI to TEI. Save must not require unknown embedding internals. Inspect and Test must be explicit, use real endpoints where supported, and never enable use by themselves.
 
 # S04.5c — Complete and owner-accepted
 

@@ -186,7 +186,26 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
     await dialog.waitFor({ state: 'hidden' })
     await detail.getByRole('article', { name: `${operation} · ${proxy}`, exact: true }).waitFor()
   }
+  stage('S04.5d: save a sparse model without embedding internals')
+  await detailButton(page, modelB).click()
+  await btn(detail, 'Add binding').click()
+  if (!(await dialog.getByRole('combobox', { name: 'Endpoint', exact: true }).inputValue())) await chooseEndpoint()
+  await choose(page, 'Operation', 'Learned sparse embeddings')
+  const advanced = dialog.getByText('Advanced embedding settings', { exact: true })
+  assert.equal(await textbox('Vocabulary and weight encoding ID').isVisible(), false)
+  await advanced.click()
+  for (const name of ['Vocabulary and weight encoding ID', 'Preprocessing identity', 'Vocabulary size']) {
+    assert.equal(await textbox(name).getAttribute('required'), null)
+  }
+  await advanced.click()
+  const draftSaved = page.waitForResponse((response) => response.url().endsWith('/bindings') && response.request().method() === 'POST')
+  await btn(dialog, 'Add binding').click()
+  assert.equal((await draftSaved).status(), 201)
+  await dialog.waitFor({ state: 'hidden' })
+  const sparseDraft = detail.getByRole('article', { name: `Learned sparse embeddings · ${proxy}`, exact: true })
+  await sparseDraft.getByText('Saved · Embedding details incomplete').waitFor()
   await add(chat, 'Dense embeddings', async () => {
+    await dialog.getByText('Advanced embedding settings', { exact: true }).click()
     await textbox('Vector dimensions').fill('384')
     await textbox('Preprocessing identity').fill('plain@1')
     await choose(page, 'Distance metric', 'Cosine')
@@ -201,12 +220,17 @@ export async function verifyModels({ origin, page, context, checkLayout, checkA1
   await dialog.waitFor({ state: 'hidden' })
   await detail.getByText('checkpoint-7', { exact: true }).waitFor()
   await add(chat, 'Reranking', async () => { await textbox('Maximum tokens per document').fill('512') })
-  await add(modelB, 'Learned sparse embeddings', async () => {
+  await detailButton(page, modelB).click()
+  await btn(sparseDraft, `Edit Learned sparse embeddings binding: ${proxy}`).click()
+  await dialog.getByText('Advanced embedding settings', { exact: true }).click()
+  {
     await textbox('Vocabulary and weight encoding ID').fill('toy@2')
     await textbox('Preprocessing identity').fill('plain@1')
     await textbox('Vocabulary size').fill('1000')
     await textbox('Query prompt name').fill('Query')
-  })
+    await btn(dialog, 'Save settings').click()
+    await dialog.waitFor({ state: 'hidden' })
+  }
   await detail.getByText('toy@2', { exact: true }).waitFor()
   await btn(detail, 'Hide details').click()
 

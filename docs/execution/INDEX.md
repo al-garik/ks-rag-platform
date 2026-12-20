@@ -25,7 +25,9 @@
 | S04.5b | Complete and owner-accepted. Bounded R09 proof integrated at `684ca1fade1eb352c8e76554ed5e7918fe66a530`. Post-commit managed matrix, independent Quality and mandatory Principal passed. [Evidence and limitations](S04.5b-ADMISSION-PROOF.md). |
 | S04.5c | [Permanent Model Gateway](S04.5c-MODEL-GATEWAY.md): synthetic administrator effects only. Independent Quality and Principal passed; owner accepted S04.5c. |
 
-S04.5d is the next ordered task in a fresh primary session; it leads to the admitted live administrator vertical, then S04.6a/b profiles/import. S05 job authority and S06 job-fenced calls/integrated MS0 follow. See [CURRENT](CURRENT.md) and [registry contract](S04-REGISTRY-CONTRACT.md).
+| S04.5d | Owner accepted the controlled checkpoint for integration, with UI-flow corrections required. Managed preview custody and incomplete embedding drafts work; live LiteLLM and TEI evidence, recovery wiring, assisted setup and activation are not complete. [Evidence](S04.5d-ADMIN-VERIFICATION.md) · [Continuation](S04.5d-CONTINUATION.md). |
+
+Resume S04.5d only in a fresh primary session; finish the admitted live administrator vertical before S04.6a/b profiles/import. S05 job authority and S06 job-fenced calls/integrated MS0 follow. See [CURRENT](CURRENT.md) and [registry contract](S04-REGISTRY-CONTRACT.md).
 
 ## Carried-forward prerequisites
 

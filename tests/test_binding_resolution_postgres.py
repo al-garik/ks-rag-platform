@@ -339,3 +339,28 @@ if __name__ == '__main__':
     prior, latest = map(BindingPin.model_validate_json, sys.stdin.read().splitlines())
     asyncio.run(restart(Path(sys.argv[1]), prior, latest))
     print('resolver restart passed')
+
+
+def test_incomplete_embedding_candidates_save_but_do_not_resolve(target):
+    async def workflow():
+        async with rig(target) as (service, browser, app):
+            await initialized(service, browser)
+            _, csrf = await sign_in(browser)
+            resolver = BindingResolver(app.state.identity.entry)
+            with forbid_provider_io():
+                route = await endpoint(browser, csrf)
+                for contract, settings, missing in (
+                    (SPARSE, {}, ('encoding', 'preprocessing', 'vocabulary_size')),
+                    (DENSE, {'space': {}}, ('dimension', 'preprocessing', 'metric', 'normalization')),
+                ):
+                    operation = Operation(contract[0])
+                    model, bid = await registered(browser, csrf, route, contract=contract, settings=settings)
+                    row, = await items(browser, csrf, f'models/{model}/bindings')
+                    assert row['state'] == 'embedding-settings-incomplete'
+                    space = row['settings'].get('space', row['settings'])
+                    assert all(space[key] is None for key in missing)
+                    await reject(resolver, bid, Rejection.INVALID_SETTINGS, operation=operation,
+                                 candidate=admin(browser, csrf, model, route))
+                    await reject(resolver, bid, Rejection.DISABLED, operation=operation)
+
+    asyncio.run(workflow())

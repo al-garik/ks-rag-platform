@@ -659,6 +659,37 @@ def identity_environment(test: bool) -> dict[str, str]:
     }
 
 
+def preview_custody_environment() -> dict[str, str]:
+    """Load only the preview's explicitly provisioned key ID and file locator."""
+    path = RUNTIME / "preview-provider-custody.json"
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return {}
+    except OSError:
+        raise LifecycleError("preview provider custody configuration is unavailable") from None
+    try:
+        with os.fdopen(fd, "rb") as file:
+            info = os.fstat(file.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o600:
+                raise ValueError
+            data = json.loads(file.read(4096))
+        if set(data) != {"key_id", "key_file"} or str(uuid.UUID(data["key_id"])) != data["key_id"]:
+            raise ValueError
+        key_file = Path(data["key_file"])
+        if (not key_file.is_absolute() or key_file.parent.resolve().is_relative_to(ROOT)
+                or key_file.is_symlink()):
+            raise ValueError
+        info = key_file.stat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_size != 32
+                or stat.S_IMODE(info.st_mode) not in {0o400, 0o600}):
+            raise ValueError
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        raise LifecycleError("preview provider custody configuration or key file is invalid") from None
+    return {"KS_RAG_CREDENTIAL_ACTIVE_KEY": data["key_id"],
+            "KS_RAG_CREDENTIAL_KEY_FILES": json.dumps({data["key_id"]: str(key_file)})}
+
+
 def start_backend(name: str, target: tuple[str, str], profile: str | None = None, *,
                   fixture_keys: dict[str, str] | None = None) -> dict[str, Any]:
     api_command = [
@@ -668,7 +699,10 @@ def start_backend(name: str, target: tuple[str, str], profile: str | None = None
     ]
     test = name == "test_backend"
     identity = identity_environment(test)
-    record = start_process(name, api_command, {**postgres_environment(test, target, profile), **identity, **(fixture_keys or {})}, ROOT)
+    custody = (fixture_keys or {}) if test else preview_custody_environment() if identity else {}
+    record = start_process(name, api_command, {**postgres_environment(test, target, profile), **identity, **custody}, ROOT)
+    if not test and custody:
+        record["preview_custody"] = custody
     record["postgres_target"] = list(target)
     record["identity_origin"] = identity.get("RAG_IDENTITY_ORIGIN")
     return record
@@ -818,9 +852,11 @@ def dev_up(args: argparse.Namespace) -> None:
         target = managed_postgres(DEV_PROJECT)
         backend = data["processes"].get("backend")
         desired_identity = identity_environment(False).get("RAG_IDENTITY_ORIGIN")
+        desired_custody = preview_custody_environment() if desired_identity else {}
         if (backend is None or backend.get("postgres_target") != list(target)
-                or backend.get("identity_origin") != desired_identity):
-            print("Refreshing the owned development backend for its PostgreSQL target or identity profile.")
+                or backend.get("identity_origin") != desired_identity
+                or backend.get("preview_custody", {}) != desired_custody):
+            print("Refreshing the owned development backend for its runtime configuration.")
             if backend is not None:
                 stop_process(backend)
             check_port(PORTS["backend"], "127.0.0.1")

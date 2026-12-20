@@ -10,7 +10,7 @@ export const adapterLabels: Record<string, string> = {
 }
 type Setting = { key: string; label: Message; initial?: string | boolean; optional?: boolean;
   max?: number; choices?: readonly [string, Message][]; length?: number }
-const preprocessing: Setting = { key: 'preprocessing', label: 'bindingPreprocessing', length: 256 }
+const preprocessing: Setting = { key: 'preprocessing', label: 'bindingPreprocessing', optional: true, length: 256 }
 export const settingsFields: Record<ModelOperation, Setting[]> = {
   chat: [
     { key: 'max_output_tokens', label: 'bindingOutputTokens', initial: '1024', max: 32768 },
@@ -18,16 +18,16 @@ export const settingsFields: Record<ModelOperation, Setting[]> = {
     { key: 'vision', label: 'bindingVision', initial: false }, { key: 'tool_calls', label: 'bindingTools', initial: false },
   ],
   dense_embedding: [
-    { key: 'dimension', label: 'bindingDimension', max: 8192 }, preprocessing,
-    { key: 'metric', label: 'bindingMetric', choices: [['cosine', 'bindingCosine'], ['dot', 'bindingDot'], ['euclidean', 'bindingEuclidean']] },
-    { key: 'normalization', label: 'bindingNormalization', choices: [['none', 'bindingNoNormalization'], ['unit', 'bindingUnit']] },
+    { key: 'dimension', optional: true, label: 'bindingDimension', max: 8192 }, preprocessing,
+    { key: 'metric', optional: true, label: 'bindingMetric', choices: [['cosine', 'bindingCosine'], ['dot', 'bindingDot'], ['euclidean', 'bindingEuclidean']] },
+    { key: 'normalization', optional: true, label: 'bindingNormalization', choices: [['none', 'bindingNoNormalization'], ['unit', 'bindingUnit']] },
     { key: 'query_prefix', label: 'bindingQueryPrefix', length: 256, initial: '' },
     { key: 'document_prefix', label: 'bindingDocumentPrefix', length: 256, initial: '' },
     { key: 'send_dimensions', label: 'bindingSendDimensions', initial: false },
   ],
   learned_sparse_embedding: [
-    { key: 'encoding', label: 'bindingEncoding', length: 256 }, preprocessing,
-    { key: 'vocabulary_size', label: 'bindingVocabulary', max: 2 ** 32 },
+    { key: 'encoding', optional: true, label: 'bindingEncoding', length: 256 }, preprocessing,
+    { key: 'vocabulary_size', optional: true, label: 'bindingVocabulary', max: 2 ** 32 },
     { key: 'query_prompt', label: 'bindingQueryPrompt', optional: true, length: 64 },
     { key: 'document_prompt', label: 'bindingDocumentPrompt', optional: true, length: 64 },
   ],
@@ -68,7 +68,11 @@ export function parseSettings(operation: ModelOperation, draft: Record<string, s
   }
   if (operation === 'dense_embedding') {
     const { send_dimensions, ...space } = values
-    return { send_dimensions, space: space as Record<string, string | number> }
+    if (send_dimensions && space.dimension === null) errors.dimension = 'bindingDimensionRequiredForRequest'
+    return { send_dimensions, space: { dimension: space.dimension as number | null,
+      preprocessing: space.preprocessing as string | null, metric: space.metric as string | null,
+      normalization: space.normalization as string | null, query_prefix: String(space.query_prefix),
+      document_prefix: String(space.document_prefix) } }
   }
   return values
 }

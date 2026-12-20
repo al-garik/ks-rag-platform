@@ -146,6 +146,18 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
     else if (dirty && !terminal) setDiscard(true)
     else close(!!terminal)
   }
+  const settingsGrid = <div className="endpoint-field-grid">
+    {settingsFields[operation].map(({ key, label, choices, optional, initial, max }) => {
+      const error = errors[key] && t(errors[key])
+      if (typeof initial === 'boolean') return <Checkbox key={key} label={t(label)} checked={settings[key] === true}
+        disabled={locked} onChange={(event) => edit(key, event.currentTarget.checked)} />
+      if (choices) return <WorkbenchSelect inDialog key={key} label={t(label)} value={String(settings[key]) || null} required={!optional} disabled={locked} error={error}
+        onChange={(value) => edit(key, value ?? '')} data={choices.map(([value, message]) => ({ value, label: t(message) }))} />
+      return <TextInput key={key} label={t(label)} value={String(settings[key])} classNames={textClasses} size={fieldSize}
+        required={!optional && initial !== ''} inputMode={max ? 'numeric' : undefined} disabled={locked} error={error}
+        onChange={(event) => edit(key, event.currentTarget.value)} />
+    })}
+  </div>
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (locked || record && !dirty && !canSaveUnchanged) return
@@ -175,7 +187,12 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
     setErrors(fields)
     if (Object.keys(fields).length || !command) {
       const form = event.currentTarget
-      requestAnimationFrame(() => { form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus() })
+      requestAnimationFrame(() => {
+        const invalid = form.querySelector<HTMLElement>('[aria-invalid="true"]')
+        const advanced = invalid?.closest<HTMLDetailsElement>('[data-embedding-settings]')
+        if (advanced) advanced.open = true
+        invalid?.focus()
+      })
       return
     }
     const desired = command
@@ -240,23 +257,16 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
           <fieldset className="endpoint-fields"><legend>{t('bindingSettings')}</legend>
             {operation === 'chat' && <p className="field-description">{t('bindingDeclarationHelp')}</p>}
             {operation === 'learned_sparse_embedding' && <p className="field-description">{t('bindingSparseHelp')}</p>}
+            {embedding ? <>
+              <p className="field-description">{t('bindingEmbeddingDraftHelp')}</p>
+              <details className="registry-technical" data-embedding-settings><summary>{t('bindingEmbeddingAdvanced')}</summary>
             {kind === 'register' && showVersion && <TextInput name="model_revision" label={t('modelSemanticRevision')} description={t('modelSemanticRevisionHelp')}
               classNames={textClasses} size={fieldSize} value={modelRevision} disabled={locked}
               error={errors.revision && t(errors.revision)} onChange={(event) => { mark('revision'); setModelRevision(event.currentTarget.value) }} />}
             {kind === 'bindings' && embedding && !editor.model.model_revision && <p className="field-description">{t('modelEmbeddingVersionUnknown')}</p>}
-            <div className="endpoint-field-grid">
-              {settingsFields[operation].map((field) => {
-                const { key, label, choices, optional, initial, max } = field
-                const error = errors[key] && t(errors[key])
-                if (typeof initial === 'boolean') return <Checkbox key={key} label={t(label)} checked={settings[key] === true}
-                  disabled={locked} onChange={(event) => edit(key, event.currentTarget.checked)} />
-                if (choices) return <WorkbenchSelect inDialog key={key} label={t(label)} value={String(settings[key]) || null} required disabled={locked} error={error}
-                  onChange={(value) => edit(key, value ?? '')} data={choices.map(([value, message]) => ({ value, label: t(message) }))} />
-                return <TextInput key={key} label={t(label)} value={String(settings[key])} classNames={textClasses} size={fieldSize}
-                  required={!optional && initial !== ''} inputMode={max ? 'numeric' : undefined} disabled={locked} error={error}
-                  onChange={(event) => edit(key, event.currentTarget.value)} />
-              })}
-            </div>
+                {settingsGrid}
+              </details>
+            </> : settingsGrid}
           </fieldset>
           <div className="pools-form">
             {binding?.state === 'capacity-review' && <Callout>{t('bindingCapacityReview')}</Callout>}

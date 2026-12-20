@@ -33,7 +33,7 @@ function Settings({ entries }: { entries: [ReactNode, ReactNode][] }) {
 
 const bindingStatus = { configured: 'bindingNotVerified', incompatible: 'bindingIncompatible',
   'reference-unavailable': 'bindingReferenceUnavailable', 'capacity-review': 'bindingCapacityReview',
-  'embedding-version-unknown': 'modelEmbeddingVersionUnknown' } as const
+  'embedding-settings-incomplete': 'bindingEmbeddingPending', 'embedding-version-unknown': 'modelEmbeddingVersionUnknown' } as const
 
 function BindingDetails({ binding, model, edit, loading, active, csrf, denied }: {
   binding: Binding; model: RegisteredModel; edit: (source: HTMLElement) => void; loading: boolean

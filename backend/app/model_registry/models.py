@@ -3,7 +3,7 @@
 import json
 import unicodedata
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, ValidationError
 from sqlalchemy import text
@@ -12,7 +12,7 @@ from ..identity import crypto
 from ..identity.admin import AdminUsers
 from ..identity.profile import BIDI_CONTROLS
 from ..model_adapters import MANIFESTS
-from ..model_adapters.operations import ContractValue, DenseSpaceSettings, Operation, SparseSpaceSettings
+from ..model_adapters.operations import ContractValue, DenseSpaceSettings, Identity, Operation, SparseSpaceSettings
 from .endpoints import base_prefix, canonical_id
 from .gateway_ledger import occupied
 from .pools import PAGE_SIZE, VERSION_MAX, pool_text
@@ -37,6 +37,23 @@ class DenseSettings(ContractValue):
     send_dimensions: bool = False
 
 
+class DenseCandidateSpace(DenseSpaceSettings):
+    preprocessing: Identity | None = None
+    dimension: Annotated[int, Field(gt=0, le=8192)] | None = None
+    metric: Literal['cosine', 'dot', 'euclidean'] | None = None
+    normalization: Literal['none', 'unit'] | None = None
+
+
+class DenseCandidateSettings(DenseSettings):
+    space: DenseCandidateSpace
+
+
+class SparseCandidateSettings(SparseSpaceSettings):
+    encoding: Identity | None = None
+    preprocessing: Identity | None = None
+    vocabulary_size: Annotated[int, Field(gt=0, le=2**32)] | None = None
+
+
 class RerankSettings(ContractValue):
     top_n: Annotated[int, Field(gt=0, le=32)]
     max_tokens_per_doc: Annotated[int, Field(gt=0, le=2**53 - 1)] | None = None
@@ -51,7 +68,7 @@ def exact_identity(value, *, optional=False):
     return value  # No case folding, Unicode normalization, alias rewriting or trimming.
 
 
-def operation_settings(manifest, supplied):
+def operation_settings(manifest, supplied, *, allow_incomplete=False):
     try:
         if manifest.operation == Operation.CHAT:
             value = ChatSettings.model_validate(supplied)
@@ -65,9 +82,9 @@ def operation_settings(manifest, supplied):
             space = supplied if manifest.operation == Operation.SPARSE else supplied.get('space')
             if type(space) is not dict or 'model_revision' in space:
                 raise crypto.Invalid
-            exact_identity(space.get('preprocessing'))
+            exact_identity(space.get('preprocessing'), optional=allow_incomplete)
             if manifest.operation == Operation.SPARSE:
-                exact_identity(space.get('encoding'))
+                exact_identity(space.get('encoding'), optional=allow_incomplete)
             else:
                 for field in ('query_prefix', 'document_prefix'):
                     prefix = space.get(field, '')
@@ -75,11 +92,23 @@ def operation_settings(manifest, supplied):
                     if type(prefix) is not str or any(c == '\x00' or unicodedata.category(c) == 'Cs' for c in prefix):
                         raise crypto.Invalid
             if manifest.operation == Operation.DENSE:
-                return DenseSettings.model_validate(supplied).model_dump()
-            return SparseSpaceSettings.model_validate(supplied).model_dump()
+                value = (DenseCandidateSettings if allow_incomplete else DenseSettings).model_validate(supplied)
+                if value.send_dimensions and value.space.dimension is None:
+                    raise crypto.Invalid
+                return value.model_dump()
+            return (SparseCandidateSettings if allow_incomplete else SparseSpaceSettings).model_validate(supplied).model_dump()
         return RerankSettings.model_validate(supplied).model_dump()
     except ValidationError:
         raise crypto.Invalid from None
+
+
+def embedding_settings_incomplete(operation, settings):
+    if operation == Operation.DENSE:
+        space = settings['space']
+        return any(space.get(key) is None for key in ('preprocessing', 'dimension', 'metric', 'normalization'))
+    if operation == Operation.SPARSE:
+        return any(settings.get(key) is None for key in ('encoding', 'preprocessing', 'vocabulary_size'))
+    return False
 
 
 def manifest_for(adapter_id, adapter_version, operation, path):
@@ -161,6 +190,7 @@ class ModelConfiguration:
         state = ('capacity-review' if row.legacy_deployment_id is not None else
                  'reference-unavailable' if (pool and not pool['enabled']) or (route_pool and not route_pool['enabled']) else
                  'incompatible' if not compatible(manifest, endpoint) else
+                 'embedding-settings-incomplete' if embedding_settings_incomplete(row.operation, row.settings) else
                  'embedding-version-unknown' if row.operation in EMBEDDINGS and row.model_revision is None else 'configured')
         return {**value, 'operation': row.operation, 'adapter_id': row.adapter_id, 'adapter_version': row.adapter_version,
                 'path': row.path, 'settings': row.settings, 'state': state, 'pool': pool,
@@ -247,5 +277,5 @@ class ModelConfiguration:
         manifest = manifest_for(*(supplied[k] for k in ('adapter_id', 'adapter_version', 'operation', 'path')))
         if not compatible(manifest, json.loads(route.config)):
             raise ModelConfigConflict('binding-incompatible')
-        settings = operation_settings(manifest, supplied['settings'])
+        settings = operation_settings(manifest, supplied['settings'], allow_incomplete=True)
         return {**supplied, 'endpoint_id': endpoint, 'pool_id': pool, 'settings': json.dumps(settings)}
