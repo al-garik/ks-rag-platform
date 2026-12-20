@@ -40,20 +40,59 @@ TEI_SPARSE = AdapterManifest("tei-embed-sparse", 1, Operation.SPARSE, "embed_spa
                              ("space", "input_kind", "texts"))
 COHERE_RERANK = AdapterManifest("cohere-v2-rerank", 1, Operation.RERANK, "rerank", ("bearer", "none"),
                                  ("model", "query", "candidates", "top_n", "max_tokens_per_doc"))
-MANIFESTS = (OPENAI_CHAT, ANTHROPIC_CHAT, OPENAI_DENSE, TEI_SPARSE, COHERE_RERANK)
+TEI_RERANK = AdapterManifest("tei-native-rerank", 1, Operation.RERANK, "rerank", ("none",),
+                            ("query", "candidates", "top_n"))
+MANIFESTS = (OPENAI_CHAT, ANTHROPIC_CHAT, OPENAI_DENSE, TEI_SPARSE, COHERE_RERANK, TEI_RERANK)
 
 # Endpoint-only protocol, deliberately not a model binding manifest.
 OPENAI_MODEL_LIST = AdapterManifest("openai-compatible-model-list", 1, "openai-model-list",
                                     "models", ("bearer", "none"), ())
 
+TEI_INFO = AdapterManifest("tei-info", 1, "tei-info", "info", ("none",), ())
+CONTROL_MANIFESTS = (OPENAI_MODEL_LIST, TEI_INFO)
 
-async def verify_model_list(attempt: ApprovedAttempt) -> None:
+
+@dataclass(frozen=True, slots=True)
+class TeiInfo:
+    model_id: str
+    model_revision: str | None
+    operation: Operation | None
+    max_input_length: int | None
+
+
+async def inspect_tei(attempt: ApprovedAttempt) -> TeiInfo:
+    async with attempt.response(path=TEI_INFO.path, auth_modes=TEI_INFO.auth_modes) as response:
+        data = _object(await read_json(response))
+    model = data.get('model_id')
+    _expect(type(model) is str and 0 < len(model) <= 256)
+    revision = data.get('model_sha')
+    cap = data.get('max_input_length')
+    kind = _object(data.get('model_type'))
+    _expect(len(kind) == 1)
+    operation = None
+    if 'embedding' in kind:
+        pooling = _object(kind['embedding']).get('pooling')
+        if pooling == 'splade':
+            operation = Operation.SPARSE
+        elif pooling in ('cls', 'mean', 'last-token'):
+            operation = Operation.DENSE
+    elif 'reranker' in kind:
+        _object(kind['reranker'])
+        operation = Operation.RERANK
+    return TeiInfo(model, revision if type(revision) is str and 0 < len(revision) <= 256 else None,
+                   operation, cap if type(cap) is int and 0 < cap <= 2**31 - 1 else None)
+
+
+async def verify_model_list(attempt: ApprovedAttempt) -> tuple[str, ...]:
     async with attempt.response(path=OPENAI_MODEL_LIST.path, auth_modes=OPENAI_MODEL_LIST.auth_modes) as response:
         data = _object(await read_json(response))
     _expect(data.get("object") == "list")
+    identifiers = []
     for item in _array(data.get("data"), 4096):
         identity = _object(item).get("id")
         _expect(type(identity) is str and 0 < len(identity) <= 256)
+        identifiers.append(identity)
+    return tuple(identifiers)
 
 
 def require_support(manifest: AdapterManifest, operation: Operation, features: frozenset[str] = frozenset()):
@@ -92,6 +131,11 @@ async def invoke(manifest: AdapterManifest, request: OperationRequest, attempt: 
         payload = {"inputs": list(request.texts), "truncate": False}
         if prompt is not None:
             payload["prompt_name"] = prompt
+    elif manifest == TEI_RERANK:
+        if request.max_tokens_per_doc is not None:
+            raise AdapterError(Failure.UNSUPPORTED)
+        payload = {"query": request.query, "texts": [item.text for item in request.candidates],
+                   "truncate": False, "return_text": False, "raw_scores": False}
     else:
         payload = {"model": request.model, "query": request.query, "top_n": request.top_n,
                    "documents": [item.text for item in request.candidates]}
@@ -106,7 +150,7 @@ async def invoke(manifest: AdapterManifest, request: OperationRequest, attempt: 
         return _dense_result(request, data)
     if manifest == TEI_SPARSE:
         return _sparse_result(request, data)
-    return _rerank_result(request, data)
+    return _tei_rerank_result(request, data) if manifest == TEI_RERANK else _rerank_result(request, data)
 
 
 @asynccontextmanager
@@ -260,6 +304,43 @@ def _number(value):
     raise AdapterError(Failure.PROTOCOL)
 
 
+async def inspect_embedding(manifest, attempt, *, model, query_prefix='', dimensions=None, query_prompt=None):
+    """One query-side sample. Return shape only, never a reusable vector space."""
+    sample = 'Synthetic verification sample about Saturn.'
+    if manifest == OPENAI_DENSE:
+        payload = {'input': [query_prefix + sample], 'model': model, 'encoding_format': 'float'}
+        if dimensions is not None:
+            payload['dimensions'] = dimensions
+    elif manifest == TEI_SPARSE:
+        payload = {'inputs': [sample], 'truncate': False}
+        if query_prompt is not None:
+            payload['prompt_name'] = query_prompt
+    else:
+        raise AdapterError(Failure.UNSUPPORTED)
+    async with attempt.response(path=manifest.path, auth_modes=manifest.auth_modes, payload=payload) as response:
+        data = await read_json(response)
+    if manifest == OPENAI_DENSE:
+        rows = _array(_object(data).get('data'), 1)
+        _expect(len(rows) == 1)
+        row = _object(rows[0])
+        _index(row.get('index'), 1)
+        vector = _array(row.get('embedding'), 8192)
+        _expect(len(vector) > 0)
+        for number in vector:
+            _number(number)
+        return {'dimension': len(vector), 'sparse_entries': None}
+    rows = _array(data, 1)
+    _expect(len(rows) == 1)
+    seen = set()
+    for value in _array(rows[0], 8192):
+        weight = _object(value)
+        index = _index(weight.get('index'), 2**32)
+        _expect(index not in seen)
+        seen.add(index)
+        _number(weight.get('value'))
+    return {'dimension': None, 'sparse_entries': len(seen)}
+
+
 def _dense_result(request, data):
     rows = _array(_object(data).get("data"), len(request.texts))
     _expect(len(rows) == len(request.texts))
@@ -290,6 +371,21 @@ def _sparse_result(request, data):
             weights[index] = _number(entry.get("value"))
         vectors.append(tuple(SparseWeight(index=i, value=weights[i]) for i in sorted(weights)))
     return SparseResult(space=request.space, vectors=tuple(vectors))
+
+
+def _tei_rerank_result(request, data):
+    rows = _array(data, len(request.candidates))
+    _expect(len(rows) == len(request.candidates))
+    seen = set()
+    results = []
+    for value in rows:
+        row = _object(value)
+        index = _index(row.get('index'), len(rows))
+        score = _number(row.get('score'))
+        _expect(index not in seen and (not results or results[-1].score >= score))
+        seen.add(index)
+        results.append(RankedCandidate(id=request.candidates[index].id, score=score))
+    return RerankResult(candidates=tuple(results[:request.top_n]))
 
 
 def _rerank_result(request, data):

@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@mantine/core'
 import { useSearchParams, Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { identity, IdentityError, type Endpoint, type EndpointChange, type Snapshot } from '../identity/api'
+import { identity, IdentityError, type Endpoint, type EndpointChange, type ModelConfigChange, type Snapshot } from '../identity/api'
 import { useFeedback } from '../shared/overlays'
 import { Callout, Icon } from '../shared/ui'
 import { EndpointDialog } from './EndpointDialog'
-import { Verification } from './Verification'
+import { EndpointModels } from './EndpointModels'
+import { PreviewVerification } from './PreviewVerification'
 import { RegistrySplit, type useRegistryDetails } from './RegistrySplit'
 import './pools.css'
 import './endpoints.css'
@@ -14,10 +15,10 @@ import './endpoints.css'
 export const endpointsRoute = '/admin/model-services/endpoints'
 type Page = Awaited<ReturnType<typeof identity.endpoints>>
 
-export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, change, layout, addFor, consumeAddFor, onAddModel }: {
+export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, change, layout, addFor, consumeAddFor, modelChange }: {
   layout: ReturnType<typeof useRegistryDetails>;
   active: boolean; snapshot: Snapshot; verify: () => Promise<void>; reauthenticate: (password: string) => Promise<void>
-  change: (change: EndpointChange) => Promise<string>; addFor?: NonNullable<Endpoint['pool']>; consumeAddFor: () => void; onAddModel: (endpoint: Endpoint) => void
+  change: (change: EndpointChange) => Promise<string>; addFor?: NonNullable<Endpoint['pool']>; consumeAddFor: () => void; modelChange: (command: ModelConfigChange) => Promise<string>
 }) {
   const { t, i18n } = useTranslation()
   const toast = useFeedback()
@@ -95,11 +96,9 @@ export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, ch
   const credentialStatus = (endpoint: Endpoint) => t(endpoint.auth === 'none' ? 'endpointNoCredentialRequired' : endpoint.credential_configured ? 'endpointStored' : 'endpointMissingCredential')
   const poolName = (endpoint: Endpoint) => endpoint.pool ? <><bdi>{endpoint.pool.name}</bdi>{!endpoint.pool.enabled && ` · ${t('poolDisabled')}`}</> : t('endpointNoPool')
   const detail = selected && <>
-    <div className="pools-toolbar"><h3><bdi>{selected.name}</bdi></h3>
-      <Button className="button secondary" leftSection={<Icon name="plus" />} disabled={loading || selected.pool?.enabled === false}
-        onClick={() => onAddModel(selected)}>{t('modelCreate')}</Button></div>
-    <Verification key={`${selected.id}:${selected.version}`} selection={{ endpoint_id: selected.id, endpoint_version: selected.version }}
-      active={active && layout.open && !loading} csrf={snapshot.csrf} onDenied={denied} />
+    <h3><bdi>{selected.name}</bdi></h3>
+    <EndpointModels key={`${selected.id}:${selected.version}`} endpoint={selected} active={active && layout.open}
+      loading={loading} snapshot={snapshot} onDenied={denied} reauthenticate={reauthenticate} change={modelChange} />
     <dl className="pool-settings">
       <div><dt>{t('endpointBase')}</dt><dd><bdi>{selected.base_url}</bdi></dd></div>
       <div><dt>{t('endpointTrust')}</dt><dd>{t(selected.trust === 'local' ? 'endpointLocal' : 'endpointExternal')}</dd></div>
@@ -122,6 +121,7 @@ export function EndpointWorkspace({ active, snapshot, verify, reauthenticate, ch
     </details>
   </>
   const list = <section className="pools-view" aria-labelledby="endpoints-heading">
+    {active && params.get('live-checks') === '1' && <PreviewVerification csrf={snapshot.csrf} onDenied={denied} />}
     <h1 id="endpoints-heading" ref={heading} tabIndex={-1}>{t('endpoints')}</h1>
     <div className="pools-toolbar">
       <p>{t('endpointsHelp')}</p>

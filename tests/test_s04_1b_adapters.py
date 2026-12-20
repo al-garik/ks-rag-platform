@@ -12,7 +12,7 @@ from anyio import create_task_group
 from pydantic import SecretStr, ValidationError
 
 from backend.app.model_adapters import AdapterError, ApprovedAttempt, Failure, invoke, require_support, stream_chat
-from backend.app.model_adapters.adapters import ANTHROPIC_CHAT, COHERE_RERANK, MANIFESTS, OPENAI_CHAT, OPENAI_DENSE, TEI_SPARSE
+from backend.app.model_adapters.adapters import ANTHROPIC_CHAT, COHERE_RERANK, MANIFESTS, OPENAI_CHAT, OPENAI_DENSE, TEI_RERANK, TEI_SPARSE
 from backend.app.model_adapters.operations import (
     AssistantMessage, Candidate, ChatComplete, ChatRequest, ChatResult, DenseRequest, DenseResult, DenseSpace, DenseSpaceSettings,
     InlineImage, ObjectShape, Operation, RankedCandidate, RerankRequest, RerankResult, SparseRequest, SparseResult,
@@ -449,9 +449,11 @@ def test_manifest_and_unsupported_or_unapproved_inputs_never_send():
         ("openai-compatible-embeddings", 1, Operation.DENSE, "embeddings", ("bearer", "none")),
         ("tei-embed-sparse", 1, Operation.SPARSE, "embed_sparse", ("none",)),
         ("cohere-v2-rerank", 1, Operation.RERANK, "rerank", ("bearer", "none")),
+        ("tei-native-rerank", 1, Operation.RERANK, "rerank", ("none",)),
     ]
-    for manifest, model in zip(MANIFESTS, (ChatRequest, ChatRequest, DenseRequest, SparseRequest, RerankRequest), strict=True):
-        assert set(manifest.parameters) == set(model.model_fields) - {"operation"}
+    for manifest, model in zip(MANIFESTS, (ChatRequest, ChatRequest, DenseRequest, SparseRequest, RerankRequest, RerankRequest), strict=True):
+        unsupported = {'model', 'max_tokens_per_doc'} if manifest == TEI_RERANK else set()
+        assert set(manifest.parameters) == set(model.model_fields) - {'operation'} - unsupported
     for feature in ("reasoning", "tool_result_image", "remote_image", "discover", "token_count", "tool_stream"):
         with pytest.raises(AdapterError, match="unsupported"):
             require_support(OPENAI_CHAT, Operation.CHAT, frozenset({feature}))
@@ -575,3 +577,21 @@ def test_no_auth_stream_has_no_credential_headers(manifest):
     assert run(consume(manifest, wire))[-1] == ChatComplete(result=ChatResult(text="Привет!", finish="stop"))
     wire.check(0, manifest.path, chat_body(manifest, [{"role": "user", "content": "Здравствуйте"}], stream=True), streaming=True)
     assert len(wire.handoffs) == 1 and body.closed
+
+
+@pytest.mark.parametrize('bad', [
+    [{'index': 0, 'score': .9}, {'index': 0, 'score': .8}, {'index': 2, 'score': .2}],
+    [{'index': 0, 'score': .2}, {'index': 1, 'score': .8}, {'index': 2, 'score': .2}],
+    [{'index': 0, 'score': True}, {'index': 1, 'score': .8}, {'index': 2, 'score': .2}],
+    {'results': [{'index': 0, 'relevance_score': .8}]},
+])
+def test_native_tei_rejects_wrong_dialect_duplicate_indexes_and_bad_order(bad):
+    wire = Wire(TEI_RERANK, reply(bad), auth='none', secret=None)
+    request = RERANK.model_copy(update={'max_tokens_per_doc': None})
+    with pytest.raises(AdapterError, match='provider_protocol'):
+        run(invoke(TEI_RERANK, request, wire.attempt()))
+    assert len(wire.handoffs) == 1
+    unsupported = Wire(TEI_RERANK, auth='none', secret=None)
+    with pytest.raises(AdapterError, match='unsupported'):
+        run(invoke(TEI_RERANK, RERANK, unsupported.attempt()))
+    assert not unsupported.handoffs

@@ -64,8 +64,6 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
   const navigate = useNavigate()
   const [addForPool, setAddForPool] = useState<NonNullable<Endpoint['pool']>>()
   const consumeAddForPool = useCallback(() => setAddForPool(undefined), [])
-  const [addForEndpoint, setAddForEndpoint] = useState<Endpoint>()
-  const consumeAddFor = useCallback(() => setAddForEndpoint(undefined), [])
   const canAdmin = snapshot.account.role === 'admin'
   const users = useUsersTask(canAdmin)
   const teams = useAdminTask(teamsRoute, canAdmin)
@@ -129,9 +127,9 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
     {pools.mounted && <div hidden={!pools.active || endpointActive || modelsActive} className="pools-task"><PoolWorkspace layout={poolDetails} active={pools.active && !endpointActive && !modelsActive}
       snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={poolChange} onAddEndpoint={(pool) => { setAddForPool(pool); void navigate(endpointsRoute) }} /></div>}
     {pools.mounted && <div hidden={!endpointActive} className="pools-task"><EndpointWorkspace layout={endpointDetails} active={endpointActive}
-      snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={endpointChange} addFor={addForPool} consumeAddFor={consumeAddForPool} onAddModel={(endpoint) => { setAddForEndpoint(endpoint); void navigate(modelsRoute) }} /></div>}
+      snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={endpointChange} addFor={addForPool} consumeAddFor={consumeAddForPool} modelChange={modelConfigChange} /></div>}
     {pools.mounted && <div hidden={!modelsActive} className="pools-task"><ModelsWorkspace layout={modelDetails} active={modelsActive}
-      snapshot={snapshot} verify={verify} change={modelConfigChange} addFor={addForEndpoint} consumeAddFor={consumeAddFor} /></div>}
+      snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={modelConfigChange} /></div>}
     {!adminActive && !pools.active && <div className="settings-workspace" key={pathname}><Outlet context={context} /></div>}
   </Workbench>
 }

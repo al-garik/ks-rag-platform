@@ -6,7 +6,7 @@ export const operationLabels: Record<ModelOperation, Message> = {
 }
 export const adapterLabels: Record<string, string> = {
   'openai-compatible-chat-completions': 'OpenAI Chat Completions', 'anthropic-messages': 'Anthropic Messages',
-  'openai-compatible-embeddings': 'OpenAI Embeddings', 'tei-embed-sparse': 'TEI Embed Sparse', 'cohere-v2-rerank': 'Cohere v2 Rerank',
+  'openai-compatible-embeddings': 'OpenAI Embeddings', 'tei-embed-sparse': 'TEI Embed Sparse', 'cohere-v2-rerank': 'Cohere v2 Rerank', 'tei-native-rerank': 'Native TEI Rerank',
 }
 type Setting = { key: string; label: Message; initial?: string | boolean; optional?: boolean;
   max?: number; choices?: readonly [string, Message][]; length?: number }

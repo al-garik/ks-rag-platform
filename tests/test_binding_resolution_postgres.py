@@ -154,8 +154,8 @@ def test_current_state_denials_and_exact_evidence(target):
                 pin = await resolver.resolve(bid, Operation.CHAT)
                 assert pin.model.id == mid
                 assert (await save_endpoint(browser, csrf, ep, pool_id=str(route), concurrency_cap=10)).status_code == 204
-                await reject(resolver, bid, Rejection.UNVERIFIED)
-                await sql(service, 'UPDATE model_binding SET enabled=false WHERE id=:b', {'b': bid})
+                await reject(resolver, bid, Rejection.DISABLED)
+                assert (await resolver.resolve(bid, Operation.CHAT, candidate=admin(browser, csrf, mid, ep, endpoint_version=2))).endpoint.version == 2
                 await reject(resolver, bid, Rejection.CHANGED, candidate=candidate)
                 r = await post(browser, csrf, f'models/{mid}', {**MODEL, 'provider_model_id': 'Edited/Exact', 'version': '1'})
                 assert r.status_code == 204
@@ -278,9 +278,12 @@ def test_credential_replacement_revocation_and_process_restart(target, tmp_path,
                 first_pin = original.model_dump_json()
                 r = await save_endpoint(browser, csrf, ep, auth='bearer', credential_action='replace', secret=second)
                 assert r.status_code == 204
-                await reject(resolver, bid, Rejection.UNVERIFIED)
+                await reject(resolver, bid, Rejection.DISABLED)
                 await reject(resolver, bid, Rejection.CHANGED, candidate=admin(browser, csrf, mid, ep))
                 await sql(service, VERIFY, {'b': bid})
+                await reject(resolver, bid, Rejection.DISABLED)
+                # Explicit activation is required even with new exact proof.
+                await sql(service, 'UPDATE model_binding SET enabled=true WHERE id=:b', {'b': bid})
                 replacement = await resolver.resolve(bid, Operation.CHAT)
                 assert replacement.credential.identity == original.credential.identity
                 assert replacement.endpoint.version == replacement.credential.version == 2

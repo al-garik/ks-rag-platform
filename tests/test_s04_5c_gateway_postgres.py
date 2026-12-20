@@ -17,6 +17,7 @@ from backend.app.model_registry.egress import EgressConnector
 from backend.app.model_registry.gateway import (AdminSession, GatewayDenied, ModelGateway, Probe, Reconciliation,
                                                VerifiedTermination)
 from backend.app.model_registry.resolution import RevisionRef
+from backend.app.model_registry.local_recovery import LocalRecovery
 from test_account_entry_postgres import ordinary, sign_in
 from test_binding_resolution_postgres import registered
 from test_identity_postgres import COOKIE, ORIGIN, client, initialized, pytestmark, sql, target, wait_blocked
@@ -32,7 +33,7 @@ PARTIAL = (b'data: {"object":"chat.completion.chunk","choices":[{"index":0,"fini
            b'"delta":{"content":"partial"}}]}\n\n')
 
 
-def _worker(settings, directory, ring, session, operation, mode, pipe, resume):
+def _worker(settings, directory, ring, session, operation, mode, pipe, resume, recovery_path):
     async def perform():
         from backend.app.identity.service import Lifetimes
         from backend.app.identity.transport import BrowserPolicy
@@ -64,7 +65,8 @@ def _worker(settings, directory, ring, session, operation, mode, pipe, resume):
         app = create_app(settings_loader=lambda: settings, credential_loader=lambda: ring,
                          identity_loader=lambda: (BrowserPolicy('managed-test', ORIGIN), directory, Lifetimes()))
         async with app.router.lifespan_context(app):
-            gateway = Gateway(app.state.identity.entry, ring, connector=Connector())
+            gateway = Gateway(app.state.identity.entry, ring, connector=Connector(),
+                              local_recovery=LocalRecovery(recovery_path) if recovery_path else None)
             try:
                 if mode == 'local-cancel':
                     task = asyncio.create_task(gateway.run(operation, session))
@@ -90,7 +92,7 @@ class Sender:
         r, w = CTX.Pipe(duplex=False)
         self.pipe, self.resume = r, CTX.Event()
         self.process = CTX.Process(target=_worker, args=(*fixture.target[:2], fixture.ring, session or fixture.session,
-                                                        operation, mode, w, self.resume))
+                                                        operation, mode, w, self.resume, fixture.recovery_path))
         self.process.start()
         w.close()
 
@@ -111,6 +113,7 @@ class Sender:
 class Provider:
     def __init__(self):
         self.tasks = []
+        self.chat_requests = []
         self.trace = []
         self.releases = {}
         self.started = asyncio.Queue()
@@ -132,13 +135,29 @@ class Provider:
             body = await reader.readexactly(int(headers['content-length']))
             route = path.split('/')[1]
             if method == 'GET':
-                assert path == f'/{route}/v1/models' and not body
-                model = 'model-list'
+                assert not body
+                if path == f'/{route}/info':
+                    model = 'tei-info'
+                else:
+                    assert path == f'/{route}/v1/models'
+                    model = 'model-list'
             else:
-                assert method == 'POST' and path == f'/{route}/v1/chat/completions'
+                assert method == 'POST'
                 data = json.loads(body)
-                model = data['model']
-                assert data['max_completion_tokens'] == 32
+                if path == f'/{route}/v1/chat/completions':
+                    model = data['model']
+                    self.chat_requests.append(data)
+                    assert 1 <= data['max_completion_tokens'] <= 512
+                elif path == f'/{route}/v1/embeddings':
+                    assert data['encoding_format'] == 'float' and len(data['input']) == 1
+                    model = 'dense-embedding'
+                elif path == f'/{route}/embed_sparse':
+                    assert data['truncate'] is False and len(data['inputs']) == 1
+                    model = 'sparse-embedding'
+                else:
+                    assert path == f'/{route}/rerank' and len(data['texts']) == 2
+                    assert set(data) == {'query', 'texts', 'truncate', 'return_text', 'raw_scores'}
+                    model = 'native-rerank'
             assert headers.get('authorization') == ('Bearer ' + SENTINEL if route == 'keyed' else None)
             # Independently map physical resources by observed route and model, never by DB keys.
             shared = 'A' if model.startswith('A') else 'B' if model.startswith('B') else 'other'
@@ -159,7 +178,7 @@ class Provider:
             response = await self.releases[serial]
             self.trace.append(('end', serial, label))
             if response and model not in {'broken-stream', 'accepted'}:
-                body = MODELS if method == 'GET' else CHAT.replace(b'private-synthetic-provider-result', b' ') if model == 'blank-answer' else CHAT
+                body = response if isinstance(response, bytes) else MODELS if method == 'GET' else CHAT.replace(b'private-synthetic-provider-result', b' ') if model == 'blank-answer' else CHAT
                 declared = len(body) if response != 'oversize' else 5 * 1024 * 1024
                 writer.write(b'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: '
                              + str(declared).encode() + b'\r\n\r\n' + body)
@@ -201,6 +220,7 @@ class Fixture:
         self.app = app
         self.session = AdminSession(digest(browser.cookies[COOKIE], 'session'), csrf)
         self.senders = []
+        self.recovery_path = None
 
     def start(self, operation, mode='run', session=None):
         assert sum(s.process.is_alive() for s in self.senders) < 6
@@ -218,26 +238,25 @@ class Fixture:
     async def db(self, statement, params=None):
         return await sql(self.service, statement, params)
 
-    async def limit(self, cap):
-        await self.db('UPDATE model_gateway_limit SET concurrency_cap=:cap', {'cap': cap})
-
-    async def approve(self, selection, *, scope='127.0.0.1/32', forwarding='local-only', url=None):
+    async def approve(self, selection, *, scope='127.0.0.1/32', forwarding='local-only', url=None, recovery=False):
         await self.db('''INSERT INTO model_egress_approval
+            (endpoint_id, endpoint_version, base_url, trust, auth, forwarding, networks, local_recovery_required)
             SELECT endpoint_id, version, COALESCE(:url, config->>'base_url'), config->>'trust', config->>'auth',
-                   :forwarding, ARRAY[CAST(:scope AS cidr)]
+                   :forwarding, ARRAY[CAST(:scope AS cidr)], :recovery
             FROM model_endpoint_revision WHERE (endpoint_id,version)=(:id,:version)
             ON CONFLICT (endpoint_id,endpoint_version) DO UPDATE SET
-                networks=excluded.networks, forwarding=excluded.forwarding, base_url=excluded.base_url''',
-            dict(id=selection.id, version=selection.version, scope=scope, forwarding=forwarding, url=url))
+                networks=excluded.networks, forwarding=excluded.forwarding, base_url=excluded.base_url,
+                local_recovery_required=excluded.local_recovery_required''',
+            dict(id=selection.id, version=selection.version, scope=scope, forwarding=forwarding, url=url, recovery=recovery))
 
     async def endpoint(self, route='proxy', route_pool=None, cap=8, *, approval=True, endpoint=None,
-                       version=1, queue_ms=60000, transport_ms=25000, **changes):
+                       version=1, queue_ms=60000, transport_ms=25000, native=False, **changes):
         is_keyed = route == 'keyed'
         auth = 'bearer' if is_keyed else 'none'
         if is_keyed and endpoint is None:
             changes = {'credential_action': 'replace', 'secret': SENTINEL, **changes}
         response = await save_endpoint(self.browser, self.csrf, endpoint, str(version - 1),
-                                       name='Synthetic ' + route, base_url=f'http://127.0.0.1:{self.port}/{route}/v1',
+                                       name='Synthetic ' + route, base_url=f'http://127.0.0.1:{self.port}/{route}' + ('' if native else '/v1'),
                                        pool_id=str(route_pool or ''), concurrency_cap=cap, queue_ms=queue_ms,
                                        transport_ms=transport_ms, auth=auth, **changes)
         assert response.status_code == (201 if endpoint is None else 204), response.status_code
@@ -247,10 +266,10 @@ class Fixture:
             await self.approve(selection)
         return selection
 
-    async def bind(self, endpoint, model, additional=None):
-        mid, bid = await registered(self.browser, self.csrf, str(endpoint.id), additional or '', provider_model_id=model)
+    async def bind(self, endpoint, model, additional=None, **changes):
+        mid, bid = await registered(self.browser, self.csrf, str(endpoint.id), additional or '', provider_model_id=model, **changes)
         return dict(endpoint=endpoint, binding=RevisionRef(id=bid, version=1),
-                    model=RevisionRef(id=mid, version=1), operation=Operation.CHAT)
+                    model=RevisionRef(id=mid, version=1), operation=Operation(changes['contract'][0]) if 'contract' in changes else Operation.CHAT)
 
     async def submit(self, selection, *, opid=None, probe=Probe.BASIC):
         opid = opid or uuid4()
@@ -307,7 +326,6 @@ def test_keyed_local_durable_duplicate_and_control_plane(target, tmp_path, caplo
             ep = await f.endpoint('keyed', route)
             selection = await f.bind(ep, 'A-keyed', route)
             other = await f.endpoint('other')
-            await f.limit(3)
             opid = await f.submit(selection)
             assert await f.submit(selection, opid=opid) == opid
             with pytest.raises(GatewayDenied, match='operation-conflict'):
@@ -315,7 +333,7 @@ def test_keyed_local_durable_duplicate_and_control_plane(target, tmp_path, caplo
             first = f.start(opid)
             serial = await f.provider.observe('keyed', 'A-keyed')
             unresolved = await f.execute(opid, None, state='unresolved')
-            assert await f.db('SELECT scope FROM model_gateway_reservation ORDER BY scope') == [('endpoint',), ('global',), ('pool',)]
+            assert await f.db('SELECT scope FROM model_gateway_reservation ORDER BY scope') == [('endpoint',), ('pool',)]
             discovery = await f.submit({'endpoint': ep}, probe=Probe.MODEL_LIST)
             await f.execute(discovery, 'at-capacity', state='queued')
             independent = await f.submit({'endpoint': other}, probe=Probe.MODEL_LIST)
@@ -340,13 +358,12 @@ def test_keyed_local_durable_duplicate_and_control_plane(target, tmp_path, caplo
     assert SENTINEL not in caplog.text and 'private-synthetic-provider-result' not in caplog.text
 
 
-@pytest.mark.parametrize('scope', ['global', 'endpoint', 'route'])
+@pytest.mark.parametrize('scope', ['endpoint', 'route'])
 def test_caps_reduce_and_drain_across_workers_and_revision(target, tmp_path, scope):
     async def run():
         async with rig(target, tmp_path) as f:
             pool_cap = 2 if scope == 'route' else 8
             route = await pool(f.browser, f.csrf, enabled=True, concurrency_cap=pool_cap)
-            await f.limit(2 if scope == 'global' else 8)
             ep = await f.endpoint(route_pool=route, cap=2 if scope == 'endpoint' else 8)
             selected = await f.bind(ep, 'A-first')
             first = f.start(await f.submit(selected))
@@ -358,8 +375,6 @@ def test_caps_reduce_and_drain_across_workers_and_revision(target, tmp_path, sco
             assert (await f.execute(over, 'at-capacity', state='queued')).attempt_id is None
             async with f.service.engine.begin() as db:
                 await db.execute(text('SELECT id FROM identity_installation FOR NO KEY UPDATE NOWAIT'))
-            if scope == 'global':
-                await f.limit(1)
             if scope == 'route':
                 response = await save_pool(f.browser, f.csrf, pool=route, enabled=True, concurrency_cap=1)
                 assert response.status_code == 204
@@ -382,7 +397,6 @@ def test_caps_reduce_and_drain_across_workers_and_revision(target, tmp_path, sco
 def test_distinct_binding_pools_and_cross_route_alias(target, tmp_path):
     async def run():
         async with rig(target, tmp_path) as f:
-            await f.limit(6)
             route = await pool(f.browser, f.csrf, name='Synthetic proxy', enabled=True, concurrency_cap=3)
             a = await pool(f.browser, f.csrf, name='Synthetic A', enabled=True, concurrency_cap=1)
             b = await pool(f.browser, f.csrf, name='Synthetic B', enabled=True, concurrency_cap=2)
@@ -415,7 +429,7 @@ def test_distinct_binding_pools_and_cross_route_alias(target, tmp_path):
 @pytest.mark.parametrize('change, code', [
     ('session', 'forbidden'), ('binding', 'binding-hard-blocked'), ('endpoint', 'binding-changed'),
     ('trust', 'endpoint-trust-revoked'), ('credential', 'credential-unavailable'),
-    ('approval', 'egress_denied'), ('pool', 'applicable-pool-unavailable'), ('limit', 'capacity-unavailable'),
+    ('approval', 'egress_denied'), ('pool', 'applicable-pool-unavailable'),
     ('cancel', 'cancelled-before-send'), ('expiry', 'queue-expired'),
 ])
 def test_current_authority_changes_at_final_fence(target, tmp_path, change, code):
@@ -444,8 +458,6 @@ def test_current_authority_changes_at_final_fence(target, tmp_path, change, code
                 await f.approve(ep, scope='10.1.1.0/24')
             if change == 'pool':
                 assert (await save_pool(f.browser, f.csrf, pool=route, enabled=False)).status_code == 204
-            if change == 'limit':
-                await f.db('UPDATE model_gateway_limit SET enabled=false')
             if change == 'cancel':
                 assert (await f.gateway.cancel(operation, f.session)).code == code
             if change == 'expiry':
@@ -467,7 +479,7 @@ def test_uncertain_sends_retain_capacity_across_restart_and_exact_reset(target, 
     async def run():
         async with rig(target, tmp_path) as f:
             timeout = 900 if cause == 'timeout' else 25000
-            ep = await f.endpoint(transport_ms=timeout)
+            ep = await f.endpoint(cap=1, transport_ms=timeout)
             model = {'stream': 'broken-stream', 'accepted': 'accepted'}.get(cause, 'A-fault')
             opid = await f.submit(await f.bind(ep, model), probe=Probe.STREAM if cause == 'stream' else Probe.BASIC)
             competing = await f.submit({'endpoint': ep}, probe=Probe.MODEL_LIST)

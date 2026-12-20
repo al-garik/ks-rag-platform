@@ -74,15 +74,20 @@ export type ModelConfigChange = { kind: 'register'; values: RegisteredModelValue
   | { kind: 'models'; values: RegisteredModelValues; editing: RegistryVersion }
   | { kind: 'bindings'; values: BindingValues; model: RegistryVersion; editing?: RegistryVersion }
 const verificationPath = 'admin/model-services/verification'
-type VerificationPath = `${typeof verificationPath}/${'read' | 'prepare' | 'test'}`
+type VerificationPath = `${typeof verificationPath}/${'read' | 'prepare' | 'test' | 'reconcile' | 'activate' | 'development-plan'}`
 export type VerificationSelection = { endpoint_id: string; endpoint_version: string } & (
-  { binding_id: string; binding_version: string; model_id: string; model_version: string; operation: 'chat' }
-  | { binding_id?: never })
+  { binding_id: string; binding_version: string; model_id: string; model_version: string; operation: ModelOperation }
+  | { binding_id?: never; operation?: never })
+const verificationProbes = ['basic', 'model-list', 'discover', 'vision', 'tool-call', 'tool-result', 'tei-info', 'embedding-shape'] as const
 const verificationStates = ['prepared', 'pending', 'settled', 'unresolved'] as const
-const verificationCommands = ['prepared', 'recorded', 'replay', 'conflict', 'changed', 'in-progress', 'ineligible'] as const
-export type VerificationResult = { id: string; at: string; state: typeof verificationStates[number]; code: string | null; current: boolean; revisions: { endpoint: string; model: string | null; binding: string | null } }
-export type VerificationStatus = { reason: string | null; retries_ignored: boolean; results: VerificationResult[] }
-type ConfigRecords = { models: RegisteredModel; bindings: Binding }
+const verificationCommands = ['prepared', 'recorded', 'replay', 'conflict', 'changed', 'in-progress', 'ineligible', 'proof-unavailable'] as const
+export type VerificationProbe = Exclude<typeof verificationProbes[number], 'basic' | 'model-list'>
+export type VerificationResult = { id: string; at: string; state: typeof verificationStates[number]; code: string | null; current: boolean; recovery: boolean; probe: typeof verificationProbes[number]; revisions: { endpoint: string; model: string | null; binding: string | null } }
+export type PreviewCheck = { id: string; selection: VerificationSelection; probe: VerificationProbe | null; target: string; used: boolean; own: boolean }
+export type TeiInspection = { id: string; model_id: string; model_revision: string | null; operation: Exclude<ModelOperation, 'chat'> | null; max_input_length: number | null }
+export type VerificationStatus = { ready: boolean; reason: string | null; retries_ignored: boolean; results: VerificationResult[]; catalog: { id: string; ids: string[]; truncated: boolean } | null; tei_reason: string | null; inspection: TeiInspection | null; shape_reason: string | null; shape: { id: string; dimension: number | null; sparse_entries: number | null } | null }
+export type EndpointBinding = Binding & { model: Pick<RegisteredModel, 'id' | 'version' | 'name' | 'provider_model_id' | 'model_revision'> }
+type ConfigRecords = { models: RegisteredModel; bindings: Binding; 'endpoint-bindings': EndpointBinding }
 export type ConfigPage<T> = { items: T[]; next: string | null }
 type TeamsPath = 'admin/teams' | `admin/teams/${string}`
 export type Credentials = { login: string; password: string }
@@ -216,7 +221,7 @@ async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activ
                        body?: Credentials | Setup | ProofEntry | PasswordChange | Profile | AdminSearch | { command: AdminCommand; version: string } | { password: string } | Record<string, string> | (PoolValues & { version?: string }) | (EndpointChange & { version?: string }) | Record<string, unknown>,
                        csrf?: string, signal?: AbortSignal, configStatus?: 200 | 201 | 204): Promise<Response> {
   try {
-    const timeout = AbortSignal.timeout(10_000)
+    const timeout = AbortSignal.timeout(action === `${verificationPath}/test` ? 125_000 : 10_000)
     const response = await fetch('/api/identity/' + action, {
       method: body ? 'POST' : 'GET',
       headers: body ? {
@@ -253,6 +258,9 @@ async function request(action: 'account' | 'login' | 'setup' | 'logout' | 'activ
     if (links) {
       if (response.status === 403 && object(await response.json()).status === 'fresh-password-required') throw new IdentityError('freshness')
       if (issue && response.status === 409 && object(await response.json()).status === 'already-issued') throw new IdentityError('already-issued')
+    }
+    if (action === `${verificationPath}/reconcile` && response.status === 403) {
+      throw new IdentityError(object(await response.json()).status === 'fresh-password-required' ? 'freshness' : 'denied')
     }
     if (configStatus) {
       if (response.status === 403) throw new IdentityError('denied')
@@ -383,34 +391,84 @@ export const identity = {
     return { id, expires_at, proof }
   },
   async verification(selection: VerificationSelection, csrf: string, signal: AbortSignal): Promise<VerificationStatus> {
-    const { reason, retries_ignored, results } = object(await (await request(`${verificationPath}/read`, selection, csrf, signal, 200)).json())
-    if (!nullableText(reason) || typeof retries_ignored !== 'boolean' || !Array.isArray(results) || results.length > 12) {
+    const { ready, reason, retries_ignored, results, catalog, tei_reason, inspection, shape_reason, shape } = object(await (await request(`${verificationPath}/read`, selection, csrf, signal, 200)).json())
+    if (typeof ready !== 'boolean' || !nullableText(reason) || !nullableText(tei_reason) || !nullableText(shape_reason) || typeof retries_ignored !== 'boolean' || !Array.isArray(results) || results.length > 12) {
       throw new IdentityError('unavailable')
     }
-    return { reason, retries_ignored, results: results.map((value) => {
-      const { id, at, state, code, current } = object(value)
-      if (!validId(id) || !dateString(at) || !option(verificationStates, state) || !nullableText(code) || typeof current !== 'boolean') {
+    const receipts = results.map((value) => {
+      const { id, at, state, code, current, recovery, probe } = object(value)
+      if (!validId(id) || !dateString(at) || !option(verificationStates, state) || !option(verificationProbes, probe) || !nullableText(code) || typeof current !== 'boolean' || typeof recovery !== 'boolean') {
         throw new IdentityError('unavailable')
       }
       const { endpoint, model, binding } = object(object(value).revisions)
       if (!versionString(endpoint) || (model !== null && !versionString(model)) || (binding !== null && !versionString(binding))) {
         throw new IdentityError('unavailable')
       }
-      return { id, at, state, code, current, revisions: { endpoint, model, binding } }
-    }) }
+      return { id, at, state, code, current, recovery, probe, revisions: { endpoint, model, binding } }
+    })
+    let suggestions: VerificationStatus['catalog'] = null
+    if (catalog !== null) {
+      const { id, ids, truncated } = object(catalog)
+      if (!validId(id) || !receipts.some((receipt) => receipt.id === id && receipt.current && receipt.probe === 'discover'
+            && receipt.state === 'settled' && receipt.code === 'verified') || typeof truncated !== 'boolean'
+          || !Array.isArray(ids) || ids.length > 64 || new Set(ids).size !== ids.length
+          || !ids.every((model) => typeof model === 'string' && model.length > 0 && Array.from(model).length <= 256)) {
+        throw new IdentityError('unavailable')
+      }
+      suggestions = { id, ids, truncated }
+    }
+    let inspected: VerificationStatus['inspection'] = null
+    if (inspection !== null) {
+      const { id, model_id, model_revision, operation, max_input_length } = object(inspection)
+      const exact = (value: unknown) => typeof value === 'string' && value.trim() === value && value.length > 0 && Array.from(value).length <= 256
+      if (!validId(id) || !receipts.some((receipt) => receipt.id === id && receipt.current && receipt.probe === 'tei-info' && receipt.state === 'settled' && receipt.code === 'verified')
+          || typeof model_id !== 'string' || !exact(model_id) || !nullableText(model_revision) || model_revision !== null && !exact(model_revision)
+          || operation !== null && (!option(modelOperations, operation) || operation === 'chat')
+          || max_input_length !== null && (typeof max_input_length !== 'number' || !Number.isInteger(max_input_length) || max_input_length < 1 || max_input_length >= 2 ** 31)) {
+        throw new IdentityError('unavailable')
+      }
+      inspected = { id, model_id, model_revision, operation, max_input_length }
+    }
+    let observed: VerificationStatus['shape'] = null
+    if (shape !== null) {
+      const { id, dimension, sparse_entries } = object(shape)
+      const count = (value: unknown, min: number): value is number => typeof value === 'number' && Number.isInteger(value) && value >= min && value <= 8192
+      if (!validId(id) || !receipts.some((receipt) => receipt.id === id && receipt.current && receipt.probe === 'embedding-shape' && receipt.state === 'settled' && receipt.code === 'verified')) throw new IdentityError('unavailable')
+      if (selection.operation === 'dense_embedding' && count(dimension, 1) && sparse_entries === null) observed = { id, dimension, sparse_entries }
+      else if (selection.operation === 'learned_sparse_embedding' && dimension === null && count(sparse_entries, 0)) observed = { id, dimension, sparse_entries }
+      else throw new IdentityError('unavailable')
+    }
+    return { ready, reason, retries_ignored, results: receipts, catalog: suggestions, tei_reason, inspection: inspected, shape_reason, shape: observed }
   },
-  async verificationCommand(phase: 'prepare' | 'test', selection: VerificationSelection, id: string, csrf: string,
-                            signal: AbortSignal, previous?: string) {
-    const { command } = object(await (await request(`${verificationPath}/${phase}`,
-      { ...selection, action_id: id, ...(phase === 'prepare' ? { previous: previous ?? '' } : {}) }, csrf, signal, 200)).json())
+  async previewVerificationPlan(csrf: string, signal: AbortSignal): Promise<PreviewCheck[]> {
+    const { steps } = object(await (await request(`${verificationPath}/development-plan`, {}, csrf, signal, 200)).json())
+    if (!Array.isArray(steps) || steps.length > 12 || !steps.every(({ id, selection, probe, target, used, own }) =>
+      validId(id) && typeof target === 'string' && target.length <= 257 && typeof used === 'boolean' && typeof own === 'boolean' &&
+      (probe === null || option(verificationProbes, probe) && probe !== 'basic' && probe !== 'model-list') &&
+      validId(selection?.endpoint_id) && versionString(selection.endpoint_version) &&
+      (selection.binding_id === undefined || validId(selection.binding_id) && versionString(selection.binding_version)
+        && validId(selection.model_id) && versionString(selection.model_version) && option(modelOperations, selection.operation)))) {
+      throw new IdentityError('unavailable')
+    }
+    return steps
+  },
+  async activateBinding(selection: VerificationSelection, csrf: string, signal: AbortSignal) {
+    const { command } = object(await (await request(`${verificationPath}/activate`, selection, csrf, signal, 200)).json())
     if (!option(verificationCommands, command)) throw new IdentityError('unavailable')
     return command
   },
-  async modelConfig<K extends keyof ConfigRecords>(kind: K, after: string, csrf: string, signal: AbortSignal, scope?: string): Promise<ConfigPage<ConfigRecords[K]>> {
-    if (scope && !validId(scope) || kind === 'bindings' && !scope) throw new IdentityError('missing')
-    const path = kind === 'bindings' ? `models/${scope}/bindings` : kind
+  async verificationCommand(phase: 'prepare' | 'test' | 'reconcile', selection: VerificationSelection, id: string, csrf: string,
+                            signal: AbortSignal, previous?: string, probe?: VerificationProbe) {
+    const { command } = object(await (await request(`${verificationPath}/${phase}`,
+      { ...selection, action_id: id, ...(probe ? { probe } : {}), ...(phase === 'prepare' ? { previous: previous ?? '' } : {}) }, csrf, signal, 200)).json())
+    if (!option(verificationCommands, command)) throw new IdentityError('unavailable')
+    return command
+  },
+  async modelConfig<K extends keyof ConfigRecords>(kind: K, after: string, csrf: string, signal: AbortSignal, scope?: string, modelFilter?: string): Promise<ConfigPage<ConfigRecords[K]>> {
+    if (scope && !validId(scope) || kind !== 'models' && !scope || modelFilter && (kind !== 'endpoint-bindings' || !validId(modelFilter))) throw new IdentityError('missing')
+    const path = kind === 'bindings' ? `models/${scope}/bindings` : kind === 'endpoint-bindings' ? `endpoints/${scope}/bindings` : kind
     const result = object(await (await request(`${modelConfigPath}/${path}/list`,
-      { after_id: after, ...(kind === 'models' && scope ? { scope } : {}) }, csrf, signal, 200)).json())
+      { after_id: after, ...(kind === 'models' && scope ? { scope } : {}), ...(modelFilter ? { model_id: modelFilter } : {}) }, csrf, signal, 200)).json())
     if (!Array.isArray(result.items) || result.items.length > 20 || result.next !== null && !validId(result.next)
       || !result.items.every((item) => { const { id, version } = object(item); return validId(id) && typeof version === 'string' && /^[1-9]\d{0,18}$/.test(version) })) {
       throw new IdentityError('unavailable')
@@ -419,6 +477,13 @@ export const identity = {
       const { operations } = object(item)
       return Array.isArray(operations) && operations.length <= modelOperations.length
         && operations.every((value) => option(modelOperations, value)) && new Set(operations).size === operations.length
+    })) throw new IdentityError('unavailable')
+    if (kind === 'endpoint-bindings' && !result.items.every((item) => {
+      const model = object(item.model)
+      return validId(model.id) && versionString(model.version) && typeof model.name === 'string'
+        && typeof model.provider_model_id === 'string' && nullableText(model.model_revision) && object(item.endpoint).id === scope
+        && (!modelFilter || model.id === modelFilter)
+        && option(modelOperations, item.operation)
     })) throw new IdentityError('unavailable')
     return { items: result.items, next: result.next }
   },

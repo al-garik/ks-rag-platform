@@ -14,6 +14,10 @@ export async function verifyEndpoints({ origin, page, context, checkA11y, checkL
   const api = `${origin}/api/identity${route}`
   const dialog = page.getByRole('dialog')
   const cap = dialog.getByRole('textbox', { name: 'Concurrency cap' })
+  async function advanced(box = dialog) {
+    const summary = box.getByText('Advanced limits', { exact: true })
+    if (!await summary.evaluate((el) => !!el.closest('details')?.open)) await summary.click()
+  }
   const row = () => page.getByRole('listitem').filter({ hasText: name })
   const edit = (area = page) => area.getByRole('button', { name: `Edit endpoint: ${name}`, exact: true })
   const heading = page.getByRole('heading', { name: endpointHeading, exact: true })
@@ -46,6 +50,7 @@ export async function verifyEndpoints({ origin, page, context, checkA11y, checkL
   await page.getByText('No capacity pools yet.').waitFor()
   await button(page, 'Create pool').press('Enter')
   await dialog.getByRole('textbox', { name: 'Pool name' }).fill(pool)
+  await advanced()
   await cap.fill('2')
   await dialog.getByRole('radio', { name: 'Enabled', exact: true }).check()
   await button(dialog, 'Create pool').click()
@@ -65,6 +70,7 @@ export async function verifyEndpoints({ origin, page, context, checkA11y, checkL
   await choose(page, 'Declared trust', 'Local route')
   stage('Endpoint browser: choose explicit keyless authentication')
   await choose(page, 'Authentication', 'No key (explicit)')
+  await advanced()
   const poolField = dialog.getByRole('combobox', { name: 'Shared capacity pool' })
   assert.equal(await poolField.inputValue(), pool)
   await choose(page, 'Shared capacity pool', 'No shared pool')
@@ -149,6 +155,7 @@ export async function verifyEndpoints({ origin, page, context, checkA11y, checkL
     await other.goto(`${origin}${route}`)
     await edit(other).click()
     const stale = other.getByRole('dialog')
+    await advanced(stale)
     await stale.getByRole('textbox', { name: 'Concurrency cap' }).fill('19')
     await page.bringToFront()
     await edit().press('Enter')
@@ -205,6 +212,7 @@ export async function verifyEndpoints({ origin, page, context, checkA11y, checkL
   assert.equal((await after()).id, first.id)
   assert.equal((await after()).auth, 'bearer')
   await edit().click()
+  await advanced()
   await cap.fill('50')
   await cap.press('Escape')
   await dialog.getByText('Discard unsaved changes to this endpoint?').waitFor()

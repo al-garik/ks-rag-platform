@@ -14,7 +14,8 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
 from ..model_adapters.operations import Operation
-from ..model_registry.gateway import AdminSession, GatewayDenied
+from ..model_registry.development_plan import inspect_plan
+from ..model_registry.gateway import AdminSession, GatewayDenied, Probe
 from ..model_registry.resolution import RevisionRef
 from ..model_registry.custody import CustodyError
 from ..model_registry.endpoints import EndpointCapacityOccupied, EndpointChanged, EndpointCredentialConflict, EndpointMissing, EndpointPoolUnavailable
@@ -344,13 +345,20 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
                 fresh = True
             return AccountResponse(identity, key, status=201, not_after=issued.expires_at,
                 read=partial(link_admin.receipt, entry, purpose=purpose, issued=issued, csrf=csrf, fresh=fresh))
-        if action in {"model-verification-read", "model-verification-prepare", "model-verification-test"}:
+        if action == "model-verification-development-plan":
+            await read_json(request, set())
+            if policy.profile != 'managed-dev':
+                return failure(404, 'not-found')
+            return AccountResponse(identity, key, fenced=True,
+                read=partial(inspect_plan, gateway=identity.model_gateway, session=AdminSession(key, csrf)))
+        if action in {"model-verification-read", "model-verification-prepare", "model-verification-test", "model-verification-reconcile", "model-verification-activate"}:
             preparing = action == "model-verification-prepare"
+            recovering = action == "model-verification-reconcile"
             testing = action == "model-verification-test"
             binding_fields = {"binding_id", "binding_version", "model_id", "model_version", "operation"}
             values = await read_json(request, {"endpoint_id", "endpoint_version"} |
-                                     ({"action_id"} if preparing or testing else set()) | ({"previous"} if preparing else set()),
-                                     optional=frozenset(binding_fields))
+                                     ({"action_id"} if preparing or testing or recovering else set()) | ({"previous"} if preparing else set()),
+                                     optional=frozenset(binding_fields | ({"probe"} if preparing or testing else set())))
             selected_fields = binding_fields.intersection(values)
             if selected_fields and selected_fields != binding_fields:
                 raise crypto.Invalid
@@ -366,31 +374,42 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
                     operation = Operation(values["operation"])
                 except ValueError:
                     raise crypto.Invalid from None
-                if operation is not Operation.CHAT:
-                    raise crypto.Invalid  # First rendered exemplar only.
+            probe = values.get('probe')
+            if probe is not None:
+                if type(probe) is not str or probe not in ({'vision', 'tool-call', 'tool-result', 'embedding-shape'} if binding else {'discover', 'tei-info'}):
+                    raise crypto.Invalid
+                probe = Probe(probe)
             session = AdminSession(key, csrf)
             selection = dict(endpoint=endpoint, binding=binding, model=model, operation=operation)
-            if preparing or testing:
+            if action == "model-verification-activate":
+                if binding is None:
+                    raise crypto.Invalid
+                receipt = await identity.model_gateway.activate_inspector(session, **selection)
+                return AccountResponse(identity, key, read=partial(verification_receipt, service=service, csrf=csrf, command=receipt))
+            if preparing or testing or recovering:
                 operation_id = account_id(values["action_id"])
                 if operation_id.version != 4:
                     raise crypto.Invalid
                 if preparing:
                     previous = account_id(values["previous"]) if values["previous"] else None
-                    receipt = await identity.model_gateway.prepare_inspector(operation_id, previous, session, **selection)
+                    receipt = await identity.model_gateway.prepare_inspector(operation_id, previous, session, probe=probe, **selection)
+                elif recovering:
+                    receipt = await identity.model_gateway.reconcile_inspector(operation_id, session, **selection)
                 else:
-                    receipt = await identity.model_gateway.run_inspector(operation_id, session, **selection)
+                    receipt = await identity.model_gateway.run_inspector(operation_id, session, probe=probe, **selection)
                 return AccountResponse(identity, key, read=partial(verification_receipt, service=service, csrf=csrf, command=receipt))
             return AccountResponse(identity, key, fenced=True,
                                    read=partial(identity.model_gateway.inspector, session=session, **selection))
         if action == "model-config-list":
-            if config_kind not in {"models", "bindings", "adapters"}:
+            if config_kind not in {"models", "bindings", "adapters", "endpoint-bindings"}:
                 raise crypto.Invalid
-            values = await read_json(request, {"after_id"}, optional=frozenset({"scope"}) if config_kind == "models" else frozenset())
-            after, scope = values["after_id"], model_id or values.get("scope")
-            if config_kind == "bindings" and not scope:
+            values = await read_json(request, {"after_id"}, optional=frozenset({"scope"}) if config_kind == "models" else frozenset({"model_id"}) if config_kind == "endpoint-bindings" else frozenset())
+            after, scope = values["after_id"], model_id or endpoint_id or values.get("scope")
+            if config_kind in {"bindings", "endpoint-bindings"} and not scope:
                 raise crypto.Invalid
             return AccountResponse(identity, key, read=partial(identity.models.list, kind=config_kind,
-                after=account_id(after) if after else None, scope=account_id(scope) if scope else None, csrf=csrf))
+                after=account_id(after) if after else None, scope=account_id(scope) if scope else None, csrf=csrf,
+                model_filter=account_id(values["model_id"]) if "model_id" in values else None))
         if action == "model-config-save":
             if config_kind not in MODEL_CONFIG_FIELDS or (config_kind == "bindings") != (model_id is not None):
                 raise crypto.Invalid
@@ -674,6 +693,21 @@ async def model_verification_test(request: Request):
     return await dispatch(request, "model-verification-test")
 
 
+@router.post("/admin/model-services/verification/reconcile")
+async def model_verification_reconcile(request: Request):
+    return await dispatch(request, "model-verification-reconcile")
+
+
+@router.post("/admin/model-services/verification/development-plan")
+async def model_verification_development_plan(request: Request):
+    return await dispatch(request, "model-verification-development-plan")
+
+
+@router.post("/admin/model-services/verification/activate")
+async def model_verification_activate(request: Request):
+    return await dispatch(request, "model-verification-activate")
+
+
 @router.post("/admin/model-services/endpoints/list")
 async def endpoint_list(request: Request):
     return await dispatch(request, "endpoints-list")
@@ -702,6 +736,11 @@ async def model_adapters_list(request: Request):
 @router.post("/admin/model-services/config/models/{model_id}/bindings/list")
 async def model_bindings_list(request: Request, model_id: str):
     return await dispatch(request, "model-config-list", config_kind="bindings", model_id=model_id)
+
+
+@router.post("/admin/model-services/config/endpoints/{endpoint_id}/bindings/list")
+async def endpoint_bindings_list(request: Request, endpoint_id: str):
+    return await dispatch(request, "model-config-list", config_kind="endpoint-bindings", endpoint_id=endpoint_id)
 
 
 @router.post("/admin/model-services/config/register", status_code=201)

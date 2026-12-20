@@ -97,7 +97,10 @@ def operation_settings(manifest, supplied, *, allow_incomplete=False):
                     raise crypto.Invalid
                 return value.model_dump()
             return (SparseCandidateSettings if allow_incomplete else SparseSpaceSettings).model_validate(supplied).model_dump()
-        return RerankSettings.model_validate(supplied).model_dump()
+        settings = RerankSettings.model_validate(supplied)
+        if manifest.id == 'tei-native-rerank' and settings.max_tokens_per_doc is not None:
+            raise ModelConfigConflict('binding-incompatible')
+        return settings.model_dump()
     except ValidationError:
         raise crypto.Invalid from None
 
@@ -144,12 +147,15 @@ class ModelConfiguration:
         self.entry = entry
         self.identity = entry.identity
 
-    async def list(self, connection, _install, actor, *, kind, after, scope, csrf):
+    async def list(self, connection, _install, actor, *, kind, after, scope, csrf, model_filter=None):
         AdminUsers.require_admin(actor)
         self.identity.synchronize(actor, csrf)
         if kind == 'adapters':
             return {'adapters': [{'id': m.id, 'version': m.version, 'operation': m.operation, 'path': m.path,
                                   'auth_modes': m.auth_modes, 'features': sorted(m.features)} for m in MANIFESTS]}
+        endpoint_scope = kind == 'endpoint-bindings'
+        if endpoint_scope:
+            kind = 'bindings'
         table, _ = TABLES[kind]
         if kind == 'bindings':
             extra = ''', CAST(er.config AS text) AS endpoint_config, er.pool_id AS route_pool_id,
@@ -161,7 +167,10 @@ class ModelConfiguration:
                 JOIN model_registration_revision mr ON (mr.id, mr.version)=(m.id, m.version)
                 LEFT JOIN model_capacity_pool p ON p.id=r.pool_id
                 LEFT JOIN model_capacity_pool rp ON rp.id=er.pool_id'''
-            scope_filter = 'AND h.model_id=:scope'
+            scope_filter = 'AND r.endpoint_id=:scope' if endpoint_scope else 'AND h.model_id=:scope'
+            if endpoint_scope:
+                extra += ', m.id AS registration_id, m.version AS registration_version, mr.name AS model_name, mr.provider_model_id'
+                scope_filter += ' AND (CAST(:model_filter AS uuid) IS NULL OR m.id=:model_filter)'
         else:
             extra = ''', ARRAY(SELECT DISTINCT br.operation FROM model_binding b JOIN model_binding_revision br USING (id, version)
                 WHERE b.model_id=h.id ORDER BY br.operation) AS operations'''
@@ -171,8 +180,10 @@ class ModelConfiguration:
             SELECT r.*{extra} FROM {table} h JOIN {table}_revision r USING (id, version)
             {joins} WHERE (CAST(:after AS uuid) IS NULL OR h.id>:after) {scope_filter}
             ORDER BY h.id LIMIT :limit
-        '''), {'after': after, 'scope': scope, 'limit': PAGE_SIZE + 1})).all()
-        return {'items': [self.project(kind, row) for row in rows[:PAGE_SIZE]],
+        '''), {'after': after, 'scope': scope, 'limit': PAGE_SIZE + 1, **({'model_filter': model_filter} if endpoint_scope else {})})).all()
+        return {'items': [({**self.project(kind, row), 'model': dict(id=str(row.registration_id), version=str(row.registration_version),
+                            name=row.model_name, provider_model_id=row.provider_model_id, model_revision=row.model_revision)} if endpoint_scope else self.project(kind, row))
+                          for row in rows[:PAGE_SIZE]],
                 'next': str(rows[PAGE_SIZE-1].id) if len(rows) > PAGE_SIZE else None}
 
     @staticmethod
@@ -251,7 +262,10 @@ class ModelConfiguration:
         await connection.execute(text(f'''INSERT INTO {table}_revision (id, version, actor_id, {', '.join(columns)})
             VALUES (:id, :version, :actor, {placeholders})'''), params)
         if expected is not None:
-            await connection.execute(text(f'UPDATE {table} SET version=:version WHERE id=:id'), params)
+            change = 'version=:version, enabled=false' if kind == 'bindings' else 'version=:version'
+            await connection.execute(text(f'UPDATE {table} SET {change} WHERE id=:id'), params)
+            if kind == 'models':
+                await connection.execute(text('UPDATE model_binding SET enabled=false WHERE model_id=:id AND enabled'), params)
         return identifier
 
     @staticmethod

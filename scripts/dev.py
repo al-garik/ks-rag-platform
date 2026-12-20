@@ -690,8 +690,14 @@ def preview_custody_environment() -> dict[str, str]:
             "KS_RAG_CREDENTIAL_KEY_FILES": json.dumps({data["key_id"]: str(key_file)})}
 
 
+def preview_model_recovery() -> str | None:
+    directory = RUNTIME / "preview-model-recovery"
+    # The backend checks ownership/modes and fails closed on a required approval.
+    return str(directory) if directory.exists() else None
+
+
 def start_backend(name: str, target: tuple[str, str], profile: str | None = None, *,
-                  fixture_keys: dict[str, str] | None = None) -> dict[str, Any]:
+                  fixture_keys: dict[str, str] | None = None, fixture_recovery: str | None = None) -> dict[str, Any]:
     api_command = [
         "uv", "run", "--locked", "--directory", "backend", "uvicorn", "app.main:app",
         "--host", "127.0.0.1", "--port", str(PORTS[name]), "--reload",
@@ -700,7 +706,13 @@ def start_backend(name: str, target: tuple[str, str], profile: str | None = None
     test = name == "test_backend"
     identity = identity_environment(test)
     custody = (fixture_keys or {}) if test else preview_custody_environment() if identity else {}
-    record = start_process(name, api_command, {**postgres_environment(test, target, profile), **identity, **custody}, ROOT)
+    recovery = fixture_recovery if test else preview_model_recovery() if identity else None
+    env = {**postgres_environment(test, target, profile), **identity, **custody}
+    if recovery:
+        env['KS_RAG_GATEWAY_RECOVERY_DIR'] = recovery
+    record = start_process(name, api_command, env, ROOT)
+    if recovery and not test:
+        record['preview_model_recovery'] = recovery
     if not test and custody:
         record["preview_custody"] = custody
     record["postgres_target"] = list(target)
@@ -709,7 +721,7 @@ def start_backend(name: str, target: tuple[str, str], profile: str | None = None
 
 
 def start_app_processes(*, test: bool = False, on_start: Any = None, profile: str | None = None,
-                        fixture_keys: dict[str, str] | None = None) -> dict[str, dict[str, Any]]:
+                        fixture_keys: dict[str, str] | None = None, fixture_recovery: str | None = None) -> dict[str, dict[str, Any]]:
     backend_name = "test_backend" if test else "backend"
     frontend_name = "test_frontend" if test else "frontend"
     backend_port = PORTS[backend_name]
@@ -722,7 +734,8 @@ def start_app_processes(*, test: bool = False, on_start: Any = None, profile: st
     target = managed_postgres(TEST_PROJECT if test else DEV_PROJECT)
     records: dict[str, dict[str, Any]] = {}
     try:
-        records[backend_name] = start_backend(backend_name, target, profile, **({"fixture_keys": fixture_keys} if fixture_keys else {}))
+        fixture_options = {key: value for key, value in (('fixture_keys', fixture_keys), ('fixture_recovery', fixture_recovery)) if value}
+        records[backend_name] = start_backend(backend_name, target, profile, **fixture_options)
         if on_start:
             on_start(backend_name, records[backend_name])
         records[frontend_name] = start_process(frontend_name, frontend_command, app_environment(test), ROOT)
@@ -853,9 +866,11 @@ def dev_up(args: argparse.Namespace) -> None:
         backend = data["processes"].get("backend")
         desired_identity = identity_environment(False).get("RAG_IDENTITY_ORIGIN")
         desired_custody = preview_custody_environment() if desired_identity else {}
+        desired_recovery = preview_model_recovery() if desired_identity else None
         if (backend is None or backend.get("postgres_target") != list(target)
                 or backend.get("identity_origin") != desired_identity
-                or backend.get("preview_custody", {}) != desired_custody):
+                or backend.get("preview_custody", {}) != desired_custody
+                or backend.get("preview_model_recovery") != desired_recovery):
             print("Refreshing the owned development backend for its runtime configuration.")
             if backend is not None:
                 stop_process(backend)
@@ -1011,7 +1026,7 @@ def run_test_command(command: list[str], env: dict[str, str], lock_fd: int) -> i
 
 
 def run_test_slot(command: list[str], *, browser: bool, lock_fd: int, postgres_acceptance: bool = False,
-                  fixture_keys: dict[str, str] | None = None) -> None:
+                  fixture_keys: dict[str, str] | None = None, fixture_recovery: str | None = None) -> None:
     data = read_ledger()
     processes = data.setdefault("processes", {})
     test_names = ["test_frontend", "test_backend"]
@@ -1051,8 +1066,8 @@ def run_test_slot(command: list[str], *, browser: bool, lock_fd: int, postgres_a
             )
             if status:
                 raise LifecycleError(f"test PostgreSQL migration failed with exit status {status}")
-            started = start_app_processes(test=True, on_start=persist_test_process, profile=profile,
-                                          **({"fixture_keys": fixture_keys} if fixture_keys else {}))
+            fixture_options = {key: value for key, value in (('fixture_keys', fixture_keys), ('fixture_recovery', fixture_recovery)) if value}
+            started = start_app_processes(test=True, on_start=persist_test_process, profile=profile, **fixture_options)
         data.setdefault("projects", {})[TEST_PROJECT] = project_record(
             TEST_PROJECT, compose_snapshot(TEST_PROJECT)
         )
@@ -1062,6 +1077,8 @@ def run_test_slot(command: list[str], *, browser: bool, lock_fd: int, postgres_a
         env = {**os.environ, "KS_RAG_RUN_S012": "1" if postgres_acceptance else "0"}
         if browser:
             env = {**postgres_environment(True, target, profile), **identity_environment(True)}
+            if fixture_recovery:
+                env['KS_RAG_GATEWAY_RECOVERY_DIR'] = fixture_recovery
         status = run_test_command(command, env, lock_fd)
         if status:
             raise LifecycleError(f"test command failed with exit status {status}: {shlex.join(command)}")
@@ -1116,6 +1133,19 @@ def db_upgrade(_: argparse.Namespace) -> None:
     run(["uv", "run", "--locked", "python", "-m", "backend.app.migrate"], env=env)
 
 
+def model_recovery_operator(args: argparse.Namespace) -> None:
+    directory = preview_model_recovery()
+    backend = read_ledger().get('processes', {}).get('backend')
+    if (not directory or not backend or backend.get('preview_model_recovery') != directory
+            or not (identity_matches(backend) or reconcile_process_identity(backend))):
+        raise LifecycleError('the owned preview is not configured for local model recovery')
+    target = managed_postgres(DEV_PROJECT)
+    if backend.get('postgres_target') != list(target):
+        raise LifecycleError('the owned preview database does not match model recovery setup')
+    command = ['uv', 'run', '--locked', 'python', '-m', 'backend.app.model_registry.local_recovery', directory, str(args.operation_id)]
+    run(command, env=postgres_environment(False, target))
+
+
 def identity_operator(args: argparse.Namespace) -> None:
     if os.environ.get("RAG_IDENTITY_QUARANTINE", "0") != "0":
         raise LifecycleError("managed identity is quarantined; operator action refused")
@@ -1157,6 +1187,13 @@ def test_e2e(args: argparse.Namespace) -> None:
         command.append("--verification-only")
     if args.models_only:
         command.append("--models-only")
+    if args.verification_only:
+        with tempfile.TemporaryDirectory(prefix="ks-rag-synthetic-recovery-", dir="/tmp") as directory:
+            lock = Path(directory) / 'senders.lock'
+            with os.fdopen(os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='ascii') as file:
+                file.write(str(uuid.uuid4()))
+            run_test_slot(command, browser=True, lock_fd=args.lifecycle_fd, fixture_recovery=directory)
+        return
     if not args.endpoints_only:
         run_test_slot(command, browser=True, lock_fd=args.lifecycle_fd)
         return
@@ -1191,6 +1228,8 @@ def main() -> int:
     e2e.add_argument("--models-only", action="store_true", help="run setup and the S04.3 browser journey")
     e2e.add_argument("--pools-only", action="store_true", help="run setup and the S04.2a browser journey")
     commands.add_parser("db-upgrade")
+    recovery = commands.add_parser('model-recovery')
+    recovery.add_argument('operation_id', type=uuid.UUID)
     operator = commands.add_parser("identity").add_subparsers(dest="operation_action", required=True)
     operator.add_parser("status").add_argument("--operation")
     arm = operator.add_parser("arm")
@@ -1217,6 +1256,7 @@ def main() -> int:
         "test-s011": test_s011,
         "test-e2e": test_e2e,
         "db-upgrade": db_upgrade,
+        "model-recovery": model_recovery_operator,
         "identity": identity_operator,
     }[args.action]
     def interrupt_on_term(_signum, _frame):

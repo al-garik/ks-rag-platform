@@ -226,7 +226,7 @@ def test_forward_upgrade_and_restart_preserves_audit_and_requires_capacity_revie
     async def run():
         prior = migration_config()
         copied = tmp_path / 'prior'
-        shutil.copytree('backend/migrations', copied, ignore=shutil.ignore_patterns('011_*', '012_*', '013_*', '__pycache__'))
+        shutil.copytree('backend/migrations', copied, ignore=shutil.ignore_patterns('011_*', '012_*', '013_*', '014_*', '015_*', '016_*', '017_*', '018_*', '019_*', '020_*', '__pycache__'))
         prior.set_main_option('script_location', str(copied))
         await migrate.upgrade(target[0], prior)
         def app_for(config):

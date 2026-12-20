@@ -35,9 +35,9 @@ const bindingStatus = { configured: 'bindingNotVerified', incompatible: 'binding
   'reference-unavailable': 'bindingReferenceUnavailable', 'capacity-review': 'bindingCapacityReview',
   'embedding-settings-incomplete': 'bindingEmbeddingPending', 'embedding-version-unknown': 'modelEmbeddingVersionUnknown' } as const
 
-function BindingDetails({ binding, model, edit, loading, active, csrf, denied }: {
-  binding: Binding; model: RegisteredModel; edit: (source: HTMLElement) => void; loading: boolean
-  active: boolean; csrf: string; denied: () => void
+export function BindingDetails({ binding, model, edit, onUseDimension, guided, loading, active, snapshot, reauthenticate, denied }: {
+  binding: Binding; model: Pick<RegisteredModel, 'id' | 'version' | 'name'>; edit: (source: HTMLElement) => void; loading: boolean; guided?: boolean; onUseDimension?: (dimension: number, trigger: HTMLElement) => void
+  active: boolean; snapshot: Snapshot; reauthenticate: (password: string) => Promise<void>; denied: () => void
 }) {
   const { t, i18n } = useTranslation()
   const number = new Intl.NumberFormat(i18n.language)
@@ -48,10 +48,12 @@ function BindingDetails({ binding, model, edit, loading, active, csrf, denied }:
       <Button className="button secondary" disabled={loading} onClick={(event) => edit(event.currentTarget)}
         aria-label={t('bindingEditNamed', { operation, route: endpoint.name })}>{t('bindingEdit')}</Button>
     </div>
-    {binding.operation === 'chat' ? <Verification
-      key={`${binding.version}:${model.version}:${endpoint.version}`} selection={{ binding_id: binding.id, binding_version: binding.version,
+    {binding.state === 'configured' || binding.state === 'embedding-settings-incomplete' || binding.state === 'embedding-version-unknown' ? <Verification
+      key={`${binding.id}:${binding.version}:${model.id}:${model.version}:${endpoint.id}:${endpoint.version}`} selection={{ binding_id: binding.id, binding_version: binding.version,
         model_id: model.id, model_version: model.version, endpoint_id: endpoint.id, endpoint_version: endpoint.version, operation: binding.operation }}
-      active={active && !loading} csrf={csrf} onDenied={denied} /> : <p>{t(bindingStatus[binding.state])}</p>}
+      features={[...(binding.settings.vision === true ? ['vision'] as const : []), ...(binding.settings.tool_calls === true ? ['tool-call', 'tool-result'] as const : [])]}
+      onUseDimension={binding.operation === 'dense_embedding' && settingValue(binding, 'dimension') == null ? onUseDimension : undefined}
+      guided={guided} active={active} loading={loading} csrf={snapshot.csrf} onDenied={denied} targetName={`${model.name} · ${endpoint.name}`} fresh={snapshot.fresh} reauthenticate={reauthenticate} /> : <p>{t(bindingStatus[binding.state])}</p>}
     <Settings entries={[
       [t('bindingEndpoint'), <Link to={`/admin/model-services/endpoints?endpoint=${encodeURIComponent(endpoint.id)}`}><bdi>{endpoint.name}</bdi></Link>],
       [t('bindingEndpointCap'), number.format(endpoint.concurrency_cap)],
@@ -78,9 +80,9 @@ function BindingDetails({ binding, model, edit, loading, active, csrf, denied }:
   </article>
 }
 
-export function ModelsWorkspace({ active, snapshot, verify, change, layout, addFor, consumeAddFor }: {
-  active: boolean; snapshot: Snapshot; verify: () => Promise<void>; change: (command: ModelConfigChange) => Promise<string>;
-  layout: ReturnType<typeof useRegistryDetails>; addFor?: Binding['endpoint']; consumeAddFor: () => void
+export function ModelsWorkspace({ active, snapshot, verify, reauthenticate, change, layout }: {
+  active: boolean; snapshot: Snapshot; verify: () => Promise<void>; reauthenticate: (password: string) => Promise<void>; change: (command: ModelConfigChange) => Promise<string>;
+  layout: ReturnType<typeof useRegistryDetails>
 }) {
   const { t } = useTranslation()
   const toast = useFeedback()
@@ -116,12 +118,6 @@ export function ModelsWorkspace({ active, snapshot, verify, change, layout, addF
   const setHasDetail = layout.setHasDetail
   useEffect(() => { setHasDetail(!!model || !!offPageId) }, [model, offPageId, setHasDetail])
   useEffect(() => { if (active) heading.current?.focus({ preventScroll: true }) }, [active])
-  useEffect(() => {
-    if (!active || !addFor) return
-    editTrigger.current = null
-    setEditor({ kind: 'register', endpoint: addFor })
-    consumeAddFor()
-  }, [active, addFor, consumeAddFor])
   const denied = useCallback(() => {
     // A sibling read may have been authorized before this denial but still be in flight.
     accessReads.current.abort()
@@ -205,8 +201,9 @@ export function ModelsWorkspace({ active, snapshot, verify, change, layout, addF
         onClick={(event) => showEditor({ kind: 'bindings', model, endpoint: suggestedEndpoint }, event.currentTarget)}>{t('bindingAdd')}</Button></div>
     {loadingBindings && <p role="status">{t('linksLoading')}</p>}
     {bindingsFailed ? <Callout>{t('modelReadFailed')} <Button className="button secondary" onClick={refresh}>{t('retry')}</Button></Callout>
-      : bindingPage?.items.length ? bindingPage.items.map((binding) => <BindingDetails key={binding.id} binding={binding} model={model} active={bindingsOpen} csrf={snapshot.csrf} denied={denied}
-        loading={loading || loadingBindings} edit={(source) => showEditor({ kind: 'bindings', model, record: binding }, source)} />) : !loadingBindings && bindingPage && <p>{t('modelNoBindings')}</p>}
+      : bindingPage?.items.length ? bindingPage.items.map((binding) => <BindingDetails key={binding.id} binding={binding} model={model} active={bindingsOpen} snapshot={snapshot} reauthenticate={reauthenticate} denied={denied}
+        loading={loading || loadingBindings} onUseDimension={(dimension, source) => showEditor({ kind: 'bindings', model, record: binding, dimensionSuggestion: dimension }, source)}
+        edit={(source) => showEditor({ kind: 'bindings', model, record: binding }, source)} />) : !loadingBindings && bindingPage && <p>{t('modelNoBindings')}</p>}
     <div className="pools-controls"><Paging history={bindingCursors} next={bindingPage?.next} loading={loadingBindings} change={(next) => {
       setLoadingBindings(true); setBindings(undefined); setBindingCursors(next)
     }} /></div>

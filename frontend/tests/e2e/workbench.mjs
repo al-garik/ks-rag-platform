@@ -167,7 +167,7 @@ try {
   console.error('PASS protected deep link, non-consuming fragment, validation, setup, sign-in and current account')
 
   if (process.argv.includes('--verification-only')) {
-    await verifyCandidateWorkflow({ page, checkLayout, checkA11y, baseUrl: input.verification_base_url,
+    await verifyCandidateWorkflow({ page, checkLayout, checkA11y, baseUrl: input.verification_base_url, password: input.password,
       stage: (name) => { stage = name }, fixture: async (method) => {
         process.stdout.write(method + '\n')
         return JSON.parse((await messages.next()).value)

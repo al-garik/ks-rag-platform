@@ -21,7 +21,7 @@ export function EndpointDialog({ endpoint, initialPool, credentialStorageAvailab
 }) {
   const { t } = useTranslation()
   const [values, setValues] = useState({ name: endpoint?.name ?? '', base_url: endpoint?.base_url ?? '',
-    cap: String(endpoint?.concurrency_cap ?? ''), queue: String(endpoint?.queue_ms ?? '30000'),
+    cap: String(endpoint?.concurrency_cap ?? '1'), queue: String(endpoint?.queue_ms ?? '30000'),
     transport: String(endpoint?.transport_ms ?? '60000'), rate: String(endpoint?.rate_per_minute ?? ''),
     retries: String(endpoint?.retries ?? '0') })
   const [auth, setAuth] = useState<AuthMode | null>(endpoint?.auth ?? null)
@@ -121,7 +121,7 @@ export function EndpointDialog({ endpoint, initialPool, credentialStorageAvailab
     setErrors(invalid)
     if (Object.keys(invalid).length || !trust || !auth) {
       const name = Object.keys(invalid)[0]
-      if (['queue', 'transport', 'rate', 'retries'].includes(name)) setAdvanced(true)
+      if (['cap', 'pool', 'queue', 'transport', 'rate', 'retries'].includes(name)) setAdvanced(true)
       requestAnimationFrame(() => element.querySelector<HTMLElement>(`[name="${name}"], [data-field="${name}"] input:not([type=hidden])`)?.focus())
       return
     }
@@ -137,7 +137,7 @@ export function EndpointDialog({ endpoint, initialPool, credentialStorageAvailab
       if (!alive.current) return
       if (error.kind === 'freshness') setForcedPassword(true)
       else if (error.kind === 'endpoint-credential-conflict') setErrors({ credential: 'endpointCredentialConflict' })
-      else if (error.kind === 'endpoint-pool-unavailable') setErrors({ pool: 'endpointPoolUnavailable' })
+      else if (error.kind === 'endpoint-pool-unavailable') { setAdvanced(true); setErrors({ pool: 'endpointPoolUnavailable' }) }
       else if (error.kind === 'endpoint-custody-unavailable') attempt.setFailure({ key: 'endpointCustodyUnavailable' })
       else if (error.kind === 'invalid') attempt.setFailure({ key: 'endpointInvalidConfiguration' })
       else setTerminal(error.kind === 'endpoint-changed' ? 'endpointChanged' : error.kind === 'missing' ? 'endpointMissing'
@@ -198,7 +198,9 @@ export function EndpointDialog({ endpoint, initialPool, credentialStorageAvailab
             visibilityToggleButtonProps={{ 'aria-label': t('endpointToggleSecret') }} />}
           {credential === 'remove' && <Callout kind="notice">{t('endpointRemoveHelp')}</Callout>}
         </fieldset>}
-        <fieldset className="endpoint-fields">
+        <details open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)}>
+          <summary>{t('endpointAdvanced')}</summary>
+          <fieldset className="endpoint-fields">
           <legend className="field-label">{t('endpointLimits')}</legend>
           {field('cap', 'poolCap', 'endpointCapHelp', true)}
           <WorkbenchSelect inDialog label={t('endpointPool')} description={t('endpointPoolHelp')} error={errors.pool && t(errors.pool)}
@@ -215,14 +217,12 @@ export function EndpointDialog({ endpoint, initialPool, credentialStorageAvailab
               if (poolPage?.next) { setPoolHistory([...poolHistory, poolPage.next]); setPoolPage(undefined) }
             }}>{t('endpointMorePools')}</Button>
           </div>}
-          <details open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)}>
-            <summary>{t('endpointAdvanced')}</summary>
             <div className="endpoint-field-grid">
             {field('queue', 'endpointQueue', 'endpointQueueHelp', true)}{field('transport', 'endpointTransport', 'endpointTransportHelp', true)}
             {field('rate', 'endpointRate', 'endpointRateHelp', true)}{field('retries', 'endpointRetries', 'endpointRetriesHelp', true)}
             </div>
-          </details>
-        </fieldset>
+          </fieldset>
+        </details>
         {needsPassword && !terminal && <PasswordInput name="password" label={t('endpointWorkbenchPassword')} description={t('endpointFreshHelp')}
           size={fieldSize} classNames={passwordClasses} required readOnly={locked} autoComplete="current-password"
           visibilityToggleFocusable visibilityToggleButtonProps={{ 'aria-label': t('toggleCurrentPassword') }} />}

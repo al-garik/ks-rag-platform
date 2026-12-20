@@ -52,9 +52,9 @@ test('identity ingress allows only exact profile and admin route shapes and sing
   const verification = '/api/identity/admin/model-services/verification'
   const id = '12345678-1234-1234-1234-123456789abc'
   const bindings = `${config}/models/${id}/bindings`
-  const configRoutes = [`${config}/adapters/list`, `${bindings}/list`, bindings, `${bindings}/${id}`,
+  const configRoutes = [`${config}/endpoints/${id}/bindings/list`, `${config}/adapters/list`, `${bindings}/list`, bindings, `${bindings}/${id}`,
     `${config}/register`, `${config}/models/list`, `${config}/models/${id}`]
-  for (const route of [`${verification}/read`, `${verification}/prepare`, `${verification}/test`, ...configRoutes, endpoints, `${endpoints}/list`, endpoint, pools, `${pools}/list`, pool, profile, admin, detail, ...links, "/api/identity/admin/recovery/targets"]) {
+  for (const route of [`${verification}/read`, `${verification}/prepare`, `${verification}/test`, `${verification}/reconcile`, `${verification}/activate`, `${verification}/development-plan`, ...configRoutes, endpoints, `${endpoints}/list`, endpoint, pools, `${pools}/list`, pool, profile, admin, detail, ...links, "/api/identity/admin/recovery/targets"]) {
     assert.equal(result(route), 'forwarded')
     assert.equal(result(`${route}?do-not-forward=1`), 403)
     assert.equal(result(route, ['Cookie', 'one=synthetic', 'cookie', 'two=synthetic']), 403)

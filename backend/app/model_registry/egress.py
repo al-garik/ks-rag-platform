@@ -21,7 +21,7 @@ from pydantic import SecretStr
 
 from ..identity.crypto import Invalid
 from ..model_adapters import MANIFESTS, AdapterError, ApprovedAttempt, Failure
-from ..model_adapters.adapters import OPENAI_MODEL_LIST
+from ..model_adapters.adapters import CONTROL_MANIFESTS
 from ..model_adapters.wire import BODY_BYTES, REQUEST_BYTES, STREAM_BYTES, AuthMode
 from . import custody
 from .endpoints import base_prefix
@@ -156,7 +156,7 @@ class EgressConnector:
         except Invalid:
             canonical = None
         control = type(pin) is ControlPlanePin
-        manifests = (OPENAI_MODEL_LIST,) if control else MANIFESTS
+        manifests = CONTROL_MANIFESTS if control else MANIFESTS
         method = "GET" if control else "POST"
         manifest = next((entry for entry in manifests if
                          (entry.id, entry.version, entry.path, entry.operation) ==
@@ -164,6 +164,7 @@ class EgressConnector:
         if (approval is None or approval.audience != audience or not approval.networks
                 or not isinstance(traffic, Traffic) or not callable(authorize)
                 or (control and before_send is None)
+                or (control and pin.operation == "tei-info" and config.trust != "local")
                 or canonical != config.base_url or manifest is None or config.auth not in manifest.auth_modes
                 or type(config.transport_ms) is not int or not 1 <= config.transport_ms <= 900_000
                 or not forwarding_allowed(config.trust, approval.forwarding, traffic)):

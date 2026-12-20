@@ -201,6 +201,8 @@ class EndpointRegistry:
                 '''), {**params, 'credential': credential})
                 if previous is not None:
                     await connection.execute(text('UPDATE model_endpoint SET version=:version WHERE id=:id'), params)
+                    await connection.execute(text('''UPDATE model_binding b SET enabled=false FROM model_binding_revision r
+                        WHERE b.enabled AND b.id=r.id AND b.version=r.version AND r.endpoint_id=:id'''), params)
         return identifier
 
     async def change_credential(self, connection, identifier, version, previous, config, action, secret):

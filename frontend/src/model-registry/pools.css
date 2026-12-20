@@ -41,3 +41,13 @@
 
 .registry-verification { margin-block: 8px; overflow-wrap: anywhere; }
 .registry-verification-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.registry-discovered-models { display: grid; align-items: start; gap: var(--sp-2); margin-block: var(--sp-3); }
+.registry-discovered-models .button { justify-self: start; }
+
+.endpoint-model-work { border-block: 1px solid var(--border); margin-block: var(--sp-3); padding-block: var(--sp-3); }
+.endpoint-binding-choices { padding: 0; list-style: none; display: grid; gap: var(--sp-1); }
+.endpoint-binding-choices .button { max-inline-size: 100%; block-size: auto; min-block-size: 36px; }
+.endpoint-binding-choices .mantine-Button-label { white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.registry-feature-checks { border: 0; padding: 0; margin: var(--sp-3) 0; min-inline-size: 0; }
+.registry-feature-checks legend { font-weight: 600; }

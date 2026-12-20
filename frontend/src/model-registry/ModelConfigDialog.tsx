@@ -4,7 +4,7 @@ import { Link, useBeforeUnload, useBlocker } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAttempt } from '../identity/Entry'
 import { identity, IdentityError, modelOperations, type Binding, type BindingValues, type Endpoint, type ModelAdapter,
-  type ModelConfigChange, type PoolCursor, type RegisteredModel, type Snapshot } from '../identity/api'
+  type ModelConfigChange, type PoolCursor, type RegisteredModel, type Snapshot, type TeiInspection } from '../identity/api'
 import { fieldSize, textClasses, WorkbenchSelect } from '../shared/controls'
 import type { Message } from '../shared/locale'
 import { WorkbenchDialog } from '../shared/overlays'
@@ -12,9 +12,9 @@ import { Callout } from '../shared/ui'
 import { adapterLabels, operationLabels, parseSettings, settingDraft, settingsFields } from './ModelSettings'
 import './endpoints.css'
 
-export type ModelEditor = { kind: 'models'; record: RegisteredModel }
-  | { kind: 'register'; record?: never; endpoint?: Binding['endpoint'] }
-  | { kind: 'bindings'; model: RegisteredModel; record?: Binding; endpoint?: Binding['endpoint'] }
+export type ModelEditor = { kind: 'models'; record: RegisteredModel; revisionSuggestion?: string }
+  | { kind: 'register'; record?: never; endpoint?: Binding['endpoint']; providerId?: string; keepEndpoint?: boolean; inspection?: TeiInspection }
+  | { kind: 'bindings'; model: Pick<RegisteredModel, 'id' | 'version' | 'name' | 'model_revision'>; record?: Binding; endpoint?: Binding['endpoint']; adapterSuggestion?: string; dimensionSuggestion?: number }
 
 type Choice = { id: string; name: string }
 type ReadChoices<T, C> = (at: C | undefined, signal: AbortSignal) => Promise<{ items: T[]; next: C | null }>
@@ -75,19 +75,33 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
   const model = kind === 'models' ? editor.record : undefined
   const binding = kind === 'bindings' ? editor.record : undefined
   const target = kind === 'bindings' ? editor.model.name : model?.name
-  const [name, setName] = useState(model?.name ?? '')
-  const [provider, setProvider] = useState(model?.provider_model_id ?? '')
-  const [modelRevision, setModelRevision] = useState(model?.model_revision ?? '')
+  const suggestion = kind === 'register' ? editor.providerId : undefined
+  const suggestedName = suggestion && Array.from(suggestion).length <= 128 && Array.from(suggestion.normalize('NFC')).length <= 128 ? suggestion : ''
+  const [name, setName] = useState(model?.name ?? suggestedName)
+  const [provider, setProvider] = useState(model?.provider_model_id ?? suggestion ?? '')
+  const report = kind === 'register' ? editor.inspection : undefined
+  const [modelRevision, setModelRevision] = useState(model?.model_revision ?? (kind === 'models' ? editor.revisionSuggestion : report?.model_revision) ?? '')
   const [pool, setPool] = useState<(NonNullable<Endpoint['pool']> & { concurrency_cap?: number }) | null>(binding?.pool ?? null)
   const [capacityOpen, setCapacityOpen] = useState(!!binding?.pool || binding?.state === 'capacity-review')
   const [route, setRoute] = useState<Binding['endpoint'] | null>(binding?.endpoint ?? (kind === 'models' ? null : editor.endpoint ?? null))
-  const [operation, setOperation] = useState(binding?.operation ?? 'chat')
-  const [adapterKey, setAdapterKey] = useState(binding ? `${binding.adapter_id}@${binding.adapter_version}` : '')
+  const [operation, setOperation] = useState(binding?.operation ?? report?.operation ?? 'chat')
+  const [adapterKey, setAdapterKey] = useState(kind === 'bindings' && editor.adapterSuggestion ? editor.adapterSuggestion : binding ? `${binding.adapter_id}@${binding.adapter_version}`
+    : report?.operation === 'rerank' ? 'tei-native-rerank@1' : report?.operation === 'learned_sparse_embedding' ? 'tei-embed-sparse@1' : '')
   const [adapters, setAdapters] = useState<ModelAdapter[]>()
   const [catalogFailed, setCatalogFailed] = useState(false)
   const [catalogRetry, setCatalogRetry] = useState(0)
-  const [settings, setSettings] = useState(() => settingDraft(operation, binding))
-  const [dirty, setDirty] = useState(false)
+  const [settings, setSettings] = useState(() => {
+    const draft = settingDraft(operation, binding)
+    if (kind === 'bindings' && editor.dimensionSuggestion && operation === 'dense_embedding' && draft.dimension === '')
+      draft.dimension = String(editor.dimensionSuggestion)
+    return draft
+  })
+  const nameFromSuggestion = useRef(!!suggestedName && kind === 'register')
+  const revisionFromReport = useRef(kind === 'models' ? !!editor.revisionSuggestion && !model?.model_revision : !!report?.model_revision)
+  const dimensionFromSample = useRef(kind === 'bindings' && !!editor.dimensionSuggestion && binding?.settings.space !== undefined
+    && typeof binding.settings.space === 'object' && binding.settings.space?.dimension == null)
+  const adapterFromReport = useRef(kind === 'bindings' && !!editor.adapterSuggestion)
+  const [dirty, setDirty] = useState(kind === 'models' && !!editor.revisionSuggestion || kind === 'bindings' && (!!editor.adapterSuggestion || !!editor.dimensionSuggestion))
   const [discard, setDiscard] = useState(false)
   const [errors, setErrors] = useState<Record<string, Message>>({})
   const [terminal, setTerminal] = useState<Message>()
@@ -130,7 +144,17 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
   const recommendation = !adapterKey && protocolChoices.length === 1 ? protocolChoices[0] : undefined
   const adapter = protocolChoices.find((item) => keyOf(item) === adapterKey) ?? recommendation
   const mark = (field: string) => { setDirty(true); setErrors((state) => ({ ...state, [field]: undefined } as Record<string, Message>)); attempt.setFailure(undefined) }
-  const edit = (field: string, value: string | boolean) => { mark(field); setSettings((state) => ({ ...state, [field]: value })) }
+  const edit = (field: string, value: string | boolean) => { if (['dimension', 'query_prefix', 'send_dimensions'].includes(field)) {
+    if (field !== 'dimension' && dimensionFromSample.current) setSettings((state) => ({ ...state, dimension: '' }))
+    dimensionFromSample.current = false
+  }; mark(field); setSettings((state) => ({ ...state, [field]: value })) }
+  function clearInferredRouteValues() {
+    if (dimensionFromSample.current) { setSettings((state) => ({ ...state, dimension: '' })); dimensionFromSample.current = false }
+    if (adapterFromReport.current) { setAdapterKey(''); adapterFromReport.current = false }
+  }
+  function clearInferredRevision() {
+    if (revisionFromReport.current) { setModelRevision(''); revisionFromReport.current = false }
+  }
   const finishLabel = kind === 'register' ? 'modelCreate' : 'bindingAdd'
   const title = record ? kind === 'models' ? 'modelEdit' : 'bindingEdit' : finishLabel
   const embedding = operation === 'dense_embedding' || operation === 'learned_sparse_embedding'
@@ -177,6 +201,7 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
       if (pool && !pool.enabled) fields.pool = 'modelPoolUnavailable'
       if (!adapter) fields.adapter = 'bindingChooseAdapter'
       const values = parseSettings(operation, settings, fields)
+      if (adapter?.id === 'tei-native-rerank' && settings.max_tokens_per_doc) fields.max_tokens_per_doc = 'bindingNativeRerankNoDocLimit'
       if (adapter && route) {
         const connection: BindingValues = { endpoint_id: route.id, pool_id: pool?.id ?? '', operation,
           adapter_id: adapter.id, adapter_version: adapter.version, path: adapter.path, settings: values }
@@ -216,9 +241,9 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
         <p className="pool-reference">{t('modelSaveOnly')}</p>
         {kind !== 'models' && <>
           <ReferenceSelect<Binding['endpoint'], string> label="bindingEndpoint" selected={route} select={(value) => {
-            mark('endpoint'); setRoute(value)
+            mark('endpoint'); clearInferredRouteValues(); clearInferredRevision(); setRoute(value)
             if (!binding) setAdapterKey('')
-          }} read={readRefs.endpoint} caption={(value) => value.base_url} autofocus={!route} disabled={locked}
+          }} read={readRefs.endpoint} caption={(value) => value.base_url} autofocus={!route} disabled={locked || kind === 'register' && editor.keepEndpoint === true}
             emptyHint={<p className="field-description">{t('modelNoEligibleEndpoint')} <Link to="/admin/model-services/endpoints">{t('endpoints')}</Link></p>}
             eligible={(value) => value.pool?.enabled !== false} error={errors.endpoint && t(errors.endpoint)} denied={denied} />
           {kind === 'register' && !route && <p className="field-description">{t('modelChooseEndpointFirst')}</p>}
@@ -226,26 +251,28 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
         {(kind === 'models' || kind === 'register' && route) && <>
           <TextInput name="provider_model_id" label={t('modelExactId')} description={t('modelExactIdHelp')} classNames={textClasses} size={fieldSize}
             value={provider} disabled={locked} required data-autofocus={kind === 'models' || kind === 'register' && !!editor.endpoint ? true : undefined}
-            error={errors.provider && t(errors.provider)} onChange={(event) => { mark('provider'); setProvider(event.currentTarget.value) }} />
+            error={errors.provider && t(errors.provider)} onChange={(event) => { mark('provider'); clearInferredRevision()
+              if (nameFromSuggestion.current) { setName(''); nameFromSuggestion.current = false }
+              setProvider(event.currentTarget.value) }} />
           <TextInput name="name" label={t('modelName')} description={kind === 'register' ? t('modelNameDefault') : undefined}
             classNames={textClasses} size={fieldSize} value={name} placeholder={kind === 'register' ? provider : undefined} disabled={locked} required={kind === 'models'}
-            error={errors.name && t(errors.name)} onChange={(event) => { mark('name'); setName(event.currentTarget.value) }} />
+            error={errors.name && t(errors.name)} onChange={(event) => { mark('name'); nameFromSuggestion.current = false; setName(event.currentTarget.value) }} />
           {kind === 'models' && showVersion && <TextInput name="model_revision" label={t('modelSemanticRevision')} description={t('modelSemanticRevisionHelp')}
             classNames={textClasses} size={fieldSize} value={modelRevision} disabled={locked}
-            error={errors.revision && t(errors.revision)} onChange={(event) => { mark('revision'); setModelRevision(event.currentTarget.value) }} />}
+            error={errors.revision && t(errors.revision)} onChange={(event) => { mark('revision'); revisionFromReport.current = false; setModelRevision(event.currentTarget.value) }} />}
         </>}
         {kind !== 'models' && route && <>
           <WorkbenchSelect inDialog required label={t('bindingOperation')} value={operation} disabled={locked}
             data={modelOperations.map((value) => ({ value, label: t(operationLabels[value]) }))}
             onChange={(value) => {
               const next = modelOperations.find((op) => op === value)
-              if (next && next !== operation) { mark('operation'); setErrors({}); setOperation(next); setAdapterKey(''); setSettings(settingDraft(next, binding)) }
+              if (next && next !== operation) { mark('operation'); clearInferredRouteValues(); clearInferredRevision(); setErrors({}); setOperation(next); setAdapterKey(''); setSettings(settingDraft(next, binding)) }
             }} />
           <fieldset className="endpoint-fields"><legend>{t('bindingProtocol')}</legend>
             <WorkbenchSelect inDialog required label={t('bindingAdapter')} value={adapter ? keyOf(adapter) : null} disabled={locked || !adapters}
               placeholder={t(adapters ? 'modelChoose' : 'linksLoading')} error={errors.adapter && t(errors.adapter)}
               data={protocolChoices.map((a) => ({ value: keyOf(a), label: `${adapterLabels[a.id] ?? a.id} · v${a.version}` }))}
-              onChange={(value) => { mark('adapter'); setAdapterKey(value ?? '') }} />
+              onChange={(value) => { mark('adapter'); clearInferredRouteValues(); setAdapterKey(value ?? '') }} />
             {catalogFailed && <div className="pools-controls"><span role="alert">{t('modelChoicesFailed')}</span>
               <Button className="button secondary" disabled={locked} type="button" onClick={() => { setCatalogFailed(false); setCatalogRetry(catalogRetry + 1) }}>{t('retry')}</Button></div>}
             {adapters && !protocolChoices.length && <Callout>{t('bindingIncompatible')}</Callout>}
@@ -262,7 +289,7 @@ export function ModelConfigDialog({ editor, snapshot, change, close, complete, d
               <details className="registry-technical" data-embedding-settings><summary>{t('bindingEmbeddingAdvanced')}</summary>
             {kind === 'register' && showVersion && <TextInput name="model_revision" label={t('modelSemanticRevision')} description={t('modelSemanticRevisionHelp')}
               classNames={textClasses} size={fieldSize} value={modelRevision} disabled={locked}
-              error={errors.revision && t(errors.revision)} onChange={(event) => { mark('revision'); setModelRevision(event.currentTarget.value) }} />}
+              error={errors.revision && t(errors.revision)} onChange={(event) => { mark('revision'); revisionFromReport.current = false; setModelRevision(event.currentTarget.value) }} />}
             {kind === 'bindings' && embedding && !editor.model.model_revision && <p className="field-description">{t('modelEmbeddingVersionUnknown')}</p>}
                 {settingsGrid}
               </details>

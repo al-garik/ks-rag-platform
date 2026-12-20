@@ -18,6 +18,7 @@ from .identity.transport import load_identity_settings
 from .model_registry.custody import OperatorKeys
 from .model_registry.endpoints import EndpointRegistry
 from .model_registry.gateway import ModelGateway
+from .model_registry.local_recovery import LocalRecovery
 from .model_registry.models import ModelConfiguration
 from .model_registry.pools import ModelRegistry
 from .postgres import PostgresConfigurationError, dispose, load_managed_postgres, transaction
@@ -49,7 +50,7 @@ def create_app(*, settings_loader=load_managed_postgres, config_loader=migration
                 app.state.identity = SimpleNamespace(policy=policy, service=service, entry=entry, admin=AdminUsers(entry),
                                                      teams=AdminTeams(entry), registry=ModelRegistry(entry),
                                                      endpoints=EndpointRegistry(entry, keys),
-                                                     model_gateway=ModelGateway(entry, keys),
+                                                     model_gateway=ModelGateway(entry, keys, local_recovery=LocalRecovery.from_environment()),
                                                      models=ModelConfiguration(entry), inflight=0)
             except (Unavailable, OSError):
                 logging.getLogger(__name__).info("identity unavailable: profile or runtime not enabled")

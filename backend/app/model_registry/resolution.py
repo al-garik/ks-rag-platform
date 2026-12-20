@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from pydantic import Field, ValidationError
@@ -11,12 +12,12 @@ from sqlalchemy import text
 from ..identity import crypto
 from ..identity.entry import AccountEntry
 from ..identity.service import Denied
-from ..model_adapters.adapters import OPENAI_MODEL_LIST
+from ..model_adapters.adapters import OPENAI_MODEL_LIST, TEI_INFO
 from ..model_adapters.operations import ContractValue, DenseSpace, Operation, SparseSpace
 from .custody import CredentialRef
 from .endpoints import EndpointConfig
 from .models import (
-    EMBEDDINGS, ChatSettings, ModelConfigConflict, RerankSettings, compatible, exact_identity, manifest_for, operation_settings,
+    EMBEDDINGS, ChatSettings, DenseCandidateSettings, ModelConfigConflict, SparseCandidateSettings, RerankSettings, compatible, exact_identity, manifest_for, operation_settings,
 )
 
 
@@ -35,6 +36,7 @@ class Rejection(StrEnum):
     INCOMPATIBLE = 'adapter-endpoint-incompatible'
     CREDENTIAL_UNAVAILABLE = 'credential-unavailable'
     EMBEDDING_VERSION_UNKNOWN = 'embedding-version-unknown'
+    TEI_PREFIX_UNSUPPORTED = 'tei-prefix-unsupported'
     INVALID_SETTINGS = 'invalid-saved-settings'
     INVALID_OVERRIDE = 'invalid-override'
     DISABLED = 'binding-not-enabled'
@@ -84,7 +86,7 @@ class EndpointPin(ContractValue):
 
 
 class ControlPlanePin(EndpointPin):
-    operation: Literal["openai-model-list"] = "openai-model-list"
+    operation: Literal["openai-model-list", "tei-info"] = "openai-model-list"
 
 
 class BindingPin(EndpointPin):
@@ -94,6 +96,12 @@ class BindingPin(EndpointPin):
     provider_model_id: str
     model_revision: str | None
     settings: ChatSettings | DenseEffectiveSettings | SparseSpace | RerankSettings
+
+
+class EmbeddingInspectionPin(BindingPin):
+    # Distinct diagnostic pin: never returned by ordinary resolution.
+    operation: Literal[Operation.DENSE, Operation.SPARSE]
+    settings: DenseCandidateSettings | SparseCandidateSettings
 
 
 # READ COMMITTED gives this entire statement one MVCC snapshot. Keep all current
@@ -182,7 +190,7 @@ def _revision(identity, version):
     return RevisionRef(id=UUID(bytes=identity.bytes), version=version)
 
 
-def _pin(row, operation, overrides, candidate):
+def _pin(row, operation, overrides, candidate, *, inspect_embedding=False):
     if row is None:
         raise ResolutionRejected(Rejection.MISSING)
     if candidate is not None and (
@@ -217,13 +225,20 @@ def _pin(row, operation, overrides, candidate):
             raise ResolutionRejected(Rejection.UNVERIFIED)
     elif row.enabled:
         raise ResolutionRejected(Rejection.ALREADY_ENABLED)
-    if operation in EMBEDDINGS and row.model_revision is None:
+    if inspect_embedding and (candidate is None or operation not in EMBEDDINGS or config.trust != 'local'):
+        raise ResolutionRejected(Rejection.INCOMPATIBLE)
+    if not inspect_embedding and operation in EMBEDDINGS and row.model_revision is None:
         raise ResolutionRejected(Rejection.EMBEDDING_VERSION_UNKNOWN)
     try:
         provider_model_id = exact_identity(row.provider_model_id)
         model_revision = exact_identity(row.model_revision, optional=True)
-        settings = _settings(manifest, row.settings, model_revision, overrides)
-        return BindingPin(binding=_revision(row.binding_id, row.binding_version),
+        pin_type = EmbeddingInspectionPin if inspect_embedding else BindingPin
+        if inspect_embedding:
+            settings_type = DenseCandidateSettings if operation is Operation.DENSE else SparseCandidateSettings
+            settings = settings_type.model_validate(operation_settings(manifest, row.settings, allow_incomplete=True))
+        else:
+            settings = _settings(manifest, row.settings, model_revision, overrides)
+        return pin_type(binding=_revision(row.binding_id, row.binding_version),
                           model=_revision(row.model_id, row.model_version), endpoint=endpoint,
                           pool_ids=tuple(pools), credential=credential, operation=operation,
                           adapter=AdapterRef(id=manifest.id, version=manifest.version, path=manifest.path),
@@ -238,13 +253,13 @@ class BindingResolver:
         self.entry = entry
 
     @staticmethod
-    async def candidate_pin(connection, binding_id, operation, candidate):
+    async def candidate_pin(connection, binding_id, operation, candidate, *, inspect_embedding=False):
         """Use only inside a transaction already holding current admin authority."""
         row = (await connection.execute(_CURRENT, {'binding_id': binding_id})).one_or_none()
-        return _pin(row, operation, None, candidate)
+        return _pin(row, operation, None, candidate, inspect_embedding=inspect_embedding)
 
     @staticmethod
-    async def control_plane_pin(connection, selection: RevisionRef):
+    async def control_plane_pin(connection, selection: RevisionRef, *, tei=False):
         """Explicit versioned endpoint selection; no binding or binding pool applies."""
         row = (await connection.execute(_CURRENT_ENDPOINT, {'endpoint_id': selection.id})).one_or_none()
         if row is None:
@@ -257,9 +272,13 @@ class BindingResolver:
             raise ResolutionRejected(Rejection.QUARANTINED)
         if row.route_pool_id is not None and row.route_pool_enabled is not True:
             raise ResolutionRejected(Rejection.POOL_DISABLED)
-        manifest = OPENAI_MODEL_LIST
+        manifest = TEI_INFO if tei else OPENAI_MODEL_LIST
+        if tei and row.config.get('trust') != 'local':
+            raise ResolutionRejected(Rejection.INCOMPATIBLE)
+        if tei and urlsplit(row.config.get('base_url', '')).path.endswith('/v1'):
+            raise ResolutionRejected(Rejection.TEI_PREFIX_UNSUPPORTED)
         endpoint, config, credential = _connection(row, manifest)
-        return ControlPlanePin(endpoint=endpoint, connection=config, credential=credential,
+        return ControlPlanePin(endpoint=endpoint, connection=config, credential=credential, operation=manifest.operation,
                                pool_ids=(UUID(bytes=row.route_pool_id.bytes),) if row.route_pool_id else (),
                                adapter=AdapterRef(id=manifest.id, version=manifest.version, path=manifest.path))
 

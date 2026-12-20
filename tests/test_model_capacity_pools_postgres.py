@@ -43,7 +43,7 @@ def test_upgrade_from_accepted_head_preserves_identity_and_pool_state_survives_r
     async def run():
         old = migration_config()
         scripts = tmp_path / 'prior-migrations'
-        shutil.copytree('backend/migrations', scripts, ignore=shutil.ignore_patterns('008_*', '009_*', '010_*', '011_*', '012_*', '013_*', '__pycache__'))
+        shutil.copytree('backend/migrations', scripts, ignore=shutil.ignore_patterns('008_*', '009_*', '010_*', '011_*', '012_*', '013_*', '014_*', '015_*', '016_*', '017_*', '018_*', '019_*', '020_*', '__pycache__'))
         old.set_main_option('script_location', str(scripts))
         await migrate.upgrade(target[0], old)
         app = create_app(settings_loader=lambda: target[0], config_loader=lambda: old,
@@ -55,7 +55,7 @@ def test_upgrade_from_accepted_head_preserves_identity_and_pool_state_survives_r
             actor, csrf = await sign_in(admin)
             cookie = admin.cookies[COOKIE]
         async with rig(target) as (service, admin, _):
-            assert await sql(service, 'SELECT version_num FROM alembic_version') == [('s045c_model_gateway',)]
+            assert await sql(service, 'SELECT version_num FROM alembic_version') == [('s045d_resource_capacity',)]
             assert (await service.operator_status())[0] == installation
             admin.cookies.set(COOKIE, cookie, domain='127.0.0.1')
             assert (await admin.get(PREFIX + '/account')).json()['session']['csrf'] == csrf
