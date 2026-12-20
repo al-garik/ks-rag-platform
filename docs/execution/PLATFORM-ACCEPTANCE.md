@@ -1,5 +1,7 @@
 # Implementation acceptance — identity, administration and execution
 
+**S04-R acceptance override:** [recovery plan](S04-R-RECOVERY-PLAN.md) replaces old S04 gates and strict uncertain-send criteria. Live authorized endpoints must be exercised during implementation, not deferred to final acceptance. Historical S01–S04 evidence remains; R0 reconciles dependent S05/S06 gates without activating them.
+
 These are technical contracts and acceptance criteria for tasks in the [ordered roadmap](../12-ROADMAP.md). Read only the applicable section. The roadmap alone owns sequencing. [Engineering workflow](../14-DELIVERY-WORKFLOW.md) owns activation and integration; [research and acceptance](../11-RESEARCH-ACCEPTANCE.md) supplies additional required cases. Exact commands and expected results are recorded before the corresponding task. Actual independent review and fail-closed exposure remain mandatory. No untested consumer passes on a primitive proof.
 
 ## S01.1 — PostgreSQL data access and migration tooling decision

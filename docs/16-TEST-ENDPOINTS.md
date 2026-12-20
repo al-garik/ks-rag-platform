@@ -1,5 +1,7 @@
 # Runtime model endpoints: development bootstrap and persistent registry
 
+**Owner authorization for S04-R:** use the three already registered VPN-local LiteLLM models and three direct TEI services (dense, SPLADE, rerank) in the existing preview database throughout R0–R5. Synthetic payloads only; no cloud or private corpus. No separate approval for routine authorized calls. Preserve configuration; ask owner to re-enter only if migration demonstrably impossible and before destructive changes. Candidate connection/discovery must work before save under the same authorization/egress policy. No manual recovery or exact-revision approval workflow. [S04-R](execution/S04-R-RECOVERY-PLAN.md) supersedes conflicting old test sequencing below.
+
 This is distinct from the Codex engineering provider. The project does not assume that the engineering LiteLLM endpoint, credentials, subscription or aliases can serve the product. The owner supplies authorized product test endpoints for LLM/chat, dense embeddings, learned sparse embeddings and rerank for the required initial retrieval scope, plus optional tools. Do not discover private hosts or send test data without authorization. Existing user-configured LiteLLM endpoints are supported via their exposed, verified API contracts just like other endpoints. LiteLLM is not a product dependency or bundled service; neither development nor installation of this product requires LiteLLM software, SDK, proxy, router, container or user deployment.
 
 ## Before the application exists

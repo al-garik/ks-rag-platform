@@ -1,5 +1,7 @@
 # Frontend architecture — real SPA workbench
 
+**S04-R:** retain React/Vite/Mantine baseline; investigate actual misuse of components and layout rather than repeating library comparisons. Use maintained primitives and reusable compositions, central tokens and a live catalogue. Task-specific shell/layouts replace mandatory IDE regions. [New UI standard](../13-UI-STANDARD.md) and [S04-R](../execution/S04-R-RECOVERY-PLAN.md) govern; R0 reconciles remaining conflicting details.
+
 Authority: [interaction design](../09-UX.md), [visual standard](../13-UI-STANDARD.md), [Workbench patterns](WORKBENCH-PATTERNS.md), [UI acceptance](../execution/UI-ACCEPTANCE.md), [boards](README.md) and [foundation](../../FOUNDATION.md). Implement the shared foundation in the real application with present consumers; extend it as later tasks justify. Do not prebuild future features.
 
 ## Stack and boundaries

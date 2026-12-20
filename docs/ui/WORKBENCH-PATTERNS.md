@@ -1,5 +1,7 @@
 # Workbench spatial and interaction contract
 
+**S04-R correction:** regions below are optional composition patterns, not required chrome. Standard pages, master-detail, editor, dashboard and focused workspaces are equally valid. No empty panels or forced activity rail/explorer/status console. Use the [new visual standard](../13-UI-STANDARD.md) and [recovery plan](../execution/S04-R-RECOVERY-PLAN.md); R0 reconciles older conflicting rules.
+
 Normative behavior under D53; [visual defaults](../13-UI-STANDARD.md), [technical ownership](FRONTEND-ARCHITECTURE.md), [acceptance](../execution/UI-ACCEPTANCE.md). Inspired by [VS Code workbench](https://code.visualstudio.com/docs/editing/getting-started/userinterface) and [custom layout](https://code.visualstudio.com/docs/configure/custom-layout), not its file/code model. The purpose is to let people arrange useful work, not to imitate an IDE mechanically.
 
 ## Regions and ownership

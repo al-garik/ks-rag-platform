@@ -1,3 +1,7 @@
+# S04-R0 — Active: audit, live baseline and design contract
+
+Only [S04-R0](S04-R-RECOVERY-PLAN.md#r0--audit-live-baseline-and-design-contract) is active. S04.5d is stopped, not accepted; S04.6 and later are frozen. The following records are historical, not instructions to resume. Owner authorization and recovery requirements are in the S04-R plan.
+
 # S04.5d — Endpoint workflow corrected; live recheck and owner review pending
 
 The owner accepted the current controlled Endpoint-to-chat checkpoint and the save-without-embedding-internals correction as the baseline, requested the remaining UI flow changes, and authorized committing and pushing this checkpoint. **S04.5d is not complete.** Resume S04.5d only using the [continuation prompt](S04.5d-CONTINUATION.md), the [execution record](S04.5d-ADMIN-VERIFICATION.md), and the [registry contract](S04-REGISTRY-CONTRACT.md#s045d--real-administrator-verification-first-live-vertical). Do not start S04.6a.

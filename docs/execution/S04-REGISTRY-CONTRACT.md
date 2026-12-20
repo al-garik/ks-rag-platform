@@ -1,3 +1,7 @@
+# S04 registry contract — historical baseline pending R0 reconciliation
+
+The active contract is [S04-R](S04-R-RECOVERY-PLAN.md) and [model admission](../07-EXECUTION.md#model-admission-by-endpoint-and-shared-pool). Old task ordering, mandatory caps, saved-only probes, exact-revision approval/activation and manual uncertain-send recovery below are superseded. Preserve useful registry/credential/security semantics; R0 rewrites this contract against chosen managed client integration before R1. Do not execute old tasks.
+
 # S04 — Verified model services: configuration, adapters and admitted administration
 
 This contract decomposes D11/D29/D35/D36/D37/D40 and the [roadmap](../12-ROADMAP.md). S03 is complete; activate only the next task in CURRENT. Preserve accepted PostgreSQL/identity, explicit migrations, current authority, audit, Workbench and managed lifecycle. The target is a **real working model service**, not a configuration UI followed much later by a first model call. No private corpus. Use synthetic fixtures; real owner-supplied endpoints are opt-in and only through the permanent admitted Gateway after R14/R09 and Principal review.

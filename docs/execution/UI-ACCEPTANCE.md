@@ -1,5 +1,7 @@
 # Workbench UI acceptance
 
+**S04-R:** all existing screens are in redesign scope, including historically accepted screens. Review actual rendered interactive prototypes and integrated preview, not screenshots alone or element-presence tests. No mandatory panel count or IDE layout. New [UI standard](../13-UI-STANDARD.md) and [S04-R](S04-R-RECOVERY-PLAN.md) override conflicting older gates; R0 reconciles them.
+
 Applies to every new/changed UI from the S03.1 correction onward; historical accepted S02 evidence is retained, not retroactively failed. [Behavior](../09-UX.md), [patterns](../ui/WORKBENCH-PATTERNS.md), [visual defaults](../13-UI-STANDARD.md) and [frontend architecture](../ui/FRONTEND-ARCHITECTURE.md) are binding. This is additive to product/security/R11/A14 tests, not a replacement.
 
 ## Evidence per affected scope
