@@ -1,30 +1,11 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { mkdir } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
-import { chromium } from 'playwright-core'
-import { build } from 'vite'
+import { verifyTasks } from './task-journeys.mjs'
+import { openFixture } from './fixture-driver.mjs'
 
-const entry = fileURLToPath(new URL('./fixture.tsx', import.meta.url))
-const result = await build({ configFile: false, logLevel: 'error', build: { write: false, rolldownOptions: { input: entry } } })
-const script = result.output.find(file => file.type === 'chunk').code
-const css = result.output.find(file => file.type === 'asset' && file.fileName.endsWith('.css')).source
-const origin = 'http://recovery-fixture.test'
 const headed = process.argv.includes('--review')
-const browser = await chromium.launch({ headless: !headed,
-  executablePath: process.env.CHROMIUM || execFileSync('which', ['chromium'], { encoding: 'utf8' }).trim() })
+const { browser, page, errors } = await openFixture(headed)
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'en-US', colorScheme: 'light', reducedMotion: 'reduce' })
-  page.setDefaultTimeout(5000)
-  const errors = []
-  page.on('pageerror', error => errors.push(error.message))
-  await page.route('**/*', route => {
-    if (route.request().url() === `${origin}/`) return route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div><link rel="stylesheet" href="/fixture.css"><script type="module" src="/fixture.js"></script>' })
-    if (route.request().url() === `${origin}/fixture.js`) return route.fulfill({ contentType: 'text/javascript', body: script })
-    if (route.request().url() === `${origin}/fixture.css`) return route.fulfill({ contentType: 'text/css', body: css })
-    return route.abort()
-  })
-  await page.goto(origin)
   if (headed) {
     console.log('Inspect the running browser; close it to exit. Demo URLs: models.example.test (discovery), manual.example.test (no catalogue), offline.example.test (failure). All effects are local.')
     await new Promise(resolve => browser.on('disconnected', resolve))
@@ -145,6 +126,7 @@ try {
     await page.keyboard.press('Escape')
     await page.getByRole('dialog', { name: 'Подключение сервиса моделей' }).waitFor({ state: 'hidden' })
     await shot('09-services-ru-dark-1920')
+    await verifyTasks(page, shot, noOverflow)
     assert.deepEqual(errors, [])
     console.log('PASS browser prototype: discovery, invalid/unreachable URL, manual ID, capacity, draft guard, Users search/menu/confirmation, focus return, EN/light and RU/dark, 390/1440/1920')
   }

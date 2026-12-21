@@ -9,6 +9,8 @@ import { initializeLocale } from '../../src/shared/locale'
 import '@mantine/core/styles.css'
 import '../../src/styles.css'
 import './prototype.css'
+import './tasks.css'
+import { TaskSpecimenProviders, useContributions } from './tasks'
 
 const samples = [
   { name: 'Alina Moreno', username: 'amoreno', role: 'Administrator', active: true, teams: 'Platform' },
@@ -279,7 +281,30 @@ function Prototype() {
   const { i18n } = useTranslation()
   const copy = useCopy()
   const { appearance, setAppearance } = useAppearance()
-  const [page, setPage] = useState('services')
+  const contributions = useContributions()
+  const readPage = () => window.location.hash.slice(1) || 'services'
+  const [page, setPage] = useState(readPage)
+  const [opened, setOpened] = useState<string[]>([readPage()])
+  const [tabs, setTabs] = useState<string[]>([])
+  const work = useRef<HTMLElement>(null)
+  const open = (id: string) => {
+    if (id !== readPage()) history.pushState(null, '', `#${id}`)
+    activate(id)
+  }
+  function activate(id: string) {
+    setToast(''); setPage(id)
+    setOpened(old => old.includes(id) ? old : [...old, id])
+    if (contributions.some(entry => entry.id === id && !entry.entry)) setTabs(old => old.includes(id) ? old : [...old, id])
+  }
+  useEffect(() => {
+    activate(readPage())
+    const back = () => activate(readPage())
+    window.addEventListener('popstate', back)
+    return () => window.removeEventListener('popstate', back)
+  }, [])
+  useEffect(() => {
+    work.current?.querySelector<HTMLElement>('[data-current] h1')?.focus({ preventScroll: true })
+  }, [page])
   const [toast, setToast] = useState('')
   const handle = useRef<ReturnType<typeof setTimeout> | null>(null)
   const notify = (message: string) => {
@@ -288,24 +313,35 @@ function Prototype() {
   }
   useEffect(() => () => { if (handle.current) clearTimeout(handle.current) }, [])
   return <div className="r0-frame"><header className="r0-chrome"><div className="r0-brand"><Brand /><span className="r0-chrome-divider" />
-    <span>{copy('Administration', 'Администрирование')}</span></div><Group gap={8} wrap="nowrap">
+    <span>{copy('Knowledge Workbench', 'Рабочая среда')}</span></div><Group gap={8} wrap="nowrap">
       <Button variant="subtle" size="xs" aria-label={copy('Switch to Russian', 'Переключить на английский')}
         onClick={() => { setToast(''); void i18n.changeLanguage(i18n.language === 'ru' ? 'en' : 'ru') }}>{i18n.language === 'ru' ? 'EN' : 'RU'}</Button>
       <Tooltip label={copy('Change theme', 'Сменить тему')} events={{ hover: true, focus: true, touch: false }}>
         <ActionIcon variant="subtle" aria-label={copy('Change theme', 'Сменить тему')} onClick={() => setAppearance(appearance === 'light' ? 'dark' : 'light')}><Icon name="star" /></ActionIcon>
       </Tooltip></Group></header>
-    <nav className="r0-nav" aria-label={copy('Administration pages', 'Страницы администрирования')}>
+    <nav className="r0-nav" aria-label={copy('Workspace navigation', 'Навигация рабочей среды')}>
       <span className="r0-nav-label">{copy('WORKSPACE', 'РАБОЧАЯ ОБЛАСТЬ')}</span>
       {([{ id: 'services', icon: 'server', label: copy('Model Services', 'Сервисы моделей') }, { id: 'users', icon: 'users', label: copy('Users', 'Пользователи') }] as const).map(item =>
         <Button key={item.id} variant="subtle" fullWidth leftSection={<Icon name={item.icon} />} aria-current={page === item.id ? 'page' : undefined}
-          onClick={() => { setToast(''); setPage(item.id) }}>{item.label}</Button>)}
+          onClick={() => open(item.id)}>{item.label}</Button>)}
+      {contributions.filter(item => item.entry).map(item => <Button key={item.id} variant="subtle" fullWidth leftSection={<Icon name={item.icon} />}
+        aria-current={page === item.id ? 'page' : undefined} onClick={() => open(item.id)}>{item.label}</Button>)}
       <span className="r0-prototype-label">{copy('Design prototype · synthetic data', 'Прототип · демонстрационные данные')}</span>
     </nav>
-    <main className="r0-work"><div className="r0-measure">
-      <div hidden={page !== 'services'}><Services notify={notify} /></div><div hidden={page !== 'users'}><Users notify={notify} /></div>
-    </div></main>
+    <main ref={work} className={`r0-work${contributions.some(item => item.id === page) ? ' r0-work-task' : ''}`}>
+      {!!tabs.length && <nav className="r0-contexts" aria-label={copy('Open tasks', 'Открытые задачи')}>
+        {tabs.map(id => <Button key={id} size="compact-md" variant={page === id ? 'light' : 'subtle'} aria-current={page === id ? 'page' : undefined}
+          onClick={() => open(id)}>{contributions.find(item => item.id === id)?.label}</Button>)}
+      </nav>}
+      <div className="r0-measure" hidden={page !== 'services' && page !== 'users'}>
+        <div hidden={page !== 'services'} data-current={page === 'services' ? '' : undefined}><Services notify={notify} /></div>
+        <div hidden={page !== 'users'} data-current={page === 'users' ? '' : undefined}><Users notify={notify} /></div>
+      </div>
+      {contributions.filter(item => opened.includes(item.id)).map(({ id, render: View }) => <div key={id} hidden={page !== id}
+        data-current={page === id ? '' : undefined}><View open={open} notify={notify} /></div>)}
+    </main>
     {toast && <div className="r0-toast" role="status"><Notification icon={<Icon name="check" />} withCloseButton={false}>{toast}</Notification></div>}
   </div>
 }
 
-void initializeLocale().then(() => createRoot(document.getElementById('root')!).render(<PreferencesProvider><Prototype /></PreferencesProvider>))
+void initializeLocale().then(() => createRoot(document.getElementById('root')!).render(<PreferencesProvider><TaskSpecimenProviders><Prototype /></TaskSpecimenProviders></PreferencesProvider>))

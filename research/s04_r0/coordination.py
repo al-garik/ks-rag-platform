@@ -118,7 +118,7 @@ if __name__ == '__main__':
     args = p.parse_args()
     if args.managed:
         with dev.lifecycle_lock() as lock:
-            dev.run_test_slot([sys.executable, '-m', 'pytest', '-q', 'tests/test_s04_r0_coordination.py'],
+            dev.run_test_slot([sys.executable, '-m', 'pytest', '-qs', 'tests/test_s04_r0_coordination.py'],
                               browser=False, lock_fd=lock, postgres_acceptance=True)
     else:
         anyio.run(worker, args.worker)

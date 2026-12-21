@@ -171,6 +171,9 @@ class SdkTransport(httpx.AsyncBaseTransport):
             raise DiagnosticBlocked('unsupported-content-encoding')
         return response
 
+    async def aclose(self):
+        await self.base.aclose()
+
 
 class ProbeRunner:
     def __init__(self, engine, keys):
@@ -179,11 +182,9 @@ class ProbeRunner:
         self.connector = EgressConnector()
         self.gate = CapacityLimiter(1)
 
-    async def run(self, row, pin, tag, body):
-        started = time.monotonic()
-        permitted = 0
-        bridge = None
-        denial = None
+    @asynccontextmanager
+    async def attempt(self, row, pin, *, stream=False, maintained=False, transport_gate=None, metrics=None):
+        metrics = {} if metrics is None else metrics
 
         async def policy(db):
             fresh = (await db.execute(resolution._CURRENT, {'binding_id': row.binding_id})).one_or_none()
@@ -194,41 +195,48 @@ class ProbeRunner:
             require(await gateway_ledger.capacity(db, pin) is True, 'legacy-scope-busy-or-unavailable')
             return approval, await gateway._credential(db, pin, self.keys)
 
+        async with read_only(self.engine) as db:
+            approval, credential = await policy(db)
+
+        async def fence(*_):
+            try:
+                async with read_only(self.engine) as db:
+                    require((await policy(db)) == (approval, credential), 'saved-policy-changed')
+            except (DiagnosticBlocked, gateway._Refusal, resolution.ResolutionRejected) as exc:
+                metrics['denied'] = safe_failure(exc)
+                return False
+            return True
+
+        async def send(*args):
+            if not await fence(*args):
+                return False
+            metrics['authorized'] = metrics.get('authorized', 0) + 1
+            return metrics['authorized'] == 1
+
+        attempt = self.connector.attempt(pin, traffic=Traffic.SYNTHETIC, approval=approval,
+                                         credential=credential, authorize=fence, before_send=send)
+        if maintained:
+            from research.s04_r0.transport import MaintainedTransport
+            attempt._transport = MaintainedTransport(attempt._transport, stream=stream)
+        bridge = SdkTransport(attempt._transport, credential=credential, transport_gate=transport_gate)
+        metrics['bridge'] = bridge
+        async with asyncio.timeout(min(35, pin.connection.transport_ms / 1000)):
+            yield attempt, bridge, credential
+
+    async def run(self, row, pin, tag, body):
+        started = time.monotonic()
+        metrics = {}
         try:
-            async with read_only(self.engine) as db:
-                approval, credential = await policy(db)
-
-            async def fence(*_):
-                nonlocal denial
-                try:
-                    async with read_only(self.engine) as db:
-                        require((await policy(db)) == (approval, credential), 'saved-policy-changed')
-                except DiagnosticBlocked as exc:
-                    denial = str(exc)
-                    return False
-                except (gateway._Refusal, resolution.ResolutionRejected) as exc:
-                    denial = safe_failure(exc)
-                    return False
-                return True
-
-            async def send(*args):
-                nonlocal permitted
-                if not await fence(*args):
-                    return False
-                permitted += 1
-                return permitted == 1
-
-            attempt = self.connector.attempt(pin, traffic=Traffic.SYNTHETIC, approval=approval,
-                                             credential=credential, authorize=fence, before_send=send)
-            bridge = SdkTransport(attempt._transport, credential=credential,
-                                  transport_gate=self.gate if tag.endswith('/transport-stream') else None)
-            async with asyncio.timeout(min(35, pin.connection.transport_ms / 1000)):
+            async with self.attempt(row, pin, metrics=metrics,
+                    transport_gate=self.gate if tag.endswith('/transport-stream') else None) as (attempt, bridge, credential):
                 summary = await body(attempt, bridge, credential, pin, self.gate)
             result = {'outcome': 'OBSERVED', **summary}
         except (DiagnosticBlocked, AdapterError, gateway._Refusal, resolution.ResolutionRejected,
                 openai.OpenAIError, TimeoutError, ValueError, TypeError) as exc:
-            result = {'outcome': 'FAILED' if permitted else 'BLOCKED', 'code': denial or safe_failure(exc)}
-        print(json.dumps({'probe': tag, **result, 'admitted_send': permitted,
+            result = {'outcome': 'FAILED' if metrics.get('authorized') else 'BLOCKED',
+                      'code': metrics.get('denied') or safe_failure(exc)}
+        bridge = metrics.get('bridge')
+        print(json.dumps({'probe': tag, **result, 'admitted_send': metrics.get('authorized', 0),
                           'http': bridge.status if bridge else None,
                           'seconds': round(time.monotonic() - started, 2)}), flush=True)
 

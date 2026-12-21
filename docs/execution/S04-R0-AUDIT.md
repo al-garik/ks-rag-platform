@@ -1,5 +1,7 @@
 # S04-R0 — source audit, live baseline and design checkpoint
 
+This records the original checkpoint at `eea6e78`. The [owner-requested completion review](S04-R0-COMPLETION.md) supersedes its provisional transport, baseline and specimen conclusions; the [runtime contract](S04-R-RUNTIME-CONTRACT.md) governs implementation.
+
 Baseline `699912d223ce3d55d71c046bf6c93c31e7d77457`, clean `main` and matching `upstream/main` at entry. Freehand lead; no push, production feature code, new product route, runtime dependency, preview rewrite or private-corpus access. This record and the [implementation contract](S04-R-RUNTIME-CONTRACT.md) are the owner review package. R1 is not active.
 
 ## Source audit: retain, change or remove

@@ -147,3 +147,87 @@ def test_preview_predecessor_019_to_020_keeps_existing_rows(target):
         finally:
             await engine.dispose()
     anyio.run(run)
+
+
+def test_admission_pressure_and_wait_budget(target):
+    """Finite readout on isolated PG, not a production throughput SLO."""
+    import json
+    import time
+    from collections import Counter
+
+    def ms(seconds):
+        return round(seconds * 1000, 2)
+
+    def stats(secs):
+        seq = sorted(secs)
+        return {key: ms(seq[int((len(seq) - 1) * fraction)]) for key, fraction in [('p50', .5), ('p95', .95), ('max', 1)]}
+
+    async def workload():
+        class Measured(Coordination):
+            async def try_claim(self, ticket, lease_ms):
+                t = time.monotonic()
+                try:
+                    return await super().try_claim(ticket, lease_ms)
+                finally:
+                    timings.append(time.monotonic() - t)
+
+        for backlog in (8, 24):
+            timings, registration, waiting, independent = [], [], [], []
+            outcomes = Counter()
+            actors = [Measured() for _ in range(3)]
+            try:
+                owner = actors[0]
+                if backlog == 8:
+                    await owner.setup()
+                for _ in range(12):
+                    started = time.monotonic()
+                    ticket = await owner.register('endpoint:C')
+                    assert await owner.try_claim(ticket, 3000) == 'claimed'
+                    assert await owner.finish(ticket)
+                    independent.append(time.monotonic() - started)
+                solo = stats(independent)
+                independent.clear()
+                if backlog:
+                    fake_ms = 180
+                    hold = await owner.register('endpoint:A', 'pool:shared')
+                    assert await owner.try_claim(hold, 10000) == 'claimed'
+                    timings.clear()
+                    async def ticket_job(index, disjoint):
+                        actor = actors[index % 3]
+                        started = time.monotonic()
+                        scopes = ('endpoint:C',) if disjoint else (('endpoint:A' if index % 2 else 'endpoint:B'), 'pool:shared')
+                        ticket = await actor.register(*scopes, queue_ms=2400 if disjoint else 1400)
+                        queued = time.monotonic()
+                        registration.append(queued - started)
+                        outcome = await actor.wait(ticket, lease_ms=10000)
+                        elapsed = time.monotonic() - queued
+                        if disjoint:
+                            assert outcome == 'claimed'
+                            independent.append(elapsed)
+                        else:
+                            waiting.append(elapsed)
+                            outcomes[outcome] += 1
+                        if outcome == 'claimed':
+                            await anyio.sleep(.035 if disjoint else fake_ms / 1000)
+                            assert await actor.finish(ticket)
+                    async with anyio.create_task_group() as group:
+                        for n in range(backlog):
+                            group.start_soon(ticket_job, n, False)
+                        await anyio.sleep(.05)
+                        for n in range(4):
+                            group.start_soon(ticket_job, n, True)
+                        with anyio.move_on_after(.95):
+                            while len(independent) < 4:
+                                await anyio.sleep(.01)
+                        during_hold = len(independent)
+                        assert await owner.finish(hold)
+                assert outcomes['claimed'] > 0 and outcomes['queue-timeout'] > 0
+                assert max(waiting) < 1.9  # bounded queue plus measured scheduling/DB observation lag
+                print(json.dumps({'overlapping': backlog, 'independent': len(independent), 'independent_before_release': during_hold, 'overlap_outcomes': outcomes,
+                    'units': 'ms', 'solo_register_claim_finish': solo, 'concurrent_registration': stats(registration),
+                    'claim_transactions': len(timings), 'claim_transaction': stats(timings), 'disjoint_wait': stats(independent),
+                    'overlap_wait': stats(waiting)}), flush=True)
+            finally:
+                for actor in actors:
+                    await actor.engine.dispose()
+    anyio.run(workload)
