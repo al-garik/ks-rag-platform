@@ -14,6 +14,8 @@ dependencies = [
     "argon2-cffi-bindings==26.2.0",
     "cryptography==51.0.1",
     "httpx==0.29.0",
+    "httpcore==1.0.9",
+    "openai==3.74.1",
     "h11==0.16.0",
     "certifi==2026.11.20",
     "anyio==4.16.0",
@@ -22,6 +24,10 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=8.4,<9",
+]
+model-consumers = [
+    "langchain-openai==1.8.11",
+    "pydantic-ai-slim[openai]==2.83.0",
 ]
 
 [tool.uv]

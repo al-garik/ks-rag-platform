@@ -9,11 +9,13 @@ from base64 import b64decode
 import ipaddress
 import json
 from contextlib import asynccontextmanager, nullcontext
+from functools import partial
 from dataclasses import dataclass, field
 from datetime import timedelta
 from enum import StrEnum
 from uuid import UUID, uuid4
 
+import httpx
 from pydantic import SecretStr, ValidationError
 from sqlalchemy import text
 
@@ -22,13 +24,16 @@ from ..identity.admin import AdminUsers
 from ..identity.entry import AccountEntry
 from ..identity.service import Denied, ExpiredFreshness
 from ..model_adapters import AdapterError, Failure, invoke, stream_chat
-from ..model_adapters.adapters import inspect_embedding, inspect_tei, verify_model_list
+from ..model_adapters.adapters import (OPENAI_CHAT, OPENAI_DENSE, TEI_SPARSE, _dense_result, inspect_embedding,
+                                        inspect_tei, verify_model_list)
+from ..model_adapters import native_dialects, openai_native
 from ..model_adapters.operations import (AssistantMessage, Candidate, ChatComplete, ChatRequest, DenseRequest,
                                          InlineImage, ObjectShape, Operation, RerankRequest, SparseRequest, Tool,
                                          ToolCall, ToolResult, UserMessage)
-from . import custody, gateway_ledger as ledger
+from . import capacity, custody, gateway_ledger as ledger
 from .egress import Audience, AudienceCredential, EgressApproval, EgressConnector, Forwarding, Traffic, forwarding_allowed, literal_destination_allowed
 from .local_recovery import LocalRecovery, RecoveryUnavailable
+from .managed_transport import ManagedHTTPClient, ManagedTransport, managed_tls_context, private_provider_logs
 from .models import exact_identity, manifest_for
 from .resolution import AdminCandidate, BindingPin, BindingResolver, ControlPlanePin, EmbeddingInspectionPin, Rejection, ResolutionRejected, RevisionRef
 
@@ -62,6 +67,21 @@ _BLUE_IMAGE = InlineImage(media_type='image/png', data=b64decode('iVBORw0KGgoAAA
 class AdminSession:
     digest: bytes = field(repr=False)
     csrf: str = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class ModelSelection:
+    binding: RevisionRef
+    model: RevisionRef
+    endpoint: RevisionRef
+    operation: Operation
+
+
+@dataclass(frozen=True, slots=True)
+class NativeOpenAITurn:
+    model: str
+    client: openai_native.ChatClient
+    max_output_tokens: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,6 +140,24 @@ async def _approval(db, pin):
     if row.local_recovery_required:
         snapshot['local_recovery_required'] = True
     return approval, snapshot
+
+
+async def _managed_policy(db, pin, traffic):
+    row = (await db.execute(text('''SELECT policy_id,base_url,trust,auth,forwarding,networks
+        FROM model_connection_policy WHERE endpoint_id=:id'''), {'id': pin.endpoint.id})).one_or_none()
+    if row is None:
+        raise _Refusal(Failure.EGRESS_DENIED)
+    try:
+        approval = EgressApproval(Audience(pin.endpoint, row.base_url, row.trust, row.auth),
+                                  tuple(ipaddress.ip_network(n) for n in row.networks), Forwarding(row.forwarding))
+    except (ValueError, TypeError):
+        raise _Refusal(Failure.EGRESS_DENIED) from None
+    if (approval.audience != Audience(pin.endpoint, pin.connection.base_url, pin.connection.trust, pin.connection.auth)
+            or not approval.networks or not literal_destination_allowed(approval)
+            or not forwarding_allowed(pin.connection.trust, approval.forwarding, traffic)
+            or pin.connection.rate_per_minute is not None):
+        raise _Refusal(Failure.EGRESS_DENIED)
+    return row.policy_id, approval
 
 
 async def _credential(db, pin, keys):
@@ -258,7 +296,8 @@ def _request(pin, probe=Probe.BASIC):
 
 class ModelGateway:
     def __init__(self, entry: AccountEntry, keys: custody.OperatorKeys, *, connector: EgressConnector | None = None,
-                 termination_verifier=None, local_recovery: LocalRecovery | None = None):
+                 termination_verifier=None, local_recovery: LocalRecovery | None = None,
+                 managed_capacity: capacity.CapacityQueue | None = None):
         self._entry = entry
         self._identity = entry.identity
         self._keys = keys
@@ -269,6 +308,7 @@ class ModelGateway:
         self._local_recovery = local_recovery
         self._sender_id = uuid4()
         self._inspector_running: set[UUID] = set()
+        self._managed_capacity = managed_capacity
 
     @asynccontextmanager
     async def _admin(self, session, *, fresh=False):
@@ -284,6 +324,184 @@ class ModelGateway:
             raise
         except Denied:
             raise GatewayDenied('forbidden') from None
+
+    @staticmethod
+    async def _managed_pin(db, session, selection, synthetic):
+        fields = dict(endpoint=selection.endpoint, binding=selection.binding, model=selection.model,
+                      operation=selection.operation)
+        if synthetic:
+            probe = Probe.EMBEDDING_SHAPE if selection.operation in (Operation.DENSE, Operation.SPARSE) else Probe.BASIC
+            return await ModelGateway._resolve_choice(db, session, **fields, probe=probe)
+        return await BindingResolver.runtime_pin(db, **fields)
+
+    @asynccontextmanager
+    async def _managed_attempt(self, session, selection, *, manifest, validator, stream=False, terminal=None,
+                               synthetic=False, response_validator=None):
+        """One operation scope; policy and DB ordering stay outside provider drivers."""
+        if self._managed_capacity is None:
+            raise GatewayDenied('operation-unavailable')
+        loop = asyncio.get_running_loop()
+        queue_started = loop.time()
+        traffic = Traffic.SYNTHETIC if synthetic else Traffic.CONFIDENTIAL
+        async with self._admin(session) as (db, _, actor, _):
+            pin = await self._managed_pin(db, session, selection, synthetic)
+            current = manifest_for(pin.adapter.id, pin.adapter.version, pin.operation, pin.adapter.path)
+            supported = manifest if type(manifest) is tuple else (manifest,)
+            if current not in supported or (synthetic and pin.connection.trust != 'local'):
+                raise AdapterError(Failure.UNSUPPORTED)
+            manifest = current
+            policy = await _managed_policy(db, pin, traffic)
+            credential = await _credential(db, pin, self._keys)
+            keys = capacity.scope_keys(pin.endpoint.id, pin.model.id, pin.pool_ids)
+            resources = frozenset(await capacity.configured_caps(db, keys))
+            actor_id = actor.id
+
+        lease = await self._managed_capacity.acquire(tuple(resources), actor=actor_id,
+            queue_deadline=queue_started + pin.connection.queue_ms / 1000, execute_ms=pin.connection.transport_ms)
+        deadline = lease.deadline if lease else loop.time() + pin.connection.transport_ms / 1000
+        transport = None
+        successful_scope = False
+        failure_code = None
+        try:
+            async def fence(address, *, final):
+                if address is not None and not final:
+                    return True  # Numeric peer is still checked by the transport, with no second lookup.
+                async with self._admin(session) as (db, _, actor, _):
+                    if (actor.id != actor_id or await self._managed_pin(db, session, selection, synthetic) != pin
+                            or await _managed_policy(db, pin, traffic) != policy
+                            or await _credential(db, pin, self._keys) != credential):
+                        return False
+                    if final:
+                        if lease is not None:
+                            # Schema/install, actor and session precede arbitration.
+                            await capacity.fence_transaction(db)
+                        # Config writers take the installation lock (including
+                        # SQL edits via triggers). Uncapped needs no arbitration;
+                        # capped observes current scopes again under both fences.
+                        if frozenset(await capacity.configured_caps(db, keys)) != resources:
+                            return False
+                        if lease is not None and not await capacity.live_lease(db, lease):
+                            return False
+                    # The async context must exit successfully (including commit)
+                    # before this result can authorize the first write.
+                return True
+
+            headers = ()
+            if credential is not None:
+                if pin.connection.auth != 'bearer':
+                    raise AdapterError(Failure.UNSUPPORTED)
+                headers = ((b'authorization', b'Bearer ' + credential.secret.get_secret_value().encode('ascii')),)
+            target = httpx.URL(pin.connection.base_url + '/' + manifest.path)
+            transport = ManagedTransport(target=target, method='POST', tls=managed_tls_context(), approval=policy[1],
+                deadline=deadline, fence=fence, validate=partial(validator, pin=pin), owned_headers=headers,
+                stream=stream, terminal=terminal)
+            async with ManagedHTTPClient(transport, check_status=True, response_validator=response_validator) as client:
+                if loop.time() >= deadline:
+                    raise AdapterError(Failure.TIMEOUT)
+                async with asyncio.timeout_at(deadline):
+                    with private_provider_logs():
+                        yield pin, client
+                successful_scope = True
+        except TimeoutError:
+            failure_code = Failure.TIMEOUT
+        except ValidationError:
+            failure_code = Failure.INVALID_REQUEST
+        finally:
+            # Unsent or observed complete results release now; an early close,
+            # malformed semantic result, or uncertain send ages out automatically.
+            if lease is not None and (transport is None or not transport.started or
+                (transport.body_complete and ((successful_scope and transport.status == 200)
+                 or transport.status in (400, 401, 403, 404, 429)))):
+                await self._managed_capacity.release_known(lease)
+        if failure_code is not None:
+            raise AdapterError(failure_code)
+
+    def openai_chat_turn(self, session: AdminSession, selection: ModelSelection, *, stream=False):
+        """A native client for one authorized Chat Completions turn, not an agent run."""
+        return self._openai_chat_turn(session, selection, stream=stream)
+
+    async def probe_openai_chat(self, session: AdminSession, selection: ModelSelection):
+        """Core-owned synthetic input; callers cannot classify their own messages as a probe."""
+        async with self._openai_chat_turn(session, selection, synthetic=True) as turn:
+            result = await turn.client.chat.completions.create(model=turn.model,
+                max_completion_tokens=min(turn.max_output_tokens, _CHAT_PROBE_TOKENS),
+                messages=[{'role': 'user', 'content': 'This is a connection check. Reply with the word Saturn.'}])
+            choice = result.choices[0]
+            return choice.finish_reason == 'stop' and (choice.message.content or '').strip().rstrip('.').lower() == 'saturn'
+
+    @asynccontextmanager
+    async def _openai_chat_turn(self, session, selection, *, stream=False, synthetic=False):
+        import openai
+
+        def validate(body, *, pin):
+            openai_native.chat_request(body, model=pin.provider_model_id, settings=pin.settings, stream=stream)
+
+        error = None
+        try:
+            async with self._managed_attempt(session, selection, manifest=OPENAI_CHAT, validator=validate,
+                    stream=stream, terminal=openai_native.ChatTerminal() if stream else None, synthetic=synthetic,
+                    response_validator=None if stream else openai_native.chat_response) as (pin, client):
+                lifetime = openai_native.ChatLifetime(client.deadline)
+                sdk = openai_native.chat_client(pin.connection.base_url, client, lifetime)
+                try:
+                    yield NativeOpenAITurn(pin.provider_model_id, sdk, pin.settings.max_output_tokens)
+                finally:
+                    lifetime.close()
+        except (openai.OpenAIError, ValidationError, TimeoutError) as failure:
+            error = openai_native.safe_failure(failure)
+        if error is not None:
+            raise AdapterError(error)
+
+    async def embed_openai(self, session: AdminSession, selection: ModelSelection, texts: tuple[str, ...], *,
+                           input_kind='query'):
+        """Return a typed indexed batch for the exact saved representation space."""
+        import openai
+
+        def validate(body, *, pin):
+            openai_native.dense_request(body, model=pin.provider_model_id, settings=pin.settings)
+
+        error = None
+        try:
+            async with self._managed_attempt(session, selection, manifest=OPENAI_DENSE, validator=validate) as (pin, client):
+                request = DenseRequest(model=pin.provider_model_id, space=pin.settings.space, input_kind=input_kind,
+                                       texts=texts, send_dimensions=pin.settings.send_dimensions)
+                prefix = request.space.query_prefix if input_kind == 'query' else request.space.document_prefix
+                options = {'dimensions': request.space.dimension} if request.send_dimensions else {}
+                result = await openai_native.sdk_client(pin.connection.base_url, client).embeddings.create(
+                    model=request.model, input=[prefix + item for item in request.texts], encoding_format='float', **options)
+                return _dense_result(request, result.model_dump())
+        except (openai.OpenAIError, ValidationError, TimeoutError) as failure:
+            error = openai_native.safe_failure(failure)
+        raise AdapterError(error)
+
+    async def embed_sparse(self, session: AdminSession, selection: ModelSelection, texts: tuple[str, ...], *,
+                           input_kind='query'):
+        def request_for(pin):
+            return native_dialects.sparse_payload(pin, texts, input_kind)
+
+        def validate(body, *, pin):
+            native_dialects.exact_payload(body, expected=request_for(pin)[1])
+
+        async with self._managed_attempt(session, selection, manifest=TEI_SPARSE, validator=validate) as (pin, client):
+            request, body = request_for(pin)
+            data = await native_dialects.post(client, pin.connection.base_url, pin.adapter.path, body)
+            return native_dialects.sparse_result(request, data)
+
+    async def rerank(self, session: AdminSession, selection: ModelSelection, candidates: tuple[Candidate, ...],
+                     query: str, *, top_n=None):
+        def request_for(pin):
+            manifest = manifest_for(pin.adapter.id, pin.adapter.version, pin.operation, pin.adapter.path)
+            request, body = native_dialects.rerank_payload(pin, manifest, candidates, query, top_n)
+            return manifest, request, body
+
+        def validate(body, *, pin):
+            native_dialects.exact_payload(body, expected=request_for(pin)[2])
+
+        async with self._managed_attempt(session, selection, manifest=native_dialects.RERANK,
+                                         validator=validate) as (pin, client):
+            manifest, request, body = request_for(pin)
+            data = await native_dialects.post(client, pin.connection.base_url, pin.adapter.path, body)
+            return native_dialects.rerank_result(request, manifest, data)
 
     @staticmethod
     async def _owned(db, actor, operation_id):
@@ -545,6 +763,8 @@ class ModelGateway:
 
     async def run(self, operation_id: UUID, session: AdminSession, *, refuse_at_capacity=False) -> Verification:
         """Drive only the original queued effect; a busy call remains queued until its deadline."""
+        if self._managed_capacity is not None:
+            raise GatewayDenied('superseded-operation')
         attempt_id = None
         refusal = None
         owned = False

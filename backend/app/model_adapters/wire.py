@@ -26,6 +26,8 @@ class Failure(StrEnum):
     AUTH = "provider_auth"
     RATE_LIMITED = "provider_rate_limited"
     HTTP_STATUS = "provider_http_status"
+    OUTPUT_LIMIT = "provider_output_limit"
+    FILTERED = "provider_filtered"
     PROTOCOL = "provider_protocol"
     RESPONSE_LIMIT = "response_limit"
     STREAM_ERROR = "provider_stream_error"

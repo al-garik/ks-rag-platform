@@ -259,6 +259,15 @@ class BindingResolver:
         return _pin(row, operation, None, candidate, inspect_embedding=inspect_embedding)
 
     @staticmethod
+    async def runtime_pin(connection, *, binding, model, endpoint, operation):
+        """Resolve an enabled caller selection inside the current authority transaction."""
+        row = (await connection.execute(_CURRENT, {'binding_id': binding.id})).one_or_none()
+        pin = _pin(row, operation, None, None)
+        if (pin.binding, pin.model, pin.endpoint) != (binding, model, endpoint):
+            raise ResolutionRejected(Rejection.CHANGED)
+        return pin
+
+    @staticmethod
     async def control_plane_pin(connection, selection: RevisionRef, *, tei=False):
         """Explicit versioned endpoint selection; no binding or binding pool applies."""
         row = (await connection.execute(_CURRENT_ENDPOINT, {'endpoint_id': selection.id})).one_or_none()

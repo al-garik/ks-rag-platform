@@ -42,7 +42,9 @@ COHERE_RERANK = AdapterManifest("cohere-v2-rerank", 1, Operation.RERANK, "rerank
                                  ("model", "query", "candidates", "top_n", "max_tokens_per_doc"))
 TEI_RERANK = AdapterManifest("tei-native-rerank", 1, Operation.RERANK, "rerank", ("none",),
                             ("query", "candidates", "top_n"))
-MANIFESTS = (OPENAI_CHAT, ANTHROPIC_CHAT, OPENAI_DENSE, TEI_SPARSE, COHERE_RERANK, TEI_RERANK)
+LITELLM_RERANK = AdapterManifest("litellm-rerank", 1, Operation.RERANK, "rerank", ("bearer",),
+                                 ("model", "query", "candidates", "top_n", "max_tokens_per_doc"))
+MANIFESTS = (OPENAI_CHAT, ANTHROPIC_CHAT, OPENAI_DENSE, TEI_SPARSE, COHERE_RERANK, TEI_RERANK, LITELLM_RERANK)
 
 # Endpoint-only protocol, deliberately not a model binding manifest.
 OPENAI_MODEL_LIST = AdapterManifest("openai-compatible-model-list", 1, "openai-model-list",
@@ -150,7 +152,8 @@ async def invoke(manifest: AdapterManifest, request: OperationRequest, attempt: 
         return _dense_result(request, data)
     if manifest == TEI_SPARSE:
         return _sparse_result(request, data)
-    return _tei_rerank_result(request, data) if manifest == TEI_RERANK else _rerank_result(request, data)
+    return (_tei_rerank_result(request, data) if manifest == TEI_RERANK else
+            _rerank_result(request, data, unit_interval=manifest != LITELLM_RERANK))
 
 
 @asynccontextmanager
@@ -388,7 +391,7 @@ def _tei_rerank_result(request, data):
     return RerankResult(candidates=tuple(results[:request.top_n]))
 
 
-def _rerank_result(request, data):
+def _rerank_result(request, data, *, unit_interval=True):
     rows = _array(_object(data).get("results"), request.top_n)
     _expect(len(rows) == request.top_n)
     results = []
@@ -397,7 +400,7 @@ def _rerank_result(request, data):
         row = _object(row)
         index = _index(row.get("index"), len(request.candidates))
         score = _number(row.get("relevance_score"))
-        _expect(0 <= score <= 1 and index not in seen and (not results or results[-1].score >= score))
+        _expect((not unit_interval or 0 <= score <= 1) and index not in seen and (not results or results[-1].score >= score))
         seen.add(index)
         results.append(RankedCandidate(id=request.candidates[index].id, score=score))
     return RerankResult(candidates=tuple(results))

@@ -450,8 +450,10 @@ def test_manifest_and_unsupported_or_unapproved_inputs_never_send():
         ("tei-embed-sparse", 1, Operation.SPARSE, "embed_sparse", ("none",)),
         ("cohere-v2-rerank", 1, Operation.RERANK, "rerank", ("bearer", "none")),
         ("tei-native-rerank", 1, Operation.RERANK, "rerank", ("none",)),
+        ("litellm-rerank", 1, Operation.RERANK, "rerank", ("bearer",)),
     ]
-    for manifest, model in zip(MANIFESTS, (ChatRequest, ChatRequest, DenseRequest, SparseRequest, RerankRequest, RerankRequest), strict=True):
+    requests = (ChatRequest, ChatRequest, DenseRequest, SparseRequest, RerankRequest, RerankRequest, RerankRequest)
+    for manifest, model in zip(MANIFESTS, requests, strict=True):
         unsupported = {'model', 'max_tokens_per_doc'} if manifest == TEI_RERANK else set()
         assert set(manifest.parameters) == set(model.model_fields) - {'operation'} - unsupported
     for feature in ("reasoning", "tool_result_image", "remote_image", "discover", "token_count", "tool_stream"):

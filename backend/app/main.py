@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from types import SimpleNamespace
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 import asyncpg
 from fastapi import FastAPI, Request
@@ -15,12 +15,14 @@ from .identity.entry import AccountEntry
 from .identity.service import Identity
 from .identity.teams import AdminTeams
 from .identity.transport import load_identity_settings
+from .model_registry import capacity
 from .model_registry.custody import OperatorKeys
 from .model_registry.endpoints import EndpointRegistry
 from .model_registry.gateway import ModelGateway
 from .model_registry.local_recovery import LocalRecovery
 from .model_registry.models import ModelConfiguration
 from .model_registry.pools import ModelRegistry
+from .model_registry.runtime_migration import R1_SCHEMA
 from .postgres import PostgresConfigurationError, dispose, load_managed_postgres, transaction
 from .schema import migration_config, schema_head, schema_ready
 
@@ -40,6 +42,7 @@ def create_app(*, settings_loader=load_managed_postgres, config_loader=migration
         engine = settings.engine()
         app.state.postgres = (engine, head)
         budget = None
+        runtime = AsyncExitStack()
         try:
             try:
                 policy, path, times = identity_loader()
@@ -47,10 +50,16 @@ def create_app(*, settings_loader=load_managed_postgres, config_loader=migration
                 service = Identity(engine, head, budget, times)
                 entry = AccountEntry(service)
                 keys = credential_loader()
+                queue = None
+                if head == R1_SCHEMA:
+                    listener = settings.engine(pool_size=1)
+                    runtime.push_async_callback(dispose, listener)
+                    queue = await runtime.enter_async_context(capacity.CapacityQueue(engine, listener, capacity.configured_caps).started())
                 app.state.identity = SimpleNamespace(policy=policy, service=service, entry=entry, admin=AdminUsers(entry),
                                                      teams=AdminTeams(entry), registry=ModelRegistry(entry),
                                                      endpoints=EndpointRegistry(entry, keys),
-                                                     model_gateway=ModelGateway(entry, keys, local_recovery=LocalRecovery.from_environment()),
+                                                     model_gateway=ModelGateway(entry, keys, managed_capacity=queue,
+                                                                               local_recovery=LocalRecovery.from_environment() if queue is None else None),
                                                      models=ModelConfiguration(entry), inflight=0)
             except (Unavailable, OSError):
                 logging.getLogger(__name__).info("identity unavailable: profile or runtime not enabled")
@@ -58,6 +67,7 @@ def create_app(*, settings_loader=load_managed_postgres, config_loader=migration
         finally:
             app.state.postgres = app.state.identity = None
             try:
+                await runtime.aclose()
                 if budget is not None:
                     await budget.close()
             finally:
