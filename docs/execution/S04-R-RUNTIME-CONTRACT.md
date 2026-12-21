@@ -1,6 +1,6 @@
 # S04-R runtime, registry and migration contract
 
-Owner policy: [recovery sequence](S04-R-RECOVERY-PLAN.md), D29/D35/D36/D37/D40/D53. [R0 audit and evidence](S04-R0-AUDIT.md) supports the selection below. This is the implementation target, not a description of current production behavior. R0 adds only offline component specimens and bounded probes. R1 requires separate activation after the owner reviews R0.
+Owner policy: [recovery sequence](S04-R-RECOVERY-PLAN.md), D29/D35/D36/D37/D40/D53. [R0 audit and evidence](S04-R0-AUDIT.md) supports the selection below. This is the implementation target, not a description of current production behavior. R0 adds only offline component specimens and bounded probes. The owner accepted [R0 as a research and architecture checkpoint](S04-R0-COMPLETION.md#owner-acceptance), not this runtime in production. R1 requires separate activation.
 
 ## Single call boundary
 

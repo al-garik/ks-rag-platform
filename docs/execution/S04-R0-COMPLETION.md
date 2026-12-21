@@ -1,6 +1,6 @@
-# S04-R0 completion — owner review checkpoint
+# S04-R0 completion — accepted research and architecture checkpoint
 
-Base `eea6e78`. This follow-up extends the [initial audit](S04-R0-AUDIT.md) and supersedes its provisional transport and preview status. [CURRENT](CURRENT.md), [recovery sequence](S04-R-RECOVERY-PLAN.md), and [runtime and cutover contract](S04-R-RUNTIME-CONTRACT.md) are the active instructions. Evidence here is not owner acceptance, a production runtime or a future plugin implementation. R1 remains inactive.
+Base `eea6e78`. This follow-up extends the [initial audit](S04-R0-AUDIT.md) and supersedes its provisional transport and preview status. [CURRENT](CURRENT.md), [recovery sequence](S04-R-RECOVERY-PLAN.md), and [runtime and cutover contract](S04-R-RUNTIME-CONTRACT.md) are the active instructions. These were bounded research experiments and design specimens, not a production runtime or a future plugin implementation. See [owner acceptance](#owner-acceptance) for the scope of the decision.
 
 ## Managed consumers and egress decision
 
@@ -94,4 +94,6 @@ git diff --check
 
 Focused backend **138 passed, 3 skipped** (separate namespace conditions), overlay guards **6 passed**, isolated real PostgreSQL **4 passed** in 15.99s final pressure repeat. Fixture typecheck, complete browser journeys, build (existing Vite chunk-size warning), four config tests and split layout **PASS**. No production authorization or full W01–W09 product pass is implied. Local sanitized result logs: `.runtime/s04-r0-completion/{baseline,full,live-verified,pressure-repeat,ux-review,principal-review,ux-final,principal-final,principal-doc,ux-closure}.log`; local probe output contains no request or response body, actual model identity, tokens or endpoints.
 
-Owner checkpoint: review the diagnosis, measured runtime target and interactive direction in all six specimens. No new app/runtime/queue, private corpus, credentials change, cloud calls, or R1 implementation. R1–R5 remain gated by the recovery sequence.
+## Owner acceptance
+
+The owner accepted the research and architecture checkpoint at `d71ac5be33267878f268cd0774f9a414819fc83f`, **not** the production runtime or the full application. No baseline failure or remaining runtime, authorization, browser, or integrated acceptance check is waived. R1 is next but not activated by this record; R1–R5 remain gated by the recovery sequence.

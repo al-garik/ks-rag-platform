@@ -25,7 +25,7 @@
 | S04.5b | Complete and owner-accepted. Bounded R09 proof integrated at `684ca1fade1eb352c8e76554ed5e7918fe66a530`. Post-commit managed matrix, independent Quality and mandatory Principal passed. [Evidence and limitations](S04.5b-ADMISSION-PROOF.md). |
 | S04.5c | [Permanent Model Gateway](S04.5c-MODEL-GATEWAY.md): synthetic administrator effects only. Independent Quality and Principal passed; owner accepted S04.5c. |
 
-| S04-R0 | [Initial audit](S04-R0-AUDIT.md), [completion evidence and rendered specimens](S04-R0-COMPLETION.md), [recovery contract](S04-R-RUNTIME-CONTRACT.md). Owner checkpoint; no subsequent task activated. |
+| S04-R0 | [Initial audit](S04-R0-AUDIT.md), [completion evidence and rendered specimens](S04-R0-COMPLETION.md), [recovery contract](S04-R-RUNTIME-CONTRACT.md). Owner [accepted at `d71ac5b`](S04-R0-COMPLETION.md#owner-acceptance) as the research and architecture checkpoint only, not production runtime or full application acceptance. No subsequent task activated. |
 | S04.5d | Owner accepted the controlled checkpoint for integration, with UI-flow corrections required. Managed preview custody and incomplete embedding drafts work; live LiteLLM and TEI evidence, recovery wiring, assisted setup and activation are not complete. [Evidence](S04.5d-ADMIN-VERIFICATION.md) · [Continuation](S04.5d-CONTINUATION.md). |
 
 The S04.5 records in this ledger are historical. See [CURRENT](CURRENT.md) and the [R0 decision crosswalk](S04-R0-AUDIT.md).

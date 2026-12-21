@@ -1,5 +1,7 @@
-# S04-R0 — Owner checkpoint
+# S04-R0 — Accepted research and architecture checkpoint
 
-Only [S04-R0](S04-R-RECOVERY-PLAN.md#r0--audit-live-baseline-and-design-contract) is in scope. Review the [R0 audit and evidence](S04-R0-AUDIT.md), [runtime/registry/migration contract](S04-R-RUNTIME-CONTRACT.md), and the [completion review and six interactive specimens](S04-R0-COMPLETION.md#rendered-frontend-and-component-decisions). No R1 implementation or owner acceptance is implied. S04.5d and S04.6 are superseded; S05+ remains frozen until R5 acceptance.
+The owner accepted [S04-R0](S04-R0-COMPLETION.md#owner-acceptance) at `d71ac5be33267878f268cd0774f9a414819fc83f` as the research and architecture checkpoint only. This is not production runtime or full application acceptance. The [runtime, registry and migration contract](S04-R-RUNTIME-CONTRACT.md) remains the implementation target, and the reported baseline failures and remaining acceptance checks are not waived.
 
-For pre-recovery evidence and owner-accepted checkpoints see [INDEX](INDEX.md) and its linked execution records. They do not authorize any historical continuation or legacy manual provider recovery.
+No implementation task is active. [S04-R1](S04-R-RECOVERY-PLAN.md#r1--managed-model-runtime-and-capacity) is next in sequence and requires separate activation. S04.5d and S04.6 are superseded; S05+ remains frozen until R5 acceptance.
+
+See the [execution ledger](INDEX.md) for prior evidence and accepted checkpoints. Historical records do not authorize any historical continuation or legacy manual provider recovery.
