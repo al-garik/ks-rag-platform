@@ -1,6 +1,6 @@
-# S04 registry contract — historical baseline pending R0 reconciliation
+# Historical S04 registry contract (non-normative)
 
-The active contract is [S04-R](S04-R-RECOVERY-PLAN.md) and [model admission](../07-EXECUTION.md#model-admission-by-endpoint-and-shared-pool). Old task ordering, mandatory caps, saved-only probes, exact-revision approval/activation and manual uncertain-send recovery below are superseded. Preserve useful registry/credential/security semantics; R0 rewrites this contract against chosen managed client integration before R1. Do not execute old tasks.
+**Do not implement or resume this sequence.** Every section below records superseded pre-recovery scope/evidence, including any imperative wording or current/next labels. Use [CURRENT](CURRENT.md), [S04-R](S04-R-RECOVERY-PLAN.md) and the [reconciled runtime and registry contract](S04-R-RUNTIME-CONTRACT.md) for all new work. Historical anchor names are retained for existing evidence links.
 
 # S04 — Verified model services: configuration, adapters and admitted administration
 

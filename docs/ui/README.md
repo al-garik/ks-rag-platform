@@ -6,12 +6,12 @@ The boards are illustrative workflow/composition references under [interaction s
 
 A calm, compact professional workbench. Persistent shared chrome, compact accessible activity icons, resizable/hideable explorer and contextual detail, resumable open work when supported, task-owned main area, optional companion/inspector, and truthful status. Overlay feedback and contextual commands preserve geometry and work. No compulsory sidebar or inspector for every task. Search content is distinct from finding and opening an object. Open contexts retain their own scope; tabs do not confer access. Ordinary reading is simple, comparison is opt-in. The ultrawide board illustrates user-opened complementary work, not an automatic breakpoint that fills the screen. Administration is a real tool with resource-specific list/detail forms, not a document viewer.
 
-## S03.1 current visual direction
+## Historical S03.1 reference
 
 - [Users — compact list/detail, dark](boards/18-workbench-users-dark-1440.svg): real feature composition, resizable regions, contextual toolbar and target detail; illustrative example, not product data.
 - [Account — compact settings, light](boards/18-workbench-account-light-1440.svg): labels and controls, meaningful help, non-reflow notification, shared chrome.
 
-Both boards use the initial semantic palette and geometry defaults; implementation must demonstrate actual resize, collapse, keyboard, overlays, localized states and real API behavior. The owner approves the real Users exemplar before reuse; later changes to the common design update these references only as necessary. Do not copy sample rows or visible actions as implementation authority.
+Both boards use the initial semantic palette and geometry defaults; resize/collapse evidence applies only to actual spatial workspaces. S04-R uses the [new visual standard](../13-UI-STANDARD.md) and [R0 rendered specimens](../execution/S04-R0-AUDIT.md#rendered-audit-and-design), not these boards, to review consequential new patterns. Do not copy sample rows or visible actions as implementation authority.
 
 ## Implementation map
 
@@ -42,8 +42,8 @@ The filename stem identifies the SVG in `boards/`, and a PNG preview where prese
 | 13-plugin-review-1920 | Independent non-chat enrichment/review application; evidence distinct from publication | S09.7; extend S12/S13 |
 | 14-admin-users-1440 | Dense People management with selected user | S03 |
 | 14-admin-invite-1440 | Real invitation creation and assignment | S03/S02 |
-| 15-admin-endpoints-1440 | Actual endpoint resources, protocol/trust/credentials separate | S04, live verification S04.5d |
-| 16-admin-models-1440 | Models, operation bindings and endpoint relationships, capability-specific settings, profiles and pools distinct (boards illustrative; current S04 contract governs) | S04/S06.2 |
+| 15-admin-endpoints-1440 | Actual endpoint resources, protocol/trust/credentials separate | Historical S04; reworked by S04-R |
+| 16-admin-models-1440 | Models, operation bindings and endpoint relationships, capability-specific settings, profiles and pools distinct (boards illustrative; S04-R runtime contract governs) | S04/S06.2 |
 | 17-assistant-narrow-390 | Narrow task/companion switching without losing agent context | MS2 |
 
 ## Authority and limitations

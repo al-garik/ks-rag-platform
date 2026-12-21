@@ -1,6 +1,6 @@
 # Product delivery roadmap
 
-**Active recovery override:** S04-R0–R5 replaces unfinished S04.5d and remaining S04 sequence. S05+ frozen until integrated owner acceptance. Follow [S04-R plan](execution/S04-R-RECOVERY-PLAN.md) and CURRENT; old S04 rows below are historical.
+**Active recovery override:** S04-R0–R5 replaces unfinished S04.5d and remaining S04 sequence. S05+ frozen until integrated owner acceptance. Follow [S04-R plan](execution/S04-R-RECOVERY-PLAN.md) and CURRENT; historical S04 records do not govern implementation.
 
 **One ordered implementation sequence.** [CURRENT](execution/CURRENT.md) records the only task to activate; [INDEX](execution/INDEX.md) records integrated outcomes. [Product and architecture decisions](DECISIONS.md) and [technical acceptance](execution/PLATFORM-ACCEPTANCE.md) / [knowledge acceptance](execution/KNOWLEDGE-ACCEPTANCE.md) define requirements. The owner has selected DOCX and PDF as the first formats, and full initial retrieval (exact, BM25, dense, sparse, hybrid/fusion reranking and graph-assisted discovery). The existing managed development environment is the technical starting point. Owner confirmation of integration and S00 precede implementation.
 
@@ -44,24 +44,18 @@ References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); [frontend a
 
 Reference: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), A01 and foundation identity/admin evidence.
 
-## S04 — Verified model services (first actual administrator vertical)
+## S04-R — Recover the existing model services and UI
+
+[Recovery plan](execution/S04-R-RECOVERY-PLAN.md), [runtime and registry contract](execution/S04-R-RUNTIME-CONTRACT.md), [platform acceptance](execution/PLATFORM-ACCEPTANCE.md#s04-r--managed-runtime-registry-and-ui-recovery). Historical S04 implementation and decisions are in [INDEX](execution/INDEX.md) and the [superseded contract](execution/S04-REGISTRY-CONTRACT.md).
 
 | Task | Complexity | Outcome and acceptance |
 |---|---|---|
-| S04.1 | C | Prove credential custody before persistent credential schema. Vetted authenticated encryption, independent recoverable key, restart, wrong/missing key, context binding, rotation/interruption/restore and redaction. ADR and independent Quality/Principal review. No UI or provider traffic. |
-| S04.1b | H | Bounded executable adapter/operation proof before model schema: reuse selective provider libraries/SDKs, controlled injected synthetic wire fixtures for OpenAI-compatible and native Anthropic chat, dense, learned sparse, rerank. Verify typed capabilities/messages, single handoff, disabled hidden retries/telemetry, explicit errors and version/license fit. No actual provider traffic or agent engine. |
-| S04.2a | M | Real capacity pool configuration, positive current caps, stable shared-resource IDs, lifecycle, version-aware writes/audit and actual admin UI. No invented health/occupancy. |
-| S04.2b | C | Versioned endpoint resources with independent connection caps and optional applicable route pool, explicit authentication, write-only credentials via S04.1, read-only detail and pool assignments, real UI and safety tests; no operation selection. |
-| S04.3 | H | Endpoint-first atomic model registration and first binding; versioned operation bindings inherit endpoint capacity with an optional existing pool; share capacity across aliases/endpoints/operations; binding-level adapter/relative path compatibility with endpoint authentication, operation settings and declared versus verified capabilities. Real config UI; all four required operation contracts. |
-| S04.4 | C | One direct immutable binding/operation resolver, consistent revision/credential/encoding refs and capacity keys. Current-state checks, restart, concurrent edits and inspection. No profiles yet. |
-| S04.5a | C | Controlled R14 egress proof: explicit local/external trust, DNS/connection binding, redirect/audience/TLS, deadlines, response limits/redaction; prove selected adapters use it. No actual owner endpoint requests. **Complete:** [owner-accepted egress](execution/S04.5a-CONTROLLED-EGRESS.md#owner-acceptance) and [setup correction](execution/S04-MODEL-SERVICES-UX-CORRECTION.md#owner-acceptance). |
-| S04.5b | C | R09 controlled proof: simultaneous global/endpoint/distinct applicable pool caps, aliases, independent additional pools, cap reductions, durable non-job effects, crashes, cancellation/timeout and audited reset. Strict retained occupancy pending verified termination/reset. Identify any indispensable shared S05 prerequisite rather than duplicating it. |
-| S04.5c | C | Permanent sole Model Gateway for durable authorized administrator operations, pinned credentials/config, admission, effects/receipts and redacted diagnostics. Independent Principal gate before real traffic. No temporary provider client, second scheduler or job-fenced sends yet. |
-| S04.5d | H | Real admin verification UI and first authorized live calls through Gateway: saved not-enabled candidate, connection/auth, optional discovery/manual model ID, operation and feature tests, explicit activation. First manual real configuration then progressively cover chat/tool, dense, sparse and rerank. Actual owner review, not mock success. |
-| S04.6a | H | Named selection profiles extend same verified binding resolver and registry UI; explicit defaults/overrides, dependency repair, no automatic fallback or hardcoded roles. |
-| S04.6b | M | Explicit local seed import through registry, topology mapping for legacy version, no startup overwrite/second registry; repeat/conflict/secret/restart tests. Run remaining real required operation checks via existing UI/Gateway and integrated registry acceptance. |
-
-One task at a time; [registry contract](execution/S04-REGISTRY-CONTRACT.md) owns precise boundaries and crosswalk of prior task IDs. R09/R14, applicable A02/A06, [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), docs 07/08/16 remain binding. This order brings the real admin vertical before profiles, seed-completion and general Job Manager without waiving any egress/admission gate. If research requires a specific S05 primitive before first send, explicitly adjust only that dependency; do not build a parallel job system.
+| S04-R0 | H | Source and visual audit, real six-service baseline, bounded SDK/coordination experiments, interactive design exemplars, reconciled contracts and exact migration plan. Owner accepts design and scope before R1. |
+| S04-R1 | C | Replace execution in place: managed SDK-backed async/streaming clients, cooperative PostgreSQL admission and finite automatic release, security regression and six-service contract tests. |
+| S04-R2 | H | Integrate approved shell/design system, catalogue and actual Users/Model Services exemplars in the current frontend. Owner reviews rendered result before replication. |
+| S04-R3 | C | Replace the existing registry workflow with pre-save connection/discovery, manual/bulk model registration and enablement; migrate current configuration and prove live operation. Validate actual need for a profile or seed consumer. |
+| S04-R4 | H | Apply accepted UI direction to all existing screens, preserve RBAC/data, verify real journeys. |
+| S04-R5 | C | Integrated real/negative/migration/browser evidence, independent Quality and Principal plus UX, owner acceptance. Only then rebase and activate downstream work. |
 
 ## S05 — Shared durable work (after the working administrator model vertical)
 
@@ -77,7 +71,7 @@ References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md); R08, A05/R1
 
 | Task | Complexity | Outcome and acceptance |
 |---|---|---|
-| S06.1 | C | Extend the same S04.5c Gateway with S05 job-fenced sends and stable logical effect identity. Test atomic ordering with lease rollover, receipt reuse, uncertainty, shared capacity, current authority and eligible retries. Complete provider-bound isolated execution conformance feasible here; retain actual producer/UI and cross-workload cases for S08/S11. |
+| S06.1 | C | Extend the same recovered S04-R Gateway with S05 job-fenced sends and stable logical effect identity. Test atomic ordering with lease rollover, receipt reuse, uncertainty, shared capacity, current authority and eligible retries. Complete provider-bound isolated execution conformance feasible here; retain actual producer/UI and cross-workload cases for S08/S11. |
 | S06.2 | H | Integrated MS0 acceptance: repeat targeted real admin/registry and required authorized provider operation evidence on final integrated path, prove shared job/admin admission and current policy, redacted persisted results, denied/stale/capacity paths and accepted actual Workbench. No separate adapter or UI. |
 
 References: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), [knowledge acceptance](execution/KNOWLEDGE-ACCEPTANCE.md); R09/R14, A02/A06, [foundation acceptance](execution/FOUNDATION-ACCEPTANCE.md). Full MS0 only after required live chat/tool, dense, learned-sparse and rerank evidence and job-fenced conformance; no blanket inference enablement. If unavailable endpoint prevents acceptance, record exact blocked operation and obtain explicit owner sequencing decision; do not silently waive or jump. Deterministic library work is technically independent, not a reason to postpone verification by default.

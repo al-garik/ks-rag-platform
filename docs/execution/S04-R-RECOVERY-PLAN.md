@@ -1,6 +1,6 @@
 # S04-R — Recovery of the existing product
 
-Status: owner-directed recovery, 2026-12-21. Only R0 is active. This replaces the unfinished S04.5d and remaining S04 sequence; S05 and later remain frozen until R5 acceptance. No parallel product, compatibility API, second gateway, second queue or second design system. Modify the existing implementation and managed preview in place. Historical evidence is not current authority.
+Status: owner-directed recovery, 2026-12-21. Only R0 is active. This replaces the unfinished S04.5d and remaining S04 sequence; S05 and later remain frozen until R5 acceptance. No parallel product, compatibility API, second gateway, second queue or second design system. Modify the existing implementation and managed preview in place. Historical evidence is not current authority. The [R0 audit and evidence](S04-R0-AUDIT.md) and [implementation/migration contract](S04-R-RUNTIME-CONTRACT.md) are ready for owner review; no R1 activation.
 
 ## Non-negotiable outcomes
 Capacity is cooperative load control for weak endpoints, not a physical lock or proof of remote execution. The application automatically waits, dispatches and releases; administrators never reconcile reservations, prove termination, reset slots or restart providers to recover capacity. Unknown remote execution after a finite local deadline may briefly overlap a later request; the owner accepts that residual risk. Security authorization remains independent.
