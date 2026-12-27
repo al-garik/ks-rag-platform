@@ -3,7 +3,7 @@
 import asyncio
 import json
 from collections import Counter
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from uuid import uuid4
 
 import anyio
@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import text
 
 from backend.app.model_registry import capacity as cap
+from backend.app.model_registry.runtime_migration import ACTIVE_SCHEMA
 from test_identity_postgres import pytestmark, target  # noqa: F401
 
 
@@ -24,7 +25,7 @@ async def rig(settings, *, workers=3, queue_type=cap.CapacityQueue):
 
         primary = await make_engine()
         async with primary.begin() as db:
-            for sql in cap.ACTIVE_SCHEMA:
+            for sql in ACTIVE_SCHEMA:
                 await db.execute(text(sql))
             await db.execute(text('CREATE TABLE fixture_cap (resource text PRIMARY KEY, concurrency int NOT NULL)'))
             await db.execute(text("INSERT INTO fixture_cap VALUES ('A',1),('B',1),('C',1),('shared',1)"))
@@ -144,6 +145,48 @@ def test_pressure_coalesces_claims_and_all_disjoint_progresses(target):
                     'units': 'ms', 'solo': stats(solo), 'registration': stats(registrations),
                     'claim_transactions': len(timings), 'claim_transaction': stats(timings),
                     'disjoint_total_wait': stats(disjoint), 'overlap_total_wait': stats(overlap)}), flush=True)
+
+    anyio.run(run)
+
+
+def test_known_release_does_not_wait_for_registration_arbitration(target):
+    async def run():
+        async with rig(target[0], workers=1) as (engine, (queue,)):
+            lease = await acquire(queue, 'C')
+            async with engine.begin() as writer:
+                await cap.fence_transaction(writer)
+                assert await queue.release_known(lease)
+                assert not await queue.release_known(lease)
+            assert await count(engine) == 0
+
+    anyio.run(run)
+
+
+def test_known_release_recovers_once_after_a_transient_timeout(target, monkeypatch):
+    async def run():
+        async with rig(target[0], workers=2) as (engine, (owner, peer)):
+            held = await acquire(owner, 'A', execute_ms=3000)
+            waiting = asyncio.create_task(acquire(peer, 'A', ms=1800))
+            release = owner._release
+            attempts = []
+
+            async def delay_once(ticket):
+                attempts.append(ticket)
+                if len(attempts) == 1:
+                    await asyncio.sleep(cap._TX_SECONDS * 2)
+                return await release(ticket)
+
+            monkeypatch.setattr(owner, '_release', delay_once)
+            try:
+                assert await owner.release_known(held)
+                assert attempts == [held.ticket, held.ticket]
+                await peer.release_known(await waiting)
+                assert await count(engine) == 0
+            finally:
+                if not waiting.done():
+                    waiting.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await waiting
 
     anyio.run(run)
 

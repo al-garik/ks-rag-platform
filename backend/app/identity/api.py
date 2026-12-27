@@ -13,10 +13,6 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
-from ..model_adapters.operations import Operation
-from ..model_registry.development_plan import inspect_plan
-from ..model_registry.gateway import AdminSession, GatewayDenied, Probe
-from ..model_registry.resolution import RevisionRef
 from ..model_registry.custody import CustodyError
 from ..model_registry.endpoints import EndpointCapacityOccupied, EndpointChanged, EndpointCredentialConflict, EndpointMissing, EndpointPoolUnavailable
 from ..model_registry.models import ModelConfigConflict
@@ -345,61 +341,10 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
                 fresh = True
             return AccountResponse(identity, key, status=201, not_after=issued.expires_at,
                 read=partial(link_admin.receipt, entry, purpose=purpose, issued=issued, csrf=csrf, fresh=fresh))
-        if action == "model-verification-development-plan":
-            await read_json(request, set())
-            if policy.profile != 'managed-dev':
-                return failure(404, 'not-found')
-            return AccountResponse(identity, key, fenced=True,
-                read=partial(inspect_plan, gateway=identity.model_gateway, session=AdminSession(key, csrf)))
-        if action in {"model-verification-read", "model-verification-prepare", "model-verification-test", "model-verification-reconcile", "model-verification-activate"}:
-            preparing = action == "model-verification-prepare"
-            recovering = action == "model-verification-reconcile"
-            testing = action == "model-verification-test"
-            binding_fields = {"binding_id", "binding_version", "model_id", "model_version", "operation"}
-            values = await read_json(request, {"endpoint_id", "endpoint_version"} |
-                                     ({"action_id"} if preparing or testing or recovering else set()) | ({"previous"} if preparing else set()),
-                                     optional=frozenset(binding_fields | ({"probe"} if preparing or testing else set())))
-            selected_fields = binding_fields.intersection(values)
-            if selected_fields and selected_fields != binding_fields:
-                raise crypto.Invalid
-
-            def revision(prefix):
-                return RevisionRef(id=account_id(values[prefix + "_id"]), version=registry_version(values[prefix + "_version"]))
-
-            endpoint, binding, model = revision("endpoint"), None, None
-            operation = None
-            if selected_fields:
-                binding, model = revision("binding"), revision("model")
-                try:
-                    operation = Operation(values["operation"])
-                except ValueError:
-                    raise crypto.Invalid from None
-            probe = values.get('probe')
-            if probe is not None:
-                if type(probe) is not str or probe not in ({'vision', 'tool-call', 'tool-result', 'embedding-shape'} if binding else {'discover', 'tei-info'}):
-                    raise crypto.Invalid
-                probe = Probe(probe)
-            session = AdminSession(key, csrf)
-            selection = dict(endpoint=endpoint, binding=binding, model=model, operation=operation)
-            if action == "model-verification-activate":
-                if binding is None:
-                    raise crypto.Invalid
-                receipt = await identity.model_gateway.activate_inspector(session, **selection)
-                return AccountResponse(identity, key, read=partial(verification_receipt, service=service, csrf=csrf, command=receipt))
-            if preparing or testing or recovering:
-                operation_id = account_id(values["action_id"])
-                if operation_id.version != 4:
-                    raise crypto.Invalid
-                if preparing:
-                    previous = account_id(values["previous"]) if values["previous"] else None
-                    receipt = await identity.model_gateway.prepare_inspector(operation_id, previous, session, probe=probe, **selection)
-                elif recovering:
-                    receipt = await identity.model_gateway.reconcile_inspector(operation_id, session, **selection)
-                else:
-                    receipt = await identity.model_gateway.run_inspector(operation_id, session, probe=probe, **selection)
-                return AccountResponse(identity, key, read=partial(verification_receipt, service=service, csrf=csrf, command=receipt))
-            return AccountResponse(identity, key, fenced=True,
-                                   read=partial(identity.model_gateway.inspector, session=session, **selection))
+        if action.startswith("model-verification-"):
+            # Explicit authenticated closure until R3 replaces the old UI flow.
+            return AccountResponse(identity, key, status=410, fenced=True,
+                read=partial(verification_receipt, service=service, csrf=csrf, command="retired-in-r1"))
         if action == "model-config-list":
             if config_kind not in {"models", "bindings", "adapters", "endpoint-bindings"}:
                 raise crypto.Invalid
@@ -542,7 +487,7 @@ async def dispatch(request: Request, action: str, *, user_id: str | None = None,
         return AccountResponse(identity, key, status=409, read=partial(admin_receipt, payload={"status": "already-issued"}))
     except admin.LastAdministrator:
         return failure(409, "last-administrator")
-    except (Denied, GatewayDenied):
+    except Denied:
         if action in ENTRY_ACTIONS:
             return failure(400, "entry-unavailable")
         return failure(400 if action == "setup" else 403, "invalid-request")

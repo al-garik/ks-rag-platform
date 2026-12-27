@@ -1,4 +1,4 @@
-"""Staged S04-R1 conversion; no Alembic head until the single runtime cutover.
+"""Frozen S04-R1 (021) conversion inputs. Do not edit after release.
 
 Run only after stopping obsolete senders and taking the enclosing schema
 migration fence. Keep historical rows and opaque custody in their original tables.
@@ -7,18 +7,47 @@ migration fence. Keep historical rows and opaque custody in their original table
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from .capacity import ACTIVE_SCHEMA, _ARBITRATION_KEY, _CHANNEL
-
-
 R1_SCHEMA = 's04r1_managed_runtime'
 CUTOVER_GRACE_MS = 1000
+# These values are shared with the 021 writer protocol, fixed for this revision.
+_ARBITRATION_KEY = 7318409221
+_CHANNEL = 'model_capacity_change'
+
+ACTIVE_SCHEMA = (
+    '''CREATE TABLE model_capacity_ticket (
+        number bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        id uuid NOT NULL UNIQUE,
+        worker uuid NOT NULL,
+        actor uuid NOT NULL,
+        resources text[] NOT NULL CHECK (cardinality(resources) BETWEEN 1 AND 5),
+        enqueued_at timestamptz NOT NULL,
+        queue_until timestamptz NOT NULL CHECK (queue_until > enqueued_at),
+        execute_ms integer NOT NULL CHECK (execute_ms BETWEEN 1 AND 900000),
+        retry_until timestamptz,
+        rate_committed_at timestamptz,
+        dispatch_until timestamptz,
+        release_until timestamptz,
+        CHECK ((dispatch_until IS NULL AND release_until IS NULL)
+            OR (dispatch_until IS NOT NULL AND release_until IS NOT NULL AND release_until > dispatch_until))
+    )''',
+    '''CREATE INDEX model_capacity_waiting ON model_capacity_ticket (number)
+        WHERE dispatch_until IS NULL''',
+    '''CREATE INDEX model_capacity_occupied ON model_capacity_ticket USING gin (resources)
+        WHERE dispatch_until IS NOT NULL''',
+    '''CREATE INDEX model_capacity_queue_expiry ON model_capacity_ticket (queue_until)
+        WHERE dispatch_until IS NULL''',
+    '''CREATE INDEX model_capacity_lease_expiry ON model_capacity_ticket (release_until)
+        WHERE dispatch_until IS NOT NULL''',
+    '''CREATE TABLE model_capacity_rate (resource text PRIMARY KEY, admitted_at timestamptz NOT NULL)''',
+)
+
 
 _POLICY = '''CREATE TABLE model_connection_policy (
     endpoint_id uuid PRIMARY KEY REFERENCES model_endpoint(id),
     policy_id uuid NOT NULL UNIQUE,
     base_url text NOT NULL CHECK (length(base_url) BETWEEN 1 AND 1024),
     trust text NOT NULL CHECK (trust IN ('local', 'external')),
-    auth text NOT NULL CHECK (auth IN ('none', 'bearer', 'anthropic_key')),
+    auth text NOT NULL CHECK (auth IN ('none', 'bearer', 'anthropic_key', 'azure_key', 'gemini_key')),
     forwarding text NOT NULL CHECK (
         (trust='local' AND forwarding='local-only') OR
         (trust='external' AND forwarding='external' AND base_url LIKE 'https://%')),
@@ -28,13 +57,16 @@ _POLICY = '''CREATE TABLE model_connection_policy (
 )'''
 
 
-def convert(connection: Connection):
+def convert(connection: Connection, *, preview_fingerprint: str | None = None):
     """Use in one transaction on the fenced 020 predecessor. No secret I/O."""
     for statement in ACTIVE_SCHEMA:
         connection.execute(text(statement))
     connection.execute(text('ALTER TABLE model_endpoint_revision ALTER COLUMN concurrency_cap DROP NOT NULL'))
     connection.execute(text('''ALTER TABLE model_registration_revision
         ADD COLUMN concurrency_cap integer CHECK (concurrency_cap > 0)'''))
+
+    connection.execute(text('''ALTER TABLE model_binding_revision ADD COLUMN r1_dialect_from_version bigint
+        CHECK (r1_dialect_from_version > 0 AND r1_dialect_from_version = version - 1)'''))
 
     connection.execute(text(_POLICY))
     connection.execute(text('''CREATE TRIGGER managed_connection_policy_fence
@@ -99,3 +131,8 @@ def convert(connection: Connection):
         connection.execute(text(f'''CREATE TRIGGER model_r1_legacy_readonly
             BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON {table}
             FOR EACH STATEMENT EXECUTE FUNCTION model_r1_legacy_readonly()'''))
+
+    if preview_fingerprint is not None:
+        from .r1_frozen_inventory import correct_frozen_preview
+
+        correct_frozen_preview(connection, preview_fingerprint)

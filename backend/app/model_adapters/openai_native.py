@@ -5,21 +5,24 @@ manage tools. The gateway supplies a confined one-operation HTTP client.
 """
 
 import asyncio
+import re
 import base64
 import binascii
-from contextlib import aclosing
 from dataclasses import dataclass
 from types import SimpleNamespace
 
 from pydantic import ValidationError
 
+from .native_stream import NativeStream
 from .wire import AdapterError, EVENT_BYTES, EVENT_COUNT, Failure, decode_json
 
 
+# Allow SDK-native generation knobs without accepting extension fields such
+# as provider routing, remote search, uploads, or fallback via extra_body.
 _CHAT_FIELDS = frozenset({'model', 'messages', 'max_tokens', 'max_completion_tokens', 'stream', 'stream_options',
                           'tools', 'tool_choice', 'parallel_tool_calls', 'response_format', 'n', 'stop',
                           'temperature', 'top_p', 'presence_penalty', 'frequency_penalty', 'seed', 'logit_bias',
-                          'logprobs', 'top_logprobs', 'reasoning_effort', 'verbosity'})
+                          'logprobs', 'top_logprobs', 'reasoning_effort', 'verbosity', 'prediction', 'store', 'modalities'})
 _FINISH = frozenset({'stop', 'length', 'tool_calls', 'content_filter'})
 
 
@@ -34,7 +37,7 @@ def _inline_image(value):
     _require(bool(separator) and media in ('data:image/png;base64', 'data:image/jpeg;base64'))
     valid = False
     try:
-        valid = 0 < len(base64.b64decode(encoded, validate=True)) <= 256 * 1024
+        valid = bool(base64.b64decode(encoded, validate=True))
     except (ValueError, binascii.Error):
         pass
     _require(valid)
@@ -42,25 +45,25 @@ def _inline_image(value):
 
 def chat_request(body, *, model, settings, stream):
     data = decode_json(body)
-    _require(type(data) is dict and set(data) <= _CHAT_FIELDS)
+    _require(type(data) is dict and data.keys() <= _CHAT_FIELDS)
+    _require(data.get('store', False) is False and data.get('modalities') in (None, ['text']))
     _require(data.get('model') == model, Failure.EGRESS_DENIED)
     _require(data.get('stream', False) is stream and type(data.get('n', 1)) is int and data.get('n', 1) == 1)
     bounds = [data[k] for k in ('max_tokens', 'max_completion_tokens') if k in data]
     _require(len(bounds) == 1 and type(bounds[0]) is int and 1 <= bounds[0] <= settings.max_output_tokens)
     tools = data.get('tools', [])
-    _require(type(tools) is list and len(tools) <= 16)
+    _require(type(tools) is list)
     _require(not (tools or data.get('tool_choice') not in (None, 'none')) or settings.tool_calls)
     for tool in tools:
         _require(type(tool) is dict and tool.get('type') == 'function' and type(tool.get('function')) is dict)
     messages = data.get('messages')
-    _require(type(messages) is list and 1 <= len(messages) <= 64)
+    _require(type(messages) is list and bool(messages))
     for message in messages:
         _require(type(message) is dict and message.get('role') in ('system', 'developer', 'user', 'assistant', 'tool'))
         _require(not (message.get('role') == 'tool' or message.get('tool_calls')) or settings.tool_calls)
         content = message.get('content')
         _require(content is None or type(content) in (str, list))
         if type(content) is list:
-            _require(0 < len(content) <= 32)
             for part in content:
                 _require(type(part) is dict)
                 if part.get('type') == 'image_url':
@@ -81,13 +84,28 @@ def dense_request(body, *, model, settings):
     _require(data.get('dimensions') == expected)
 
 
-def sdk_client(base_url, client, *, sdk_type=None):
-    from openai import AsyncOpenAI
+# The manifest version proves one explicit Azure API version. New API
+# versions are separate provider contracts, never an ambient query override.
+AZURE_API_VERSION = '2024-10-21'
+
+
+def azure_query(pin):
+    deployment = pin.provider_model_id
+    if (re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', deployment) is None
+            or not pin.connection.base_url.endswith('/openai/deployments/' + deployment)):
+        raise AdapterError(Failure.UNSUPPORTED)
+    return 'api-version=' + AZURE_API_VERSION
+
+
+def sdk_client(base_url, client, *, azure=False):
+    from openai import AsyncAzureOpenAI, AsyncOpenAI
 
     # The transport installs custody-owned auth; do not hand the secret to the
     # SDK or permit ambient identity/headers/default provider clients.
-    return (sdk_type or AsyncOpenAI)(base_url=base_url, api_key='managed-transport', admin_api_key='', organization='', project='',
-                       webhook_secret='', default_headers={}, default_query={}, max_retries=0, http_client=client)
+    args = {'api_version': AZURE_API_VERSION} if azure else {}
+    return (AsyncAzureOpenAI if azure else AsyncOpenAI)(
+        base_url=base_url, api_key='managed-transport', admin_api_key='', organization='', project='',
+        webhook_secret='', default_headers={}, default_query={}, max_retries=0, http_client=client, **args)
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,8 +117,9 @@ class ChatClient:
 
 
 class ChatLifetime:
-    def __init__(self, deadline):
+    def __init__(self, deadline, authorize):
         self.deadline, self.active = deadline, True
+        self._authorize = authorize
 
     def close(self):
         self.active = False
@@ -110,6 +129,12 @@ class ChatLifetime:
             raise AdapterError(Failure.TIMEOUT)
         if not self.active:
             raise AdapterError(Failure.ATTEMPT_USED)
+
+
+    async def deliver(self):
+        self.check()
+        await self._authorize()
+        self.check()
 
 
 def chat_response(body):
@@ -125,9 +150,7 @@ def chat_response(body):
     for key in ('content', 'refusal'):
         _require(message.get(key) is None or type(message[key]) is str, Failure.PROTOCOL)
     calls = message.get('tool_calls') or []
-    _require(type(calls) is list and len(calls) <= 16 and bool(calls) == (choice['finish_reason'] == 'tool_calls'), Failure.PROTOCOL)
-    if choice['finish_reason'] == 'stop':
-        _require(bool(message.get('content') or message.get('refusal')), Failure.PROTOCOL)
+    _require(type(calls) is list and bool(calls) == (choice['finish_reason'] == 'tool_calls'), Failure.PROTOCOL)
     ids = set()
     for call in calls:
         _require(type(call) is dict and call.get('type') == 'function' and type(call.get('id')) is str
@@ -139,32 +162,13 @@ def chat_response(body):
         _require(type(decode_json(function['arguments'])) is dict, Failure.PROTOCOL)
 
 
-def chat_client(base_url, client, lifetime):
+def chat_client(base_url, client, lifetime, *, azure=False):
     import openai
 
-    class CheckedDecoder:
-        def __init__(self, native):
-            self.native = native
+    errors = (openai.OpenAIError, ValidationError, ValueError)
 
-        async def aiter_bytes(self, source):
-            # Native SSE frames are checked separately from wire chunks, even
-            # when several were buffered in one socket read.
-            async with aclosing(self.native.aiter_bytes(source)) as decoder:
-                async for event in decoder:
-                    lifetime.check()
-                    yield event
-
-    class SDK(openai.AsyncOpenAI):
-        def _make_sse_decoder(self):
-            return CheckedDecoder(super()._make_sse_decoder())
-
-        def _process_response_data(self, **kwargs):
-            lifetime.check()
-            try:
-                return super()._process_response_data(**kwargs)
-            except (openai.OpenAIError, ValidationError, ValueError) as error:
-                code = safe_failure(error)
-            raise AdapterError(code)
+    def guarded(result):
+        return NativeStream(result, lifetime, errors=errors, failure=safe_failure) if isinstance(result, openai.AsyncStream) else result
 
     class RawResult:
         def __init__(self, native):
@@ -174,8 +178,8 @@ def chat_client(base_url, client, lifetime):
         def parse(self):
             lifetime.check()
             try:
-                return self._native.parse()
-            except (openai.OpenAIError, ValidationError, ValueError) as error:
+                return guarded(self._native.parse())
+            except errors as error:
                 code = safe_failure(error)
             raise AdapterError(code)
 
@@ -191,11 +195,11 @@ def chat_client(base_url, client, lifetime):
             lifetime.check()
             try:
                 result = await invoke(**kwargs)
-            except (openai.OpenAIError, ValidationError, ValueError) as error:
+            except errors as error:
                 code = safe_failure(error)
             else:
-                lifetime.check()
-                return RawResult(result) if self._raw else result
+                await lifetime.deliver()
+                return RawResult(result) if self._raw else guarded(result)
             raise AdapterError(code)
 
         async def create(self, **kwargs):
@@ -204,7 +208,7 @@ def chat_client(base_url, client, lifetime):
         async def parse(self, **kwargs):
             return await self._call(self._native.parse, kwargs)
 
-    native = sdk_client(base_url, client, sdk_type=SDK)
+    native = sdk_client(base_url, client, azure=azure)
     return ChatClient(SimpleNamespace(completions=Completions(native.chat.completions)))
 
 
@@ -253,9 +257,9 @@ class ChatTerminal:
         delta = choice.get('delta')
         _require(type(delta) is dict, Failure.PROTOCOL)
         calls = delta.get('tool_calls')
-        _require(calls is None or (type(calls) is list and len(calls) <= 16), Failure.PROTOCOL)
+        _require(calls is None or type(calls) is list, Failure.PROTOCOL)
         for tool in calls or ():
-            _require(type(tool) is dict and type(tool.get('index')) is int and 0 <= tool['index'] < 16, Failure.PROTOCOL)
+            _require(type(tool) is dict and type(tool.get('index')) is int and tool['index'] >= 0, Failure.PROTOCOL)
             identity, name, arguments = self._tools.setdefault(tool['index'], ([], [], []))
             function = tool.get('function') or {}
             _require(type(function) is dict, Failure.PROTOCOL)

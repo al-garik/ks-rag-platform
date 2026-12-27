@@ -351,9 +351,9 @@ def test_admin_reads_are_ordered_through_final_authorized_handoff(target, monkey
             observe = service.observe
             audit = service.audit
 
-            async def observe_ordered(key, handoff, *, read=None):
+            async def observe_ordered(key, handoff, *, read=None, **options):
                 if key != read_key or read is None:
-                    return await observe(key, handoff, read=read)
+                    return await observe(key, handoff, read=read, **options)
 
                 async def visited(connection, install, row):
                     result = await read(connection, install, row)
@@ -369,7 +369,7 @@ def test_admin_reads_are_ordered_through_final_authorized_handoff(target, monkey
                 if not delivery_wins:
                     pending.set()
                     await release.wait()
-                return await observe(key, handed, read=visited)
+                return await observe(key, handed, read=visited, **options)
 
             async def audit_ordered(*args, **kwargs):
                 if kwargs.get('target') == reader:

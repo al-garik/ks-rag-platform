@@ -88,19 +88,20 @@ def test_wait_priority_queue_timeout_cancel_and_limit_decrease(target):
     anyio.run(run)
 
 
-def test_preview_predecessor_019_to_020_keeps_existing_rows(target):
+def test_preview_predecessor_019_to_020_keeps_existing_rows(target, tmp_path):
     """Rehearse only the already-packaged baseline migration with synthetic rows."""
     from alembic import command
     from sqlalchemy.exc import IntegrityError
     import pytest
 
     from backend.app import migrate
-    from backend.app.schema import migration_config, schema_head
+    from backend.app.schema import schema_head
+    from test_s04_r1_migration import predecessor_config
 
     async def run():
         settings = target[0]
         engine = settings.engine(migration=True)
-        config = migration_config()
+        config = predecessor_config(tmp_path / 'predecessor')
         objects = ('identity_account', 'model_endpoint', 'model_endpoint_revision', 'model_endpoint_credential',
                    'model_egress_approval', 'model_gateway_operation', 'model_gateway_reservation')
         keys = ("'00000000-0000-4000-8000-000000000001'", "'00000000-0000-4000-8000-000000000002'",

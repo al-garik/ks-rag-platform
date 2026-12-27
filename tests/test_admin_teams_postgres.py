@@ -324,7 +324,7 @@ def test_upgrade_from_accepted_revision_keeps_real_accounts_team_memberships_ses
     async def run():
         old = migration_config()
         scripts = tmp_path / 'accepted-migrations'
-        shutil.copytree('backend/migrations', scripts, ignore=shutil.ignore_patterns('007_*', '008_*', '009_*', '010_*', '011_*', '012_*', '013_*', '014_*', '015_*', '016_*', '017_*', '018_*', '019_*', '020_*', '__pycache__'))
+        shutil.copytree('backend/migrations', scripts, ignore=shutil.ignore_patterns('007_*', '008_*', '009_*', '010_*', '011_*', '012_*', '013_*', '014_*', '015_*', '016_*', '017_*', '018_*', '019_*', '020_*', '021_*', '__pycache__'))
         old.set_main_option('script_location', str(scripts))
         await migrate.upgrade(target[0], old)
         app = create_app(settings_loader=lambda: target[0], config_loader=lambda: old,
@@ -374,7 +374,7 @@ def test_team_projection_and_receipt_handoff_obeys_current_authority(target, mon
             delivered = []
             session_key = key(admin)
 
-            async def delay(key, handoff, *, read=None):
+            async def delay(key, handoff, *, read=None, **options):
                 if ordering == 'logout-first':
                     entered.set()
                     await release.wait()
@@ -388,7 +388,7 @@ def test_team_projection_and_receipt_handoff_obeys_current_authority(target, mon
                         return now
 
                     monkeypatch.setattr(service, 'database_time', sampled_clock)
-                return await observe(key, handoff, read=read)
+                return await observe(key, handoff, read=read, **options)
 
             monkeypatch.setattr(service, 'observe', delay)
             async with service.engine.connect() as competitor:

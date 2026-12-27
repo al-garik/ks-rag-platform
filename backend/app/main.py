@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 from types import SimpleNamespace
 from contextlib import AsyncExitStack, asynccontextmanager
 
@@ -19,7 +20,6 @@ from .model_registry import capacity
 from .model_registry.custody import OperatorKeys
 from .model_registry.endpoints import EndpointRegistry
 from .model_registry.gateway import ModelGateway
-from .model_registry.local_recovery import LocalRecovery
 from .model_registry.models import ModelConfiguration
 from .model_registry.pools import ModelRegistry
 from .model_registry.runtime_migration import R1_SCHEMA
@@ -58,11 +58,13 @@ def create_app(*, settings_loader=load_managed_postgres, config_loader=migration
                 app.state.identity = SimpleNamespace(policy=policy, service=service, entry=entry, admin=AdminUsers(entry),
                                                      teams=AdminTeams(entry), registry=ModelRegistry(entry),
                                                      endpoints=EndpointRegistry(entry, keys),
-                                                     model_gateway=ModelGateway(entry, keys, managed_capacity=queue,
-                                                                               local_recovery=LocalRecovery.from_environment() if queue is None else None),
+                                                     model_gateway=ModelGateway(entry, keys, managed_capacity=queue) if queue is not None else None,
                                                      models=ModelConfiguration(entry), inflight=0)
             except (Unavailable, OSError):
                 logging.getLogger(__name__).info("identity unavailable: profile or runtime not enabled")
+            if os.environ.get('RAG_R1_SERVING_CHECK'):
+                from .model_registry.preview_probe import startup_probe
+                await startup_probe(app.state.identity)
             yield
         finally:
             app.state.postgres = app.state.identity = None

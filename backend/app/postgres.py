@@ -35,6 +35,7 @@ class PostgresSettings:
     database: str
     username: str
     password: str = field(repr=False)
+    isolated_test: bool = False
 
     def engine(self, *, migration: bool = False, pool_size: int = POOL_SIZE) -> AsyncEngine:
         async def open_connection() -> asyncpg.Connection:
@@ -104,7 +105,7 @@ def load_managed_postgres(runtime: Path = ROOT / ".runtime") -> PostgresSettings
         # container and selected credential file define the project boundary.
         return PostgresSettings(
             address, values.get("POSTGRES_DB", "rag"), values.get("POSTGRES_USER", "rag"),
-            values["POSTGRES_PASSWORD"],
+            values["POSTGRES_PASSWORD"], isolated_test=mode == "1",
         )
     except OSError:
         raise PostgresConfigurationError("managed PostgreSQL configuration is invalid (file access)") from None

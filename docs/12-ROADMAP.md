@@ -51,7 +51,7 @@ Reference: [platform acceptance](execution/PLATFORM-ACCEPTANCE.md), A01 and foun
 | Task | Complexity | Outcome and acceptance |
 |---|---|---|
 | S04-R0 | H | Source and visual audit, real six-service baseline, bounded SDK/coordination experiments, interactive design exemplars, reconciled contracts and exact migration plan. Owner accepts design and scope before R1. |
-| S04-R1 | C | Replace execution in place: managed SDK-backed async/streaming clients, cooperative PostgreSQL admission and finite automatic release, security regression and six-service contract tests. |
+| S04-R1 | C | Replace execution in place: managed SDK-backed async/streaming clients, cooperative PostgreSQL admission and finite automatic release, security regression and six-service contract tests. [Owner accepted 2026-12-27](execution/S04-R1-EXECUTION.md#owner-acceptance-boundary); R2 not yet active. |
 | S04-R2 | H | Integrate approved shell/design system, live reusable production component catalogue and actual Users/Model Services exemplars in the current frontend. Owner reviews rendered result before replication. |
 | S04-R3 | C | Replace the existing registry workflow with pre-save connection/discovery, manual/bulk model registration and enablement; migrate current configuration and prove live operation, with TanStack Query for shared Model Services server state. Validate actual need for a profile or seed consumer. |
 | S04-R4 | H | Apply accepted UI direction to all existing screens, preserve RBAC/data, verify real journeys and resolve the retained signed-in cross-tab E2E failure. |

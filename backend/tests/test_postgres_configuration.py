@@ -75,12 +75,12 @@ def test_managed_configuration_fails_closed(managed_environment, monkeypatch, de
 
 
 def test_migration_cli_does_not_display_driver_messages(monkeypatch, capsys):
-    async def failing_upgrade(*args):
+    async def failing_upgrade(*args, **kwargs):
         raise RuntimeError("synthetic-secret in diagnostic")
 
     monkeypatch.setattr(migrate, "load_managed_postgres", lambda: None)
     monkeypatch.setattr(migrate, "upgrade", failing_upgrade)
-    assert migrate.main() == 1
+    assert migrate.main([]) == 1
     assert capsys.readouterr().err == "PostgreSQL upgrade failed (RuntimeError).\n"
 
 

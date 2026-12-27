@@ -1,9 +1,5 @@
-# S04-R1 — Active: managed model runtime and capacity
+# S04-R1 — Complete and owner-accepted
 
-The owner activated **S04-R1 only** on the clean integrated baseline `f1390f30174a1af61e581dbf81fa2b20256326fb`. Follow the [bounded sequential execution plan](S04-R1-EXECUTION.md), [recovery sequence](S04-R-RECOVERY-PLAN.md#r1--managed-model-runtime-and-capacity), [runtime and migration contract](S04-R-RUNTIME-CONTRACT.md) and [platform acceptance](PLATFORM-ACCEPTANCE.md#s04-r--managed-runtime-registry-and-ui-recovery).
+The owner accepted **S04-R1** on 2026-12-27. The [in-place cutover](S04-R1-EXECUTION.md#in-place-preview-cutover--2026-12-27) left the existing preview on the same database at revision `s04r1_managed_runtime`. All six saved routes passed through the managed Gateway after migration and again inside the serving worker; the owner-origin readiness check returned HTTP 200. Independent Quality and Principal both passed; see the [owner acceptance record](S04-R1-EXECUTION.md#owner-acceptance-boundary) and [execution ledger](INDEX.md).
 
-The owner accepted [S04-R0](S04-R0-COMPLETION.md#owner-acceptance) at `d71ac5be33267878f268cd0774f9a414819fc83f` as research and architecture evidence only. No baseline failures or remaining acceptance checks are waived. S04.5d and S04.6 are superseded; R2–R5 are not active and S05+ stays frozen until R5 acceptance.
-
-Keep the existing preview, database and credential custody. Stop at R1 owner acceptance after reviewed technical evidence; do not start R2. See the [execution ledger](INDEX.md) for historical results, not authorization for historical continuation or legacy manual provider recovery.
-
-The [integrated Gateway checkpoint](S04-R1-EXECUTION.md#integrated-gateway-on-the-isolated-app--not-preview-cutover) records combined app/SDK/capacity proof on isolated PostgreSQL. Remaining provider coverage, the six saved live routes and preview cutover are outstanding.
+**No task is active.** S04-R2 is next in the [recovery sequence](S04-R-RECOVERY-PLAN.md#r2--design-system-and-application-shell) but has not been activated. Preserve the existing preview, database and credential custody. The R4/R5 signed-in cross-tab E2E failure remains unresolved; R3–R5 are not active and S05+ stays frozen until R5 acceptance. The [runtime contract](S04-R-RUNTIME-CONTRACT.md) and [platform acceptance](PLATFORM-ACCEPTANCE.md#s04-r--managed-runtime-registry-and-ui-recovery) continue to apply.

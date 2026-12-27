@@ -173,6 +173,27 @@ def owned_group_members(pgid: int, *, verify_checkout: bool = True) -> list[int]
     return members
 
 
+def session_quiescent(session: int) -> bool:
+    """Prove no live member of this session or its main process group remains."""
+    try:
+        for entry in Path("/proc").iterdir():
+            if not entry.name.isdecimal():
+                continue
+            try:
+                info = (entry / "stat").read_bytes()
+            except (FileNotFoundError, ProcessLookupError):
+                continue  # Exited between directory enumeration and stat.
+            end = info.rfind(b")")
+            if end < 0:
+                return False
+            fields = info[end + 2:].split()
+            if (int(fields[2]) == session or int(fields[3]) == session) and fields[0] not in {b"Z", b"X"}:
+                return False
+    except (OSError, ValueError, IndexError):
+        return False
+    return True
+
+
 def require_recorded_process(record: dict[str, Any]) -> None:
     if not identity_matches(record) and not reconcile_process_identity(record):
         raise LifecycleError(
@@ -690,29 +711,26 @@ def preview_custody_environment() -> dict[str, str]:
             "KS_RAG_CREDENTIAL_KEY_FILES": json.dumps({data["key_id"]: str(key_file)})}
 
 
-def preview_model_recovery() -> str | None:
-    directory = RUNTIME / "preview-model-recovery"
-    # The backend checks ownership/modes and fails closed on a required approval.
-    return str(directory) if directory.exists() else None
-
-
 def start_backend(name: str, target: tuple[str, str], profile: str | None = None, *,
-                  fixture_keys: dict[str, str] | None = None, fixture_recovery: str | None = None) -> dict[str, Any]:
+                  fixture_keys: dict[str, str] | None = None,
+                  serving_probe: tuple[Path, str] | None = None) -> dict[str, Any]:
     api_command = [
         "uv", "run", "--locked", "--directory", "backend", "uvicorn", "app.main:app",
-        "--host", "127.0.0.1", "--port", str(PORTS[name]), "--reload",
+        "--host", "127.0.0.1", "--port", str(PORTS[name]),
         "--no-proxy-headers", "--no-access-log",
     ]
     test = name == "test_backend"
     identity = identity_environment(test)
     custody = (fixture_keys or {}) if test else preview_custody_environment() if identity else {}
-    recovery = fixture_recovery if test else preview_model_recovery() if identity else None
     env = {**postgres_environment(test, target, profile), **identity, **custody}
-    if recovery:
-        env['KS_RAG_GATEWAY_RECOVERY_DIR'] = recovery
+    if serving_probe is not None:
+        if test or not identity:
+            raise LifecycleError("the one-shot serving check requires the existing managed preview")
+        directory, fingerprint = serving_probe
+        env.update(RAG_R1_SERVING_CHECK=str(directory), RAG_R1_SERVING_FINGERPRINT=fingerprint)
+    else:
+        api_command.append("--reload")
     record = start_process(name, api_command, env, ROOT)
-    if recovery and not test:
-        record['preview_model_recovery'] = recovery
     if not test and custody:
         record["preview_custody"] = custody
     record["postgres_target"] = list(target)
@@ -721,7 +739,7 @@ def start_backend(name: str, target: tuple[str, str], profile: str | None = None
 
 
 def start_app_processes(*, test: bool = False, on_start: Any = None, profile: str | None = None,
-                        fixture_keys: dict[str, str] | None = None, fixture_recovery: str | None = None) -> dict[str, dict[str, Any]]:
+                        fixture_keys: dict[str, str] | None = None) -> dict[str, dict[str, Any]]:
     backend_name = "test_backend" if test else "backend"
     frontend_name = "test_frontend" if test else "frontend"
     backend_port = PORTS[backend_name]
@@ -734,7 +752,7 @@ def start_app_processes(*, test: bool = False, on_start: Any = None, profile: st
     target = managed_postgres(TEST_PROJECT if test else DEV_PROJECT)
     records: dict[str, dict[str, Any]] = {}
     try:
-        fixture_options = {key: value for key, value in (('fixture_keys', fixture_keys), ('fixture_recovery', fixture_recovery)) if value}
+        fixture_options = {key: value for key, value in (('fixture_keys', fixture_keys),) if value}
         records[backend_name] = start_backend(backend_name, target, profile, **fixture_options)
         if on_start:
             on_start(backend_name, records[backend_name])
@@ -787,15 +805,26 @@ def stop_process(record: dict[str, Any], timeout: float | None = None) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         members = owned_group_members(int(record["pgid"]))
-        if members is None:
-            raise LifecycleError(f"refusing to signal process group {record.get('pgid')}: checkout ownership changed")
-        if not members:
+        if members == []:
             return
+        # An exiting child can lose its cwd before /proc reports it dead.
+        # Observe until the grace deadline; do not signal on uncertain ownership.
         time.sleep(0.1)
     members = owned_group_members(int(record["pgid"]))
     if members is None:
         raise LifecycleError(f"refusing to signal process group {record.get('pgid')}: checkout ownership changed")
-    os.killpg(int(record["pgid"]), signal.SIGKILL)
+    if not members:
+        return
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(int(record["pgid"]), signal.SIGKILL)
+    deadline = time.monotonic() + 2
+    while True:
+        members = owned_group_members(int(record["pgid"]))
+        if members == []:
+            return
+        if members is None or time.monotonic() >= deadline:
+            raise LifecycleError("could not prove the owned process group is quiescent")
+        time.sleep(0.05)
 
 
 def process_health(record: dict[str, Any]) -> str:
@@ -839,6 +868,8 @@ def dev_processes_healthy(processes: dict[str, dict[str, Any]]) -> bool:
 
 def dev_up(args: argparse.Namespace) -> None:
     data = read_ledger()
+    if data.get("backend_maintenance"):
+        raise LifecycleError("the owned backend is in maintenance; use backend-start")
     processes = data.setdefault("processes", {})
     previous_project = data.get("projects", {}).get(DEV_PROJECT, {})
     use_valkey = args.with_valkey or previous_project.get("queue_candidate_opt_in", False)
@@ -866,11 +897,9 @@ def dev_up(args: argparse.Namespace) -> None:
         backend = data["processes"].get("backend")
         desired_identity = identity_environment(False).get("RAG_IDENTITY_ORIGIN")
         desired_custody = preview_custody_environment() if desired_identity else {}
-        desired_recovery = preview_model_recovery() if desired_identity else None
         if (backend is None or backend.get("postgres_target") != list(target)
                 or backend.get("identity_origin") != desired_identity
-                or backend.get("preview_custody", {}) != desired_custody
-                or backend.get("preview_model_recovery") != desired_recovery):
+                or backend.get("preview_custody", {}) != desired_custody):
             print("Refreshing the owned development backend for its runtime configuration.")
             if backend is not None:
                 stop_process(backend)
@@ -972,6 +1001,8 @@ def dev_logs(args: argparse.Namespace) -> None:
 
 def dev_down(_: argparse.Namespace) -> None:
     data = read_ledger()
+    if data.get("backend_maintenance"):
+        raise LifecycleError("the owned backend is in maintenance; preserve the preview services")
     rows = compose_snapshot(DEV_PROJECT)
     validate_project_ownership(DEV_PROJECT, rows)
     errors = []
@@ -1026,7 +1057,7 @@ def run_test_command(command: list[str], env: dict[str, str], lock_fd: int) -> i
 
 
 def run_test_slot(command: list[str], *, browser: bool, lock_fd: int, postgres_acceptance: bool = False,
-                  fixture_keys: dict[str, str] | None = None, fixture_recovery: str | None = None) -> None:
+                  fixture_keys: dict[str, str] | None = None) -> None:
     data = read_ledger()
     processes = data.setdefault("processes", {})
     test_names = ["test_frontend", "test_backend"]
@@ -1066,7 +1097,7 @@ def run_test_slot(command: list[str], *, browser: bool, lock_fd: int, postgres_a
             )
             if status:
                 raise LifecycleError(f"test PostgreSQL migration failed with exit status {status}")
-            fixture_options = {key: value for key, value in (('fixture_keys', fixture_keys), ('fixture_recovery', fixture_recovery)) if value}
+            fixture_options = {key: value for key, value in (('fixture_keys', fixture_keys),) if value}
             started = start_app_processes(test=True, on_start=persist_test_process, profile=profile, **fixture_options)
         data.setdefault("projects", {})[TEST_PROJECT] = project_record(
             TEST_PROJECT, compose_snapshot(TEST_PROJECT)
@@ -1077,8 +1108,6 @@ def run_test_slot(command: list[str], *, browser: bool, lock_fd: int, postgres_a
         env = {**os.environ, "KS_RAG_RUN_S012": "1" if postgres_acceptance else "0"}
         if browser:
             env = {**postgres_environment(True, target, profile), **identity_environment(True)}
-            if fixture_recovery:
-                env['KS_RAG_GATEWAY_RECOVERY_DIR'] = fixture_recovery
         status = run_test_command(command, env, lock_fd)
         if status:
             raise LifecycleError(f"test command failed with exit status {status}: {shlex.join(command)}")
@@ -1127,23 +1156,132 @@ def test_integration(args: argparse.Namespace) -> None:
     run_test_slot(command, browser=False, lock_fd=args.lifecycle_fd, postgres_acceptance=True)
 
 
-def db_upgrade(_: argparse.Namespace) -> None:
+def r1_fingerprint() -> str:
+    path = RUNTIME / "s04-r0-live-inventory.fingerprint"
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as handle:
+            info = os.fstat(handle.fileno())
+            if not (stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid() and stat.S_IMODE(info.st_mode) == 0o600):
+                raise LifecycleError("invalid frozen preview inventory file")
+            fingerprint = handle.read(65)
+    except OSError:
+        raise LifecycleError("frozen preview inventory is not accessible") from None
+    if re.fullmatch(rb"[0-9a-f]{64}", fingerprint) is None:
+        raise LifecycleError("invalid frozen preview inventory fingerprint")
+    return fingerprint.decode("ascii")
+
+
+def maintenance_backend(data: dict[str, Any], target: tuple[str, str]) -> dict[str, Any]:
+    maintenance = data.get("backend_maintenance")
+    if not maintenance or "backend" in data.get("processes", {}) or maintenance.get("postgres_target") != list(target):
+        raise LifecycleError("owned backend is not stopped for maintenance on the verified database")
+    frontend = data.get("processes", {}).get("frontend")
+    if not frontend or not frontend_is_live(frontend) or maintenance.get("identity_origin") != data.get("origin"):
+        raise LifecycleError("owned preview frontend or origin changed")
+    check_port(PORTS["backend"], "127.0.0.1")
+    return maintenance
+
+
+def backend_stop(_: argparse.Namespace) -> None:
+    data = read_ledger()
+    target = managed_postgres(DEV_PROJECT)
+    backend = data.get("processes", {}).get("backend")
+    frontend = data.get("processes", {}).get("frontend")
+    if (data.get("backend_maintenance") or not backend or not frontend or not frontend_is_live(frontend)
+            or backend.get("postgres_target") != list(target) or not data.get("origin")
+            or backend.get("identity_origin") != data["origin"]):
+        raise LifecycleError("could not verify the owned preview backend, frontend and database")
+    # Refuse before stopping anything if the fixed proof has been lost.
+    r1_fingerprint()
+    custody = preview_custody_environment()
+    if (identity_environment(False).get("RAG_IDENTITY_ORIGIN") != backend["identity_origin"]
+            or custody != backend.get("preview_custody", {})):
+        raise LifecycleError("current identity or provider custody setup differs from the owned backend")
+    if (identity_matches(backend) or reconcile_process_identity(backend)) and owns_frontend_listener(backend, host="127.0.0.1"):
+        stop_process(backend)
+    elif not (
+        # A previous owned shutdown may have exited before recording the fence.
+        # Adopt quiescence only: this branch never signals a process.
+        backend.get("name") == "backend" and backend.get("checkout") == str(ROOT)
+        and backend.get("port") == PORTS["backend"] and type(backend.get("pid")) is int
+        and backend["pid"] > 1 and backend["pid"] == backend.get("pgid")
+        and proc_identity(backend["pid"]) is None
+    ):
+        raise LifecycleError("could not verify the owned preview backend or prove it quiescent")
+    if not session_quiescent(backend["pgid"]):
+        raise LifecycleError("could not prove the owned preview backend session is quiescent")
+    check_port(PORTS["backend"], "127.0.0.1")
+    data["backend_maintenance"] = {"postgres_target": backend["postgres_target"],
+        "identity_origin": backend["identity_origin"], "preview_custody": custody, "stage": "stopped"}
+    data["processes"].pop("backend")
+    write_ledger(data)
+    print("Only the owned preview backend stopped; frontend and database are unchanged.")
+
+
+def backend_start(_: argparse.Namespace) -> None:
+    data = read_ledger()
+    target = managed_postgres(DEV_PROJECT)
+    maintenance = maintenance_backend(data, target)
+    if maintenance.get("stage") != "live-verified":
+        raise LifecycleError("managed migration and maintenance live verification have not completed")
+    if (identity_environment(False).get("RAG_IDENTITY_ORIGIN") != maintenance["identity_origin"]
+            or preview_custody_environment() != maintenance["preview_custody"]):
+        raise LifecycleError("backend identity or provider custody setup differs from the verified preview")
+    fingerprint = r1_fingerprint()
+    with tempfile.TemporaryDirectory(prefix="r1-serving-", dir=RUNTIME) as directory:
+        result_file = Path(directory) / "result.json"
+        backend = start_backend("backend", target, serving_probe=(Path(directory), fingerprint))
+        try:
+            deadline = time.monotonic() + 135
+            while not result_file.exists():
+                if time.monotonic() >= deadline or not owned_group_members(int(backend["pgid"])):
+                    raise LifecycleError("owned worker did not report its managed route check")
+                time.sleep(0.1)
+            with result_file.open(encoding="utf-8") as file:
+                evidence = json.loads(file.read(8192))
+            for row in evidence["routes"]:
+                print(json.dumps(row), flush=True)
+            if not evidence["verified"] or len(evidence["routes"]) != 6:
+                raise LifecycleError("managed route check failed in the serving worker")
+            wait_api_health(PORTS["backend"], timeout=15)
+            if (not reconcile_process_identity(backend) or not owns_frontend_listener(backend, host="127.0.0.1")
+                    or evidence["pid"] not in (owned_group_members(int(backend["pgid"])) or ())):
+                raise LifecycleError("cannot verify the replacement backend process identity")
+            with urllib.request.urlopen(f"http://127.0.0.1:{PORTS['backend']}/api/readyz", timeout=3) as response:
+                if response.status != 200 or json.loads(response.read()) != {"status": "ready"}:
+                    raise LifecycleError("replacement backend schema is not ready")
+            data["processes"]["backend"] = backend
+            data["r1_serving_check"] = evidence
+            data.pop("backend_maintenance")
+            data["commit"] = git_commit()
+            data["updated_at"] = int(time.time())
+            write_ledger(data)
+        except BaseException as error:
+            stop_process(backend)
+            if isinstance(error, (OSError, ValueError, KeyError, TypeError)):
+                raise LifecycleError("replacement backend readiness check failed") from None
+            raise
+    print("Owned preview backend restarted and ready; frontend and database are unchanged.")
+
+
+def db_upgrade(args: argparse.Namespace) -> None:
     target = managed_postgres(DEV_PROJECT)
     env = postgres_environment(False, target)
-    run(["uv", "run", "--locked", "python", "-m", "backend.app.migrate"], env=env)
-
-
-def model_recovery_operator(args: argparse.Namespace) -> None:
-    directory = preview_model_recovery()
-    backend = read_ledger().get('processes', {}).get('backend')
-    if (not directory or not backend or backend.get('preview_model_recovery') != directory
-            or not (identity_matches(backend) or reconcile_process_identity(backend))):
-        raise LifecycleError('the owned preview is not configured for local model recovery')
-    target = managed_postgres(DEV_PROJECT)
-    if backend.get('postgres_target') != list(target):
-        raise LifecycleError('the owned preview database does not match model recovery setup')
-    command = ['uv', 'run', '--locked', 'python', '-m', 'backend.app.model_registry.local_recovery', directory, str(args.operation_id)]
-    run(command, env=postgres_environment(False, target))
+    command = ["uv", "run", "--locked", "python", "-m", "backend.app.migrate", "--managed-preview"]
+    data = read_ledger()
+    if args.r1_preview_cutover:
+        maintenance = maintenance_backend(data, target)
+        if maintenance.get("stage") != "stopped":
+            raise LifecycleError("managed preview migration is not at the stopped predecessor stage")
+        env["RAG_R1_PREVIEW_FINGERPRINT"] = r1_fingerprint()
+        command.append("--r1-preview-cutover")
+    elif data.get("backend_maintenance"):
+        raise LifecycleError("maintained preview migration requires --r1-preview-cutover")
+    run(command, env=env)
+    if args.r1_preview_cutover:
+        maintenance["stage"] = "migrated"
+        write_ledger(data)
 
 
 def identity_operator(args: argparse.Namespace) -> None:
@@ -1183,17 +1321,8 @@ def test_e2e(args: argparse.Namespace) -> None:
         command.append("--links-only")
     if args.pools_only:
         command.append("--pools-only")
-    if args.verification_only:
-        command.append("--verification-only")
     if args.models_only:
         command.append("--models-only")
-    if args.verification_only:
-        with tempfile.TemporaryDirectory(prefix="ks-rag-synthetic-recovery-", dir="/tmp") as directory:
-            lock = Path(directory) / 'senders.lock'
-            with os.fdopen(os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='ascii') as file:
-                file.write(str(uuid.uuid4()))
-            run_test_slot(command, browser=True, lock_fd=args.lifecycle_fd, fixture_recovery=directory)
-        return
     if not args.endpoints_only:
         run_test_slot(command, browser=True, lock_fd=args.lifecycle_fd)
         return
@@ -1224,12 +1353,11 @@ def main() -> int:
     e2e = commands.add_parser("test-e2e").add_mutually_exclusive_group()
     e2e.add_argument("--links-only", action="store_true", help="run setup and the S03.3 browser journey")
     e2e.add_argument("--endpoints-only", action="store_true", help="run setup and the S04.2b browser journey")
-    e2e.add_argument("--verification-only", action="store_true", help="run setup and the S04.5d isolated provider journey")
     e2e.add_argument("--models-only", action="store_true", help="run setup and the S04.3 browser journey")
     e2e.add_argument("--pools-only", action="store_true", help="run setup and the S04.2a browser journey")
-    commands.add_parser("db-upgrade")
-    recovery = commands.add_parser('model-recovery')
-    recovery.add_argument('operation_id', type=uuid.UUID)
+    commands.add_parser("backend-stop", help="fence only the verified preview backend for R1 maintenance")
+    commands.add_parser("backend-start", help="restart only the verified preview backend after R1 maintenance")
+    commands.add_parser("db-upgrade").add_argument("--r1-preview-cutover", action="store_true")
     operator = commands.add_parser("identity").add_subparsers(dest="operation_action", required=True)
     operator.add_parser("status").add_argument("--operation")
     arm = operator.add_parser("arm")
@@ -1256,7 +1384,8 @@ def main() -> int:
         "test-s011": test_s011,
         "test-e2e": test_e2e,
         "db-upgrade": db_upgrade,
-        "model-recovery": model_recovery_operator,
+        "backend-stop": backend_stop,
+        "backend-start": backend_start,
         "identity": identity_operator,
     }[args.action]
     def interrupt_on_term(_signum, _frame):

@@ -1,7 +1,6 @@
-"""S04.1b model operation adapters; deliberately not wired into the application."""
+"""Managed provider dialect metadata and bounded failure codes."""
 
-from .adapters import MANIFESTS, AdapterManifest, invoke, require_support, stream_chat
-from .wire import AdapterError, ApprovedAttempt, Failure
+from .adapters import MANIFESTS, AdapterManifest
+from .wire import AdapterError, Failure
 
-__all__ = ["MANIFESTS", "AdapterManifest", "AdapterError", "ApprovedAttempt", "Failure",
-           "invoke", "require_support", "stream_chat"]
+__all__ = ["MANIFESTS", "AdapterManifest", "AdapterError", "Failure"]

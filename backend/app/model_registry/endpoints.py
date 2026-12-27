@@ -14,7 +14,8 @@ from ..identity.admin import AdminUsers
 from ..identity.service import ExpiredFreshness
 from ..model_adapters.wire import AuthMode
 from .custody import CredentialRef, CustodyError, Envelope
-from .gateway_ledger import occupied
+from .capacity import active_physical_lease
+from .runtime_migration import R1_SCHEMA
 from .pools import CAP_MAX, PAGE_SIZE, VERSION_MAX, pool_text
 
 
@@ -100,7 +101,7 @@ class EndpointConfig:
     @classmethod
     def parse(cls, values):
         auth, trust = values['auth'], values['trust']
-        if trust not in ('local', 'external') or auth not in ('none', 'bearer', 'anthropic_key'):
+        if trust not in ('local', 'external') or auth not in ('none', 'bearer', 'anthropic_key', 'azure_key', 'gemini_key'):
             raise crypto.Invalid
         queue, transport, rate, retries = (values[n] for n in ('queue_ms', 'transport_ms', 'rate_per_minute', 'retries'))
         if (any(type(value) is not int for value in (queue, transport, retries))
@@ -181,8 +182,9 @@ class EndpointRegistry:
             async with self.identity.finish_before(connection, *self.entry.session_deadlines(actor, fresh=fresh)):
                 if previous is not None:
                     old_url = json.loads(previous.config)['base_url']
-                    if (pool != previous.pool_id or old_url != config['base_url']) and await occupied(
-                            connection, (identifier,), (previous.pool_id, pool)):
+                    if (self.identity.revision == R1_SCHEMA
+                            and (pool != previous.pool_id or old_url != config['base_url']) and await active_physical_lease(
+                            connection, (identifier,), (previous.pool_id, pool))):
                         raise EndpointCapacityOccupied
                 if pool is not None and (previous is None or pool != previous.pool_id):
                     enabled = await connection.scalar(text('SELECT enabled FROM model_capacity_pool WHERE id=:id FOR SHARE'), {'id': pool})

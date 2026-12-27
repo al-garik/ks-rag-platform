@@ -1,6 +1,9 @@
-"""Rehearse the staged R1 conversion without changing the registered Alembic head."""
+"""Rehearse the packaged R1 conversion on isolated PostgreSQL."""
 
-import os
+import re
+import subprocess
+from dataclasses import replace
+from shutil import copyfile
 from pathlib import Path
 from uuid import UUID
 
@@ -11,38 +14,78 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from backend.app import migrate
+from backend.app.postgres import load_managed_postgres
+from scripts import dev
 from backend.app.model_registry.capacity import configured_caps, scope_keys
 from backend.app.model_registry.runtime_migration import CUTOVER_GRACE_MS, R1_SCHEMA
 from backend.app.schema import migration_config
 from test_identity_postgres import pytestmark, target  # noqa: F401
 
 
-def staged_config(directory, *, fail=False):
-    directory.mkdir()
+def predecessor_config(directory):
+    versions = directory / 'versions'
+    versions.mkdir(parents=True)
     config = migration_config()
-    versions = Path(config.config_file_name).parent / 'migrations' / 'versions'
-    config.set_main_option('version_locations', os.pathsep.join(map(str, (versions, directory))))
-    (directory / '021_staged_r1.py').write_text(f"""from alembic import op
-from backend.app.model_registry.runtime_migration import convert
-revision = {R1_SCHEMA!r}
-down_revision = 's045d_resource_capacity'
-branch_labels = None
-depends_on = None
-
-def upgrade():
-    convert(op.get_bind())
-""" + ("    raise RuntimeError('fixture rollback after conversion')\n" if fail else ""))
+    root = Path(config.get_main_option('script_location'))
+    copyfile(root / 'env.py', directory / 'env.py')
+    for path in (root / 'versions').glob('*.py'):
+        if path.name[:3].isdigit() and 1 <= int(path.name[:3]) <= 20:
+            copyfile(path, versions / path.name)
+    config.set_main_option('script_location', str(directory))
     return config
 
 
+def rollback_conversion(context):
+    original = command.upgrade
+
+    def fail(config, revision):
+        original(config, revision)
+        raise RuntimeError('fixture rollback after conversion')
+
+    context.setattr(command, 'upgrade', fail)
+
+
+async def rehearse_backup_restore(target, snapshot, expected, monkeypatch):
+    container, _ = target[2]
+    source = target[0].database
+    assert re.fullmatch(r's012_[0-9a-f]{32}', source)
+    dump = subprocess.run(['docker', 'exec', container, 'sh', '-c',
+        'exec pg_dump -Fc -U "$POSTGRES_USER" --no-owner --no-acl "$1"', 'dump', source],
+        capture_output=True, timeout=30)
+    assert dump.returncode == 0 and 0 < len(dump.stdout) < 1024 * 1024
+    with dev.isolated_postgres() as (target_db, profile), monkeypatch.context() as environment:
+        assert target_db == target[2]
+        for name, value in dev.postgres_environment(True, target_db, profile).items():
+            if name.startswith('RAG_'):
+                environment.setenv(name, value)
+        restored = load_managed_postgres()
+        assert re.fullmatch(r's012_[0-9a-f]{32}', restored.database) and restored.database != source
+        restore = subprocess.run(['docker', 'exec', '-i', container, 'sh', '-c',
+            'exec pg_restore -U "$POSTGRES_USER" --role="$1" --exit-on-error --no-owner --no-acl -d "$1"',
+            'restore', restored.database], input=dump.stdout, capture_output=True, timeout=30)
+        assert restore.returncode == 0  # Do not print dump data or driver diagnostics.
+        engine = restored.engine(migration=True)
+        try:
+            async with engine.begin() as db:
+                assert await db.scalar(text('SELECT version_num FROM alembic_version')) == 's045d_resource_capacity'
+                assert await snapshot(db) == expected
+            await migrate.upgrade(restored, migration_config())
+            async with engine.begin() as db:
+                assert await db.scalar(text('SELECT version_num FROM alembic_version')) == R1_SCHEMA
+                assert await snapshot(db) == expected
+        finally:
+            await engine.dispose()
+
+
 @pytest.mark.parametrize('previous', ['s045d_activation_evidence', 's045d_resource_capacity', None])
-def test_staged_conversion_preserves_history_and_exact_policy(target, tmp_path, previous):
-    staged = staged_config(tmp_path / 'staged')
+def test_staged_conversion_preserves_history_and_exact_policy(target, tmp_path, previous, monkeypatch):
+    staged = migration_config()
+    predecessor = predecessor_config(tmp_path / 'predecessor')
 
     async def run():
         engine = target[0].engine(migration=True)
-        config = migration_config()
-        protected = ('identity_account', 'identity_installation', 'identity_team', 'identity_session', 'identity_membership', 'identity_credential',
+        config = predecessor
+        protected = ('identity_account', 'identity_installation', 'identity_team', 'identity_session', 'identity_membership', 'identity_credential', 'identity_entry_proof',
                      'model_capacity_pool', 'model_endpoint', 'model_endpoint_revision', 'model_endpoint_credential',
                      'model_registration', 'model_registration_revision', 'model_binding', 'model_binding_revision',
                      'model_egress_approval', 'model_gateway_operation', 'model_gateway_reservation')
@@ -61,7 +104,8 @@ def test_staged_conversion_preserves_history_and_exact_policy(target, tmp_path, 
             result = {}
             for table in protected:
                 remove = (' - ARRAY[\'r1_marked_at\',\'r1_state\']' if table == 'model_gateway_operation' else
-                          " - 'concurrency_cap'" if table == 'model_registration_revision' else '')
+                          " - 'concurrency_cap'" if table == 'model_registration_revision' else
+                          " - 'r1_dialect_from_version'" if table == 'model_binding_revision' else '')
                 result[table] = await db.scalar(text(f'SELECT jsonb_agg(row ORDER BY row) FROM '
                     f'(SELECT to_jsonb(t){remove} AS row FROM {table} AS t) q'))
             return result
@@ -72,6 +116,15 @@ def test_staged_conversion_preserves_history_and_exact_policy(target, tmp_path, 
                     await db.run_sync(baseline)
                     fixtures = (
                         f"INSERT INTO identity_account (id,login,platform_role) VALUES ('{actor}','r1-fixture','admin')",
+                        f"INSERT INTO identity_credential (account_id,phc) VALUES ('{actor}','fixture PHC envelope')",
+                        f"INSERT INTO identity_team (id,name) VALUES ('{one}','Synthetic team')",
+                        f"INSERT INTO identity_membership VALUES ('{one}','{actor}')",
+                        f"""INSERT INTO identity_session (digest,account_id,auth_epoch,csrf,idle_until,absolute_until,fresh_until)
+                            VALUES (decode(repeat('01',32),'hex'),'{actor}',0,repeat('s',43), clock_timestamp()+interval '1 hour',
+                                clock_timestamp()+interval '2 hours',clock_timestamp()+interval '10 minutes')""",
+                        f"""INSERT INTO identity_entry_proof (id,purpose,digest,issuer_id,assigned_role,team_id,issued_at,expires_at)
+                            VALUES ('{two}','invite',decode(repeat('02',32),'hex'),'{actor}','user','{one}',clock_timestamp(),
+                                clock_timestamp()+interval '1 hour')""",
                         f"INSERT INTO model_capacity_pool (id,name,description,concurrency_cap,enabled,version) VALUES ('{pool}','Fixture pool','',2,true,1)",
                         f"""INSERT INTO model_endpoint (id,version,trust_revoked,quarantined) VALUES
                             ('{one}',1,false,false),('{two}',2,false,false),('{stale}',2,false,false),
@@ -112,9 +165,20 @@ def test_staged_conversion_preserves_history_and_exact_policy(target, tmp_path, 
                 async with engine.begin() as db:
                     assert await db.scalar(text('SELECT version_num FROM alembic_version')) == current
                     assert await snapshot(db) == before
+            if previous is not None:
+                with pytest.raises(migrate.PreviewMaintenanceRequired):
+                    await migrate.upgrade(target[0], staged, managed_preview=True)
+                with pytest.raises(migrate.PreviewMaintenanceRequired):
+                    await migrate.upgrade(replace(target[0], isolated_test=False), staged)
+                async with engine.begin() as db:
+                    assert await db.scalar(text('SELECT version_num FROM alembic_version')) == current
+                    assert await snapshot(db) == before
             if previous == current:
-                with pytest.raises(RuntimeError, match='fixture rollback after conversion'):
-                    await migrate.upgrade(target[0], staged_config(tmp_path / 'fault', fail=True))
+                await rehearse_backup_restore(target, snapshot, before, monkeypatch)
+                with monkeypatch.context() as fault:
+                    rollback_conversion(fault)
+                    with pytest.raises(RuntimeError, match='fixture rollback after conversion'):
+                        await migrate.upgrade(target[0], migration_config())
                 async with engine.begin() as db:
                     assert await db.scalar(text('SELECT version_num FROM alembic_version')) == current
                     assert await db.scalar(text("SELECT to_regclass('model_capacity_ticket')")) is None

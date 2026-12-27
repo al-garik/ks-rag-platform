@@ -11,7 +11,7 @@ import pytest
 
 from backend.app.model_adapters.wire import BODY_BYTES, REQUEST_BYTES, AdapterError, Failure
 from backend.app.model_registry import managed_transport
-from test_s04_5a_egress import HOST, KEY, LOCAL, answer, dns, observed, pki, record, safe_dials  # noqa: F401
+from model_wire_fixtures import HOST, KEY, LOCAL, answer, dns, observed, pki, record, safe_dials  # noqa: F401
 
 
 async def allow(address, *, final):

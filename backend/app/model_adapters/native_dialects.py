@@ -1,6 +1,7 @@
 """Typed native operations not supplied by the selected OpenAI SDK."""
 
-from .adapters import COHERE_RERANK, LITELLM_RERANK, TEI_RERANK, _rerank_result, _sparse_result, _tei_rerank_result
+from .adapters import (COHERE_RERANK, LITELLM_RERANK, OPENAI_DENSE, TEI_INFO, TEI_RERANK, TEI_SPARSE,
+                       _rerank_result, _sparse_result, _tei_rerank_result, embedding_shape, tei_info)
 from .operations import RerankRequest, SparseRequest
 from .wire import AdapterError, Failure, decode_json
 
@@ -58,3 +59,44 @@ def rerank_result(request, manifest, data):
             raise AdapterError(Failure.PROTOCOL)
         return _tei_rerank_result(request, data)
     return _rerank_result(request, data, unit_interval=manifest != LITELLM_RERANK)
+
+
+_SHAPE_SAMPLE = 'Synthetic verification sample about Saturn.'
+
+
+def shape_payload(pin):
+    if pin.operation == OPENAI_DENSE.operation:
+        settings = pin.settings
+        payload = {'input': [settings.space.query_prefix + _SHAPE_SAMPLE], 'model': pin.provider_model_id,
+                   'encoding_format': 'float'}
+        if settings.send_dimensions:
+            payload['dimensions'] = settings.space.dimension
+        return OPENAI_DENSE, payload
+    if pin.operation == TEI_SPARSE.operation:
+        payload = {'inputs': [_SHAPE_SAMPLE], 'truncate': False}
+        if pin.settings.query_prompt is not None:
+            payload['prompt_name'] = pin.settings.query_prompt
+        return TEI_SPARSE, payload
+    raise AdapterError(Failure.UNSUPPORTED)
+
+
+async def inspect_shape(client, pin):
+    manifest, payload = shape_payload(pin)
+    if manifest == OPENAI_DENSE:
+        import openai
+        from .openai_native import safe_failure, sdk_client
+
+        try:
+            result = await sdk_client(pin.connection.base_url, client).embeddings.create(**payload)
+        except openai.OpenAIError as error:
+            code = safe_failure(error)
+        else:
+            return embedding_shape(manifest, result.model_dump())
+        raise AdapterError(code)
+    return embedding_shape(manifest, await post(client, pin.connection.base_url, manifest.path, payload))
+
+
+async def inspect_tei(client, connection):
+    # The saved native TEI prefix is explicit, never inferred from an /v1 path.
+    result = await client.get(connection.base_url + '/' + TEI_INFO.path)
+    return tei_info(decode_json(result.content))

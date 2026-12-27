@@ -1,7 +1,7 @@
 """Pinned HTTPX transport for managed Gateway operations.
 
 httpcore owns HTTP/1.1 framing, and AnyIO owns socket/TLS I/O. This module owns
-attempt policy and lifetime, not provider payloads, database state, or retries.
+attempt policy and lifetime, not provider payloads or database state.
 """
 
 import asyncio
@@ -35,9 +35,9 @@ class _PrivateExchange(logging.Filter):
 
 # HTTPX logs request URLs, httpcore logs raw headers, and asyncio debug logs peers.
 # Retain ordinary developer/other-client logs outside this managed exchange.
-for _logger_name in ('httpx', 'httpx2', 'httpcore.http11', 'asyncio', 'openai._base_client'):
+for _logger_name in ('httpx', 'httpx2', 'httpcore.http11', 'asyncio', 'openai._base_client', 'anthropic._base_client', 'anthropic._client'):
     logging.getLogger(_logger_name).addFilter(_PrivateExchange())
-_AUTH_HEADERS = {'none': None, 'bearer': b'authorization', 'anthropic_key': b'x-api-key'}
+_AUTH_HEADERS = {'none': None, 'bearer': b'authorization', 'anthropic_key': b'x-api-key', 'azure_key': b'api-key', 'gemini_key': b'x-goog-api-key'}
 _OWNED_VALUE = re.compile(rb'[\x20-\x7e]{1,2048}')
 _CORE_ERRORS = (httpcore.NetworkError, httpcore.ProtocolError, httpcore.TimeoutException,
                 httpcore.UnsupportedProtocol, httpcore.ConnectionNotAvailable)
@@ -177,6 +177,10 @@ def _failure(error):
     return Failure.TRANSPORT
 
 
+class _UnsentConnect(Exception):
+    pass
+
+
 class ManagedTransport(httpx.AsyncBaseTransport):
     """One exact, approved HTTP request. Created only by the managed boundary.
 
@@ -187,7 +191,8 @@ class ManagedTransport(httpx.AsyncBaseTransport):
 
     def __init__(self, *, target: httpx.URL, method: str, tls: ssl.SSLContext, approval: EgressApproval,
                  deadline: float, fence: Callable[..., Awaitable[bool]], validate: Callable[[bytes], None],
-                 owned_headers: tuple[tuple[bytes, bytes], ...] = (), stream: bool = False, terminal=None):
+                 owned_headers: tuple[tuple[bytes, bytes], ...] = (), stream: bool = False, terminal=None,
+                 retry_unsent: Callable[[], Awaitable[bool]] | None = None):
         base = httpx.URL(approval.audience.base_url)
         if (target.scheme != base.scheme or target.netloc != base.netloc or target.userinfo or target.fragment
                 or not target.raw_path.startswith(base.raw_path.rstrip(b'/') + b'/')
@@ -210,10 +215,18 @@ class ManagedTransport(httpx.AsyncBaseTransport):
         self.body_limit = STREAM_BYTES if stream else BODY_BYTES
         self._media = b'text/event-stream' if stream else b'application/json'
         self._terminal = terminal
+        self._retry_unsent = retry_unsent
         self.body_complete = False
         self.status = None
         self._wire = self._watchdog = self._response = self._closer = None
         self._used = self.started = self._closed = False
+
+    @property
+    def known_terminal(self):
+        # An explicit rejection does not need remote-recovery grace. A proxy
+        # timeout or server error may hide continuing upstream work.
+        return (self.status == 200 and self.body_complete
+                or self.status in {400, 401, 403, 404, 405, 413, 415, 422, 429})
 
     def check_deadline(self):
         if asyncio.get_running_loop().time() >= self.deadline:
@@ -241,7 +254,12 @@ class ManagedTransport(httpx.AsyncBaseTransport):
         address = addresses[0]
         await self._fence(address)
         self.check_deadline()
-        stream = await httpcore.AnyIOBackend().connect_tcp(str(address), port)
+        try:
+            stream = await httpcore.AnyIOBackend().connect_tcp(str(address), port)
+        except (httpcore.ConnectError, httpcore.ConnectTimeout):
+            # No socket was acquired. TLS/peer/policy errors and failures
+            # during or after the first write are not retryable here.
+            raise _UnsentConnect from None
         self._wire = _PinnedWire(self, stream, address)
         if self._closed:
             await self._wire.aclose()
@@ -298,7 +316,14 @@ class ManagedTransport(httpx.AsyncBaseTransport):
             with private_provider_logs():
                 async with asyncio.timeout_at(self.deadline):
                     self.check_deadline()
-                    wire = await self._connect(core_request.url.origin)
+                    while True:
+                        try:
+                            wire = await self._connect(core_request.url.origin)
+                        except _UnsentConnect:
+                            if self._retry_unsent is not None and await self._retry_unsent():
+                                continue
+                            raise AdapterError(Failure.TRANSPORT) from None
+                        break
                     conn = _PolicyHTTP11(core_request.url.origin, wire)
                     self._response = await conn.handle_async_request(core_request)
                     self.status = self._response.status
@@ -349,11 +374,12 @@ class ManagedTransport(httpx.AsyncBaseTransport):
 class ManagedHTTPClient(httpx.AsyncClient):
     """SDK injection seam with safe HTTPX defaults and request-log containment."""
 
-    def __init__(self, transport: ManagedTransport, *, check_status=False, response_validator=None):
+    def __init__(self, transport: ManagedTransport, *, check_status=False, response_validator=None, authorize_response=None):
         super().__init__(transport=transport, trust_env=False, follow_redirects=False, timeout=None)
         self.deadline = transport.deadline
         self._check_status = check_status
         self._response_validator = response_validator
+        self._authorize_response = authorize_response
 
     async def send(self, request, *, stream=False, auth=None, follow_redirects=False):
         # Never pass client/per-call credentials or a redirect decision through.
@@ -367,4 +393,6 @@ class ManagedHTTPClient(httpx.AsyncClient):
                 raise AdapterError(code)
             if self._response_validator is not None:
                 self._response_validator(await response.aread())
+            if self._authorize_response is not None:
+                await self._authorize_response()
             return response

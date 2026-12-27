@@ -14,7 +14,8 @@ from ..identity.profile import BIDI_CONTROLS
 from ..model_adapters import MANIFESTS
 from ..model_adapters.operations import ContractValue, DenseSpaceSettings, Identity, Operation, SparseSpaceSettings
 from .endpoints import base_prefix, canonical_id
-from .gateway_ledger import occupied
+from .capacity import active_physical_lease
+from .runtime_migration import R1_SCHEMA
 from .pools import PAGE_SIZE, VERSION_MAX, pool_text
 
 
@@ -245,7 +246,8 @@ class ModelConfiguration:
                             FROM model_binding_revision WHERE id=:id AND version=:version'''),
                             {'id': identifier, 'version': expected})).one()
                         new = (values['endpoint_id'], values['pool_id'])
-                        if tuple(old) != new and await occupied(connection, (old.endpoint_id, new[0]), (old.pool_id, new[1])):
+                        if (self.identity.revision == R1_SCHEMA and tuple(old) != new
+                                and await active_physical_lease(connection, (old.endpoint_id, new[0]), (old.pool_id, new[1]))):
                             raise ModelConfigConflict('binding-capacity-occupied')
                 return await self.write(connection, actor.id, kind, values, identifier, expected, model)
 

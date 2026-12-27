@@ -325,12 +325,12 @@ def test_postgres_upgrade_targets_only_the_verified_development_service(monkeypa
     monkeypatch.setenv("RAG_POSTGRES_HOST", "192.0.2.1")
     monkeypatch.setenv("POSTGRES_PASSWORD", "synthetic-foreign-password")
     with mock.patch.object(dev, "managed_postgres", return_value=("dev-postgres", "172.20.0.2")) as target:
-        with mock.patch.object(dev, "run") as run:
-            dev.db_upgrade(None)
+        with mock.patch.object(dev, "run") as run, mock.patch.object(dev, "read_ledger", return_value={}):
+            dev.db_upgrade(Namespace(r1_preview_cutover=False))
     target.assert_called_once_with(dev.DEV_PROJECT)
     command, = run.call_args.args
     environment = run.call_args.kwargs["env"]
-    assert command == ["uv", "run", "--locked", "python", "-m", "backend.app.migrate"]
+    assert command == ["uv", "run", "--locked", "python", "-m", "backend.app.migrate", "--managed-preview"]
     assert environment["RAG_TEST_MODE"] == "0" and environment["RAG_POSTGRES_HOST"] == "172.20.0.2"
     assert "POSTGRES_PASSWORD" not in environment
 
@@ -651,9 +651,179 @@ def test_preview_provider_custody_is_backend_only_and_explicit(monkeypatch, tmp_
     target = ('container', '172.20.0.3')
     assert dev.start_backend('backend', target)['preview_custody'] == desired
     assert desired.items() <= launch.call_args.args[2].items()
+    assert '--reload' in launch.call_args.args[1]
+    dev.start_backend('backend', target, serving_probe=(runtime, 'a' * 64))
+    assert '--reload' not in launch.call_args.args[1]
+    assert launch.call_args.args[2]['RAG_R1_SERVING_CHECK'] == str(runtime)
     assert 'preview_custody' not in dev.start_backend('test_backend', target)
     assert not set(desired).intersection(launch.call_args.args[2])
     assert not set(desired).intersection(dev.app_environment(False))
     key.chmod(0o644)
     with pytest.raises(dev.LifecycleError, match='key file is invalid'):
         dev.preview_custody_environment()
+
+
+
+def test_preview_backend_stop_fences_only_verified_backend(monkeypatch):
+    target = ("dev-postgres", "172.20.0.2")
+    origin = "http://192.0.2.11:5173"
+    backend = {"name": "backend", "port": 8080, "pgid": 42, "postgres_target": list(target), "identity_origin": origin}
+    frontend = {"name": "frontend", "port": 5173}
+    data = {"origin": origin, "processes": {"frontend": frontend, "backend": backend}, "projects": {"keep": object()}}
+    persisted, stop, port = mock.Mock(), mock.Mock(), mock.Mock()
+    for key, value in dict(read_ledger=lambda: data, managed_postgres=lambda _: target, frontend_is_live=lambda _: True,
+                           owns_frontend_listener=lambda record, **_: record is backend, identity_matches=lambda _: True,
+                           write_ledger=persisted, stop_process=stop, check_port=port, session_quiescent=lambda _: True,
+                           identity_environment=lambda _: {"RAG_IDENTITY_ORIGIN": origin},
+                           preview_custody_environment=lambda: {}).items():
+        monkeypatch.setattr(dev, key, value)
+    proof = mock.Mock(side_effect=dev.LifecycleError("missing fingerprint"))
+    monkeypatch.setattr(dev, "r1_fingerprint", proof)
+    with pytest.raises(dev.LifecycleError, match="missing fingerprint"):
+        dev.backend_stop(Namespace())
+    stop.assert_not_called()
+    assert data["processes"] == {"backend": backend, "frontend": frontend}
+    proof.side_effect = None
+    proof.return_value = "a" * 64
+    dev.backend_stop(Namespace())
+    stop.assert_called_once_with(backend)
+    port.assert_called_once_with(8080, "127.0.0.1")
+    persisted.assert_called_once_with(data)
+    assert data["processes"] == {"frontend": frontend} and set(data["projects"]) == {"keep"}
+    assert data["backend_maintenance"] == {"identity_origin": origin, "postgres_target": list(target),
+                                           "preview_custody": {}, "stage": "stopped"}
+
+
+def test_preview_upgrade_requires_fence_and_passes_local_fingerprint(monkeypatch, tmp_path):
+    target = ("dev-postgres", "172.20.0.2")
+    origin = "http://192.0.2.11:5173"
+    data = {"origin": origin, "processes": {"frontend": {"pid": 1}}}
+    run, port = mock.Mock(), mock.Mock()
+    for key, value in dict(RUNTIME=tmp_path, read_ledger=lambda: data, managed_postgres=lambda _: target,
+                           frontend_is_live=lambda _: True, check_port=port, run=run, write_ledger=mock.Mock()).items():
+        monkeypatch.setattr(dev, key, value)
+    args = Namespace(r1_preview_cutover=True)
+    with pytest.raises(dev.LifecycleError, match="not stopped"):
+        dev.db_upgrade(args)
+    maintenance = {"postgres_target": list(target), "identity_origin": origin, "stage": "stopped"}
+    data["backend_maintenance"] = maintenance
+    with pytest.raises(dev.LifecycleError, match="not accessible"):
+        dev.db_upgrade(args)
+    with pytest.raises(dev.LifecycleError, match="requires --r1-preview-cutover"):
+        dev.db_upgrade(Namespace(r1_preview_cutover=False))
+    run.assert_not_called()
+    fingerprint = tmp_path / "s04-r0-live-inventory.fingerprint"
+    fingerprint.write_text("a" * 64)
+    fingerprint.chmod(0o644)
+    with pytest.raises(dev.LifecycleError, match="invalid frozen preview inventory file"):
+        dev.db_upgrade(args)
+    fingerprint.chmod(0o600)
+    dev.db_upgrade(args)
+    command, = run.call_args.args
+    assert command == ["uv", "run", "--locked", "python", "-m", "backend.app.migrate", "--managed-preview", "--r1-preview-cutover"]
+    assert run.call_args.kwargs["env"]["RAG_R1_PREVIEW_FINGERPRINT"] == "a" * 64
+    assert run.call_args.kwargs["env"]["RAG_POSTGRES_HOST"] == target[1]
+
+    assert maintenance["stage"] == "migrated"
+
+
+@pytest.mark.parametrize("verified,pid,start_recorded", [(True, 123, True), (False, 123, False), (True, 789, False)])
+def test_preview_restart_requires_serving_check_and_worker_ownership(tmp_path, monkeypatch, verified, pid, start_recorded):
+    origin, target = "http://192.0.2.11:5173", ("dev-postgres", "172.20.0.2")
+    maintenance = {"identity_origin": origin, "stage": "live-verified", "preview_custody": {}}
+    data = {"backend_maintenance": maintenance, "processes": {"frontend": {}}}
+    backend = {"pgid": 88}
+    stop, persist = mock.Mock(), mock.Mock()
+
+    def launch(name, database, *, serving_probe):
+        assert (name, database) == ("backend", target)
+        directory, fingerprint = serving_probe
+        assert fingerprint == "a" * 64
+        result = {"pid": pid, "routes": [{"result": "verified"}] * 6, "verified": verified}
+        (directory / "result.json").write_text(json.dumps(result))
+        return backend
+
+    from io import BytesIO
+    class Ready(BytesIO):
+        status = 200
+
+    for name, value in dict(RUNTIME=tmp_path, read_ledger=lambda: data, managed_postgres=lambda _: target,
+                           maintenance_backend=lambda *args: maintenance, preview_custody_environment=lambda: {},
+                           identity_environment=lambda _: {"RAG_IDENTITY_ORIGIN": origin},
+                           r1_fingerprint=lambda: "a" * 64, start_backend=launch, wait_api_health=lambda *a, **k: None,
+                           reconcile_process_identity=lambda _: True, owns_frontend_listener=lambda *a, **k: True,
+                           owned_group_members=lambda _: [123], stop_process=stop, write_ledger=persist,
+                           git_commit=lambda: "fixture").items():
+        monkeypatch.setattr(dev, name, value)
+    monkeypatch.setattr(dev.urllib.request, "urlopen", lambda *a, **kw: Ready(b'{"status":"ready"}'))
+    if start_recorded:
+        dev.backend_start(Namespace())
+        assert data["processes"]["backend"] is backend and "backend_maintenance" not in data
+        persist.assert_called_once()
+        stop.assert_not_called()
+    else:
+        with pytest.raises(dev.LifecycleError):
+            dev.backend_start(Namespace())
+        assert "backend" not in data["processes"] and data["backend_maintenance"] is maintenance
+        persist.assert_not_called()
+        stop.assert_called_once_with(backend)
+
+
+def test_owned_shutdown_waits_for_exiting_group_without_a_second_signal(monkeypatch):
+    record = {"name": "backend", "pid": 42, "pgid": 42, "checkout": str(dev.ROOT)}
+    monkeypatch.setattr(dev, "proc_identity", lambda _: record)
+    monkeypatch.setattr(dev, "identity_matches", lambda _: True)
+    signal = mock.Mock()
+    monkeypatch.setattr(dev.os, "killpg", signal)
+    monkeypatch.setattr(dev, "owned_group_members", mock.Mock(side_effect=[None, []]))
+    dev.stop_process(record, timeout=1)
+    signal.assert_called_once_with(42, dev.signal.SIGTERM)
+
+
+@pytest.mark.parametrize("quiescent,port_busy,fenced", [(True, False, True), (False, False, False), (True, True, False)])
+def test_resume_backend_stop_only_adopts_proven_quiescence(monkeypatch, quiescent, port_busy, fenced):
+    target = ("dev-postgres", "172.20.0.2")
+    origin = "http://192.0.2.11:5173"
+    backend = {"name": "backend", "port": 8080, "pid": 42, "pgid": 42,
+               "checkout": str(dev.ROOT), "postgres_target": list(target), "identity_origin": origin}
+    data = {"origin": origin, "processes": {"frontend": {"pid": 41}, "backend": backend}}
+    port = mock.Mock(side_effect=dev.LifecycleError("port busy") if port_busy else None)
+    write, stop, session = mock.Mock(), mock.Mock(), mock.Mock(return_value=quiescent)
+    for key, value in dict(read_ledger=lambda: data, managed_postgres=lambda _: target,
+                           frontend_is_live=lambda _: True, identity_matches=lambda _: False,
+                           reconcile_process_identity=lambda _: False, proc_identity=lambda _: None,
+                           session_quiescent=session, r1_fingerprint=lambda: 'a' * 64,
+                           write_ledger=write, stop_process=stop, check_port=port,
+                           identity_environment=lambda _: {"RAG_IDENTITY_ORIGIN": origin},
+                           preview_custody_environment=lambda: {}).items():
+        monkeypatch.setattr(dev, key, value)
+    if fenced:
+        dev.backend_stop(Namespace())
+        assert data["backend_maintenance"]["stage"] == "stopped"
+        write.assert_called_once_with(data)
+    else:
+        with pytest.raises(dev.LifecycleError):
+            dev.backend_stop(Namespace())
+        assert data["processes"]["backend"] is backend and "backend_maintenance" not in data
+        write.assert_not_called()
+    stop.assert_not_called()
+    session.assert_called_once_with(42)
+
+
+@pytest.mark.parametrize("stat,expected", [
+    (b"42 (child) Z 1 43 40", True),
+    (b"42 (child) S 1 43 40", False),
+    (b"42 (child) S 1 40 41", False),
+    (b"42 (child) S 1 41 41", True),
+    (b"42 (child) S 1", False),
+    (None, False),
+])
+def test_session_quiescence_checks_every_process_group_and_unreadable_entries(tmp_path, monkeypatch, stat, expected):
+    child = tmp_path / "42"
+    child.mkdir()
+    monkeypatch.setattr(dev, "Path", lambda path: tmp_path if path == "/proc" else Path(path))
+    if stat is None:
+        (child / "stat").mkdir()  # Unreadable as a process stat file.
+    else:
+        (child / "stat").write_bytes(stat)
+    assert dev.session_quiescent(40) is expected

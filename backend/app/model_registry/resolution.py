@@ -56,12 +56,16 @@ class RevisionRef(ContractValue):
 
 
 @dataclass(frozen=True, slots=True)
-class AdminCandidate:
-    """Explicit saved revisions and current admin session credentials, never part of a pin."""
-
+class SavedRevisions:
     expected_binding_version: int
     expected_model: RevisionRef
     expected_endpoint: RevisionRef
+
+
+@dataclass(frozen=True, slots=True)
+class AdminCandidate(SavedRevisions):
+    """Explicit saved revisions and current admin credentials, never part of a pin."""
+
     session_digest: bytes = field(repr=False)
     csrf: str = field(repr=False)
 
@@ -190,7 +194,7 @@ def _revision(identity, version):
     return RevisionRef(id=UUID(bytes=identity.bytes), version=version)
 
 
-def _pin(row, operation, overrides, candidate, *, inspect_embedding=False):
+def _pin(row, operation, overrides, candidate, *, inspect_embedding=False, require_evidence=True):
     if row is None:
         raise ResolutionRejected(Rejection.MISSING)
     if candidate is not None and (
@@ -221,7 +225,7 @@ def _pin(row, operation, overrides, candidate, *, inspect_embedding=False):
     if candidate is None:
         if not row.enabled:
             raise ResolutionRejected(Rejection.DISABLED)
-        if not row.verified:
+        if require_evidence and not row.verified:
             raise ResolutionRejected(Rejection.UNVERIFIED)
     elif row.enabled:
         raise ResolutionRejected(Rejection.ALREADY_ENABLED)
@@ -259,13 +263,10 @@ class BindingResolver:
         return _pin(row, operation, None, candidate, inspect_embedding=inspect_embedding)
 
     @staticmethod
-    async def runtime_pin(connection, *, binding, model, endpoint, operation):
-        """Resolve an enabled caller selection inside the current authority transaction."""
-        row = (await connection.execute(_CURRENT, {'binding_id': binding.id})).one_or_none()
-        pin = _pin(row, operation, None, None)
-        if (pin.binding, pin.model, pin.endpoint) != (binding, model, endpoint):
-            raise ResolutionRejected(Rejection.CHANGED)
-        return pin
+    async def runtime_pin(connection, *, binding, operation):
+        """Resolve current registry heads; enabled and observed evidence are separate."""
+        row = (await connection.execute(_CURRENT, {'binding_id': binding})).one_or_none()
+        return _pin(row, operation, None, None, require_evidence=False)
 
     @staticmethod
     async def control_plane_pin(connection, selection: RevisionRef, *, tei=False):

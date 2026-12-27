@@ -538,7 +538,18 @@ def test_repair_refuses_inconsistent_installation(target, monkeypatch, fault):
                 await sql(service, 'UPDATE identity_account SET active=false')
             elif fault == 'no-account-history':
                 # Simulated incomplete restore, not an available product operation.
-                await sql(service, 'TRUNCATE identity_account CASCADE')
+                # This test models restoration of the identity tables only.
+                # Temporarily bypass the legacy-history guard on empty fixture tables
+                # as the backup owner would; leave it installed for the invocation.
+                protected = ('model_gateway_operation', 'model_gateway_reservation',
+                             'model_gateway_reconciliation', 'model_egress_approval')
+                async with service.db() as db:
+                    for table in protected:
+                        assert await db.scalar(text(f'SELECT count(*) FROM {table}')) == 0
+                        await db.execute(text(f'ALTER TABLE {table} DISABLE TRIGGER model_r1_legacy_readonly'))
+                    await db.execute(text('TRUNCATE identity_account CASCADE'))
+                    for table in protected:
+                        await db.execute(text(f'ALTER TABLE {table} ENABLE TRIGGER model_r1_legacy_readonly'))
             else:
                 await sql(service, """INSERT INTO identity_bootstrap(singleton,arm_id,proof_digest,armed_at,expires_at)
                           VALUES (true, gen_random_uuid(), :digest, clock_timestamp(), clock_timestamp()+interval '1 minute')""",
