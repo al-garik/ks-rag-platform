@@ -1,23 +1,11 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, MantineProvider, createTheme, defaultVariantColorsResolver } from '@mantine/core'
+import { Button, MantineProvider } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { readPreference, savePreference } from './locale'
 import { WorkbenchSelect } from './controls'
 
-const theme = createTheme({
-  focusRing: 'auto',
-  variantColorResolver: (input) => {
-    const colors = defaultVariantColorsResolver(input)
-    return input.variant === 'filled' && input.color === input.theme.primaryColor ? {
-      ...colors, background: 'var(--primary)', hover: 'var(--primary-hover)', color: 'var(--primary-text)', hoverColor: 'var(--primary-text)',
-    } : colors
-  },
-  fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif', defaultRadius: 4,
-  components: {
-    Button: Button.extend({ defaultProps: { size: 'sm' } }),
-  },
-})
+import { workbenchTheme, workbenchVariables } from './theme'
 
 type Appearance = 'light' | 'dark'
 const ThemePreference = createContext<{ appearance: Appearance; setAppearance: (value: Appearance) => void }>({
@@ -37,17 +25,13 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     document.title = t('product')
   }, [i18n.language, t])
   return <ThemePreference.Provider value={{ appearance, setAppearance(value) { update(value); savePreference('appearance', value) } }}>
-    <MantineProvider theme={theme} forceColorScheme={appearance} cssVariablesResolver={() => ({
-      variables: { '--mantine-color-body': 'var(--surface)', '--mantine-color-text': 'var(--text)', '--mantine-primary-color-filled': 'var(--primary)',
-        '--mantine-primary-color-filled-hover': 'var(--primary-hover)', '--mantine-primary-color-contrast': 'var(--primary-text)',
-        '--mantine-primary-color-light-color': 'var(--action)', '--mantine-color-placeholder': 'var(--muted)', '--mantine-color-dimmed': 'var(--muted)',
-        '--mantine-color-error': 'var(--error)', '--mantine-color-disabled': 'var(--hover)', '--mantine-color-disabled-color': 'var(--muted)' },
-      light: {}, dark: {},
-    })}>{children}</MantineProvider>
+    <MantineProvider theme={workbenchTheme} forceColorScheme={appearance} cssVariablesResolver={workbenchVariables}>{children}</MantineProvider>
   </ThemePreference.Provider>
 }
 
 const iconPaths = {
+  menu: <path d="M4 6h16M4 12h16M4 18h16"/>,
+  link: <><path d="m10 14 4-4M8 16l-1 1a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0m2 6a3 3 0 0 0 4 0l4-4a3 3 0 0 0-4-4l-1 1"/></>,
   account: <><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/></>,
   star: <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z"/>,
   book: <path d="M4 5h5a3 3 0 0 1 3 3 3 3 0 0 1 3-3h5v13h-5a3 3 0 0 0-3 3 3 3 0 0 0-3-3H4V5Zm8 3v13"/>,
@@ -97,9 +81,9 @@ export function LanguageSelect({ id, descriptionId }: { id: string; descriptionI
     }} />
 }
 
-export function Callout({ kind = 'error', children }: { kind?: 'error' | 'notice'; children: ReactNode }) {
+export function Callout({ kind = 'error', children }: { kind?: 'error' | 'notice' | 'warning'; children: ReactNode }) {
   return <div className={`callout callout-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>
-    <Icon name={kind === 'error' ? 'alert' : 'check'} /><div>{children}</div>
+    <Icon name={kind === 'notice' ? 'check' : 'alert'} /><div>{children}</div>
   </div>
 }
 

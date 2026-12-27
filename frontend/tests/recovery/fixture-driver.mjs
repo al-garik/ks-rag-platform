@@ -3,12 +3,12 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { build } from 'vite'
 
-const entry = fileURLToPath(new URL('./fixture.tsx', import.meta.url))
-const result = await build({ configFile: false, logLevel: 'error', build: { write: false, rolldownOptions: { input: entry } } })
-const script = result.output.find(file => file.type === 'chunk').code
-const css = result.output.find(file => file.type === 'asset' && file.fileName.endsWith('.css')).source
 const origin = 'http://recovery-fixture.test'
-export async function openFixture(headed = false) {
+export async function openFixture(headed = false, source = './fixture.tsx') {
+  const entry = fileURLToPath(new URL(source, import.meta.url))
+  const result = await build({ configFile: false, logLevel: 'error', build: { write: false, rolldownOptions: { input: entry } } })
+  const script = result.output.find(file => file.type === 'chunk').code
+  const css = result.output.find(file => file.type === 'asset' && file.fileName.endsWith('.css')).source
   const browser = await chromium.launch({ headless: !headed,
     executablePath: process.env.CHROMIUM || execFileSync('which', ['chromium'], { encoding: 'utf8' }).trim() })
   try {

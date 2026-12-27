@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode } from 'react'
-import { Modal, Popover, Portal, Tooltip, type ModalProps } from '@mantine/core'
+import { ActionIcon, Drawer, Modal, Popover, Portal, Tooltip, type DrawerProps, type ModalProps } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Icon, type IconName } from './ui'
 import type { Message } from './locale'
@@ -17,11 +17,16 @@ export function WorkbenchDialog({ busy = false, ...props }: ModalProps & { busy?
     classNames={{ content: 'task-dialog', overlay: 'task-dialog-backdrop' }} />
 }
 
+export function WorkbenchDrawer({ position = 'right', size = 'min(460px, 100%)', closeLabel, ...props }: DrawerProps & { closeLabel: string }) {
+  return <Drawer {...props} position={position} size={size} portalProps={overlayPortal} zIndex={400} transitionProps={{ duration: 0 }}
+    closeButtonProps={{ 'aria-label': closeLabel }} classNames={{ content: 'task-drawer', overlay: 'task-dialog-backdrop' }} />
+}
+
 export function IconButton({ icon, label, className = '', tooltipDisabled, ...props }: Omit<ComponentPropsWithRef<'button'>, 'children' | 'aria-label'> & {
   icon: IconName; label: string; tooltipDisabled?: boolean
 }) {
   return <Tooltip label={label} disabled={tooltipDisabled} events={{ hover: true, focus: true, touch: false }} portalProps={overlayPortal} classNames={{ tooltip: 'workbench-tooltip' }} transitionProps={{ duration: 0 }} zIndex={450}>
-    <button {...props} type="button" className={`icon-button ${className}`} aria-label={label}><Icon name={icon} /></button>
+    <ActionIcon {...props} type="button" variant="subtle" size="workbench" className={`icon-button ${className}`} aria-label={label}><Icon name={icon} /></ActionIcon>
   </Tooltip>
 }
 

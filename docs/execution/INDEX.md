@@ -26,7 +26,8 @@
 | S04.5c | [Permanent Model Gateway](S04.5c-MODEL-GATEWAY.md): synthetic administrator effects only. Independent Quality and Principal passed; owner accepted S04.5c. |
 
 | S04-R0 | [Initial audit](S04-R0-AUDIT.md), [completion evidence and rendered specimens](S04-R0-COMPLETION.md), [recovery contract](S04-R-RUNTIME-CONTRACT.md). Owner [accepted at `d71ac5b`](S04-R0-COMPLETION.md#owner-acceptance) as the research and architecture checkpoint only, not production runtime or full application acceptance. This record did not itself activate a subsequent task. |
-| S04-R1 | Owner accepted on 2026-12-27. In-place managed runtime on the existing preview and database; 6/6 saved routes passed both before serving restart and inside the serving worker. Independent Quality and Principal passed. [Evidence, limitations and acceptance](S04-R1-EXECUTION.md#owner-acceptance-boundary). R2 is not active. |
+| S04-R1 | Owner accepted on 2026-12-27. In-place managed runtime on the existing preview and database; 6/6 saved routes passed both before serving restart and inside the serving worker. Independent Quality and Principal passed. [Evidence, limitations and acceptance](S04-R1-EXECUTION.md#owner-acceptance-boundary). |
+| S04-R2 | Paused for owner design review. Scoped browser and independent reviews passed; broader identity regression incomplete. Design system, shell, Users and Model Services exemplars on the existing preview; no R3 activation. [Plan and review evidence](S04-R2-EXECUTION.md). |
 | S04.5d | Owner accepted the controlled checkpoint for integration, with UI-flow corrections required. Managed preview custody and incomplete embedding drafts work; live LiteLLM and TEI evidence, recovery wiring, assisted setup and activation are not complete. [Evidence](S04.5d-ADMIN-VERIFICATION.md) · [Continuation](S04.5d-CONTINUATION.md). |
 
 The S04.5 records in this ledger are historical. See [CURRENT](CURRENT.md) and the [R0 decision crosswalk](S04-R0-AUDIT.md).

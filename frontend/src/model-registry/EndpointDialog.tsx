@@ -61,7 +61,9 @@ export function EndpointDialog({ endpoint, initialPool, credentialStorageAvailab
   const dirty = wasChanged.current || credential !== 'unchanged'
   const needsPassword = credential !== 'unchanged' && (forcedPassword || !snapshot.fresh)
   const [advanced, setAdvanced] = useState(false)
-  const blocked = useBlocker(({ currentLocation, nextLocation }) => (dirty || attempt.busy) && currentLocation.pathname !== nextLocation.pathname)
+  const completed = useRef(false)
+  const blocked = useBlocker(({ currentLocation, nextLocation }) => !completed.current && (dirty || attempt.busy) &&
+    (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search))
   const leaving = blocked.state === 'blocked'
   const decided = leaving || discard
   useBeforeUnload((event) => { if (dirty || attempt.busy) { event.preventDefault(); event.returnValue = '' } })
@@ -132,7 +134,7 @@ export function EndpointDialog({ endpoint, initialPool, credentialStorageAvailab
         concurrency_cap: Number(values.cap), queue_ms: Number(values.queue), transport_ms: Number(values.transport),
         retries: Number(values.retries), rate_per_minute: values.rate ? Number(values.rate) : null,
         pool_id: chosenPool?.id ?? '', credential_action: credential, secret })
-      if (alive.current) finish.current(id)
+      if (alive.current) { completed.current = true; finish.current(id) }
     }, (error) => {
       if (!alive.current) return
       if (error.kind === 'freshness') setForcedPassword(true)
@@ -160,10 +162,10 @@ export function EndpointDialog({ endpoint, initialPool, credentialStorageAvailab
   const keyedLocalHttp = trust === 'local' && auth !== null && auth !== 'none' && values.base_url.startsWith('http://')
   const configured = endpoint?.credential_configured
   const currentCredential = endpoint?.auth === 'none' ? 'endpointKeyless' : configured ? 'endpointStored' : 'endpointMissingCredential'
-  return <WorkbenchDialog opened title={t(endpoint ? 'editEndpoint' : 'createEndpoint')} onClose={cancel} busy={attempt.busy} returnFocus={false}>
+  return <WorkbenchDialog opened title={t(endpoint ? 'editConnection' : 'addConnection')} size="lg" onClose={cancel} busy={attempt.busy} returnFocus={false}>
     <form method="post" ref={form} className="endpoint-form" aria-busy={attempt.busy} onSubmit={(event) => { void submit(event) }} noValidate>
       <div className="pools-form endpoint-form-fields">
-        <p className="field-description">{t('endpointSaveOnly')}</p>
+        <p className="field-description">{t('connectionSaveHelp')}</p>
         {endpoint && <details className="registry-technical"><summary>{t('registryTechnical')}</summary><p>{t('endpointId')}: <code>{endpoint.id}</code> · {t('endpointRevision')}: {endpoint.version}</p></details>}
         {field('name', 'endpointName')}
         {field('base_url', 'endpointBase', 'endpointBaseHelp')}
@@ -181,7 +183,7 @@ export function EndpointDialog({ endpoint, initialPool, credentialStorageAvailab
               else if (mode === 'none' && credential === 'replace') setCredential('unchanged')
             }} />
         </div>
-        {keyedLocalHttp && <Callout kind="notice">{t('endpointKeyPlaintext')}</Callout>}
+        {keyedLocalHttp && <Callout kind="warning">{t('endpointKeyPlaintext')}</Callout>}
         {(endpoint || auth) && <fieldset className="endpoint-fields">
           <legend className="field-label">{t('endpointCredential')}</legend>
           {endpoint ? <p className="field-description">{t('endpointSavedCredential', { status: t(currentCredential) })}</p>
@@ -239,7 +241,7 @@ export function EndpointDialog({ endpoint, initialPool, credentialStorageAvailab
           close(!!terminal)
         }}>{t('discard')}</Button> : !terminal && <Button className="button primary" ref={button} type="submit"
           disabled={attempt.busy || attempt.backoff || !!endpoint && !dirty}>
-          {t(attempt.busy ? 'adminSubmitting' : needsPassword ? 'confirmPasswordAction' : endpoint ? 'saveEndpoint' : 'createEndpoint')}
+          {t(attempt.busy ? 'adminSubmitting' : needsPassword ? 'confirmPasswordAction' : endpoint ? 'saveEndpoint' : 'addConnection')}
         </Button>}
       </div>
     </form>

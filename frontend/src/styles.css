@@ -1,81 +1,11 @@
-/* Semantic Workbench tokens for the shell, focused entry and portaled controls. */
-:root {
-  color-scheme: light;
-  --canvas: #f3f4f6;
-  --surface: #ffffff;
-  --raised: #ffffff;
-  --chrome: #e9ecf0;
-  --explorer: #f3f4f6;
-  --rail: var(--explorer);
-  --divider: #d6dae1;
-  --control-border: #8390a0;
-  --text: #242a33;
-  --muted: #596575;
-  --action: #245ea8;
-  --focus: var(--action);
-  --selection: #e1ebf9;
-  --selection-text: #204d88;
-  --hover: #e9edf3;
-  --primary: #245ea8;
-  --primary-text: #ffffff;
-  --primary-hover: #1b4e90;
-  --brand-fill: #245ea8;
-  --success: #28714d;
-  --success-bg: #eff8f3;
-  --warning: #94621b;
-  --error: #a33136;
-  --error-bg: #fff4f4;
-  --shadow: 0 6px 24px #17233826, 0 1px 3px #17233812;
-  --backdrop: #161d2a80;
-  --title-height: 34px;
-  --status-height: 22px;
-  --rail-width: 46px;
-  --panel-height: 30px;
-  --button-height: 28px;
-  --editable-height: 30px;
-  --mantine-font-size-workbench: .8125rem;
-  --psi-icon-size-workbench: 1.125rem;
-  --psi-button-size-workbench: var(--icon-size);
-  --icon-size: 26px;
-  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-6: 24px; --sp-8: 32px;
-  --control-radius: 4px;
-  --dialog-radius: 8px;
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-size: 16px;
-  font-synthesis: none;
-}
-:root[data-mantine-color-scheme='dark'] {
-  color-scheme: dark;
-  --canvas: #181a20;
-  --surface: #181a20;
-  --raised: #292d36;
-  --chrome: #252930;
-  --explorer: #20232a;
-  --divider: #3c424d;
-  --control-border: #798595;
-  --text: #e1e5ed;
-  --muted: #a6b0be;
-  --action: #83b2f0;
-  --selection: #293d56;
-  --selection-text: #d9e8fc;
-  --hover: #2b3039;
-  --primary: #82b1ee;
-  --primary-text: #17212d;
-  --primary-hover: #9dc5f7;
-  --brand-fill: #245ea8;
-  --success: #8bd4a8;
-  --success-bg: #20372f;
-  --warning: #e1b87a;
-  --error: #f29ca4;
-  --error-bg: #3a2630;
-  --shadow: 0 6px 24px #0007, 0 1px 3px #0005;
-  --backdrop: #0c0e14ad;
-}
+@import './shared/tokens.css';
+@import './shared/composition.css';
+
 body {
   margin: 0;
   background: var(--canvas);
   color: var(--text);
-  font: 400 .8125rem/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font: 400 var(--body-size)/1.5 var(--ui-font);
 }
 html, body, #root { height: 100%; }
 #root { min-width: 0; }
@@ -95,8 +25,8 @@ svg { flex: 0 0 auto; }
 .brand { display: inline-flex; align-items: center; min-width: 0; gap: var(--sp-2); font-weight: 650; }
 .brand svg { width: 20px; height: 20px; }
 .button {
-  min-height: var(--button-height); max-width: 100%; height: auto; font-size: .8125rem; border-radius: var(--control-radius);
-  padding: var(--sp-1) var(--sp-2);
+  min-height: var(--button-height); max-width: 100%; height: auto; font-size: var(--body-size); border-radius: var(--control-radius);
+  padding: var(--sp-1) var(--sp-3);
 }
 /* A button paired with a search field or filter shares that control's height. */
 .button.inline-control { padding-block: 0; min-block-size: var(--editable-height); }
@@ -110,13 +40,13 @@ svg { flex: 0 0 auto; }
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 /* Mantine resolves size="workbench" on the input wrapper. */
 .field-wrapper { --input-height-workbench: var(--editable-height); }
-.field-label { font-weight: 600; font-size: .8125rem; }
+.field-label { font-weight: 600; font-size: var(--body-size); }
 .field-required { color: var(--error); }
 .field-description, .field-error { font-size: .75rem; line-height: 1.4; }
 .field-description { color: var(--muted); margin: 2px 0 var(--sp-1); }
 .field-error { color: var(--error); margin-top: var(--sp-1); }
 .field-input {
-  --input-bg: var(--surface); --input-bd: var(--control-border); --input-color: var(--text);
+  --input-bg: var(--surface); --input-bd: var(--control-border); --input-color: var(--text); --input-bd-focus: var(--focus);
   border-radius: var(--control-radius);
 }
 .field-input:focus-within { border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); }
@@ -126,9 +56,10 @@ svg { flex: 0 0 auto; }
 .visibility-toggle { color: var(--muted); min-width: var(--icon-size); min-height: var(--icon-size); }
 .visibility-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .visibility-toggle:hover { background: var(--hover); color: var(--text); }
-.callout { display: flex; align-items: flex-start; gap: 8px; padding: 9px 10px; border-inline-start: 3px solid currentColor; border-radius: 4px; }
+.callout { display: flex; align-items: flex-start; gap: 8px; padding: 9px 10px; border-inline-start: 3px solid currentColor; border-radius: var(--control-radius); }
 .callout svg { margin-top: 1px; }
 .callout-error { color: var(--error); background: var(--error-bg); }
+.callout-warning { color: var(--warning); background: var(--warning-bg); }
 .callout-notice { color: var(--success); background: var(--success-bg); }
 .skip-link { position: absolute; top: 8px; left: 8px; z-index: 20; transform: translateY(-200%); padding: 8px 12px; background: var(--surface); }
 .skip-link:focus { transform: none; }
@@ -139,7 +70,7 @@ svg { flex: 0 0 auto; }
 .detail-grid dd { overflow-wrap: anywhere; }
 .canonical-login { font-weight: 650; }
 @media (pointer: coarse) {
-  :root { --title-height: 46px; --button-height: 44px; --editable-height: 44px; --icon-size: 44px; }
+  :root { --button-height: 44px; --editable-height: 44px; --icon-size: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }

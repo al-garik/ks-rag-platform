@@ -1,5 +1,6 @@
 import { verifyCandidateWorkflow } from './model-verification.mjs'
 import { verifyModels } from './model-bindings.mjs'
+import { verifyR2Exemplars } from './r2-exemplars.mjs'
 import { verifyEndpoints } from './model-endpoints.mjs'
 import { verifyPools } from './model-pools.mjs'
 import { verifyAdminLinks } from './admin-links.mjs'
@@ -23,7 +24,7 @@ const username = user.toLowerCase()
 const visual = '.runtime/s022-visual'
 const viewports = [[1440, 900], [1920, 1080], [2560, 1440], [3440, 1440], [1280, 800], [1024, 768], [768, 1024], [390, 844]]
 let stage = 'infrastructure'
-let context
+let context, page
 
 async function checkLayout(page) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
@@ -47,7 +48,7 @@ try {
     locale: 'en-US', colorScheme: 'light', viewport: { width: 1440, height: 900 },
   })
   context.setDefaultTimeout(7500)
-  const page = context.pages()[0]
+  page = context.pages()[0]
   const posts = []
   const leaks = []
   let errors = 0
@@ -180,10 +181,13 @@ try {
     } })
     assert.equal(errors + leaks.length, 0)
   } else if (process.argv.includes('--endpoints-only')) {
-    await verifyEndpoints({ origin, page, context, checkLayout, checkA11y, credential: input.credential, stage: (name) => { stage = name }, fixture: async (method) => {
+    const report = (name) => { stage = name }
+    const fixture = async (method) => {
       process.stdout.write(method + '\n')
       return JSON.parse((await messages.next()).value)
-    } })
+    }
+    await verifyEndpoints({ origin, page, context, checkLayout, checkA11y, credential: input.credential, stage: report, fixture,
+      verifyExemplars: ({ detailRoute, name }) => verifyR2Exemplars({ page, context, origin, detailRoute, name, viewports, stage: report, fixture, checkLayout, checkA11y }) })
     assert.equal(errors + leaks.length, 0)
   } else if (process.argv.includes('--pools-only')) {
     await verifyPools({ origin, page, context, checkLayout, checkA11y, stage: (name) => { stage = name }, fixture: async (method) => {
@@ -218,7 +222,7 @@ try {
   await page.getByRole('menuitem', { name: 'Sign out' }).waitFor({ state: 'hidden' })
   await page.waitForFunction(() => document.activeElement?.classList.contains('account-trigger'))
   await touch
-  await page.getByRole('navigation', { name: 'Account navigation' }).getByRole('link', { name: 'Preferences' }).click()
+  await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Preferences' }).click()
   await page.getByRole('heading', { name: 'Preferences' }).waitFor()
   assert.equal(await page.getByRole('heading', { name: 'Preferences' }).evaluate((el) => document.activeElement === el), true)
   await choose(page, 'Appearance', 'Dark')
@@ -228,9 +232,9 @@ try {
   await page.reload()
   await page.getByRole('heading', { name: 'Настройки интерфейса' }).waitFor()
   assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, document.documentElement.dataset.mantineColorScheme]), ['ru', 'dark'])
-  const registryPreferences = ['endpoints', 'models', 'pools'].map((kind) => `ks-workbench:${kind}-detail`)
+  const registryPreferences = ['models', 'pools'].map((kind) => `ks-workbench:${kind}-detail`)
   assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).sort()), [
-    'ks-workbench:appearance', 'ks-workbench:language', 'ks-workbench:shell-explorer', 'ks-workbench:users-detail', ...registryPreferences,
+    'ks-workbench:appearance', 'ks-workbench:language', 'ks-workbench:shell-explorer', ...registryPreferences,
   ].sort())
   assert.deepEqual(await page.evaluate((keys) => keys.map((key) => JSON.parse(localStorage.getItem(key))), registryPreferences),
     registryPreferences.map(() => ({ version: 1, width: 360, open: true })))
@@ -239,12 +243,12 @@ try {
   await page.screenshot({ path: `${visual}/preferences-ru-dark-1440x900.png` })
 
   stage = 'visual matrix and responsive layout'
-  await page.getByRole('navigation', { name: 'Разделы учётной записи' }).getByRole('link', { name: 'Моя учётная запись' }).click()
+  await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('link', { name: 'Моя учётная запись' }).click()
   await page.getByRole('heading', { name: 'Моя учётная запись' }).waitFor()
   for (const [width, height] of viewports) {
     await page.setViewportSize({ width, height })
     await checkLayout(page)
-    assert.ok(await page.locator('.statusbar').evaluate((node) => node.getBoundingClientRect().bottom <= innerHeight))
+    assert.ok(await page.locator('.topbar').evaluate((node) => node.getBoundingClientRect().bottom <= innerHeight))
     await page.screenshot({ path: `${visual}/account-ru-dark-${width}x${height}.png` })
   }
   await checkA11y(page)
@@ -264,8 +268,8 @@ try {
   await page.screenshot({ path: `${visual}/account-ru-dark-zoom200.png` })
   await zoom(1)
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.locator('.title-actions').getByRole('button', { name: 'Показать навигацию' }).click()
-  await page.getByRole('navigation', { name: 'Разделы учётной записи' }).getByRole('link', { name: 'Настройки интерфейса' }).click()
+  await page.getByRole('button', { name: 'Показать навигацию' }).click()
+  await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('link', { name: 'Настройки интерфейса' }).click()
   await choose(page, 'Оформление', 'Светлое')
   await checkLayout(page)
   await checkA11y(page)
@@ -277,8 +281,8 @@ try {
   await peer.goto(`${origin}/account`)
   await peer.getByRole('heading', { name: 'Моя учётная запись' }).waitFor()
   await page.bringToFront()
-  await page.locator('.title-actions').getByRole('button', { name: 'Показать навигацию' }).click()
-  await page.getByRole('navigation', { name: 'Разделы учётной записи' }).getByRole('link', { name: 'Моя учётная запись' }).click()
+  await page.getByRole('button', { name: 'Показать навигацию' }).click()
+  await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('link', { name: 'Моя учётная запись' }).click()
   await page.route('**/api/identity/logout', (route) => route.abort('failed'))
   await page.getByRole('button', { name: 'Выйти', exact: true }).click()
   await page.getByRole('heading', { name: 'Выход не подтверждён' }).waitFor()
@@ -380,9 +384,17 @@ try {
 } catch (error) {
   // Report only a fixed stage and axe rule IDs; errors can contain selectors, payloads or proof-bearing URLs.
   const ruleIds = /^Accessibility rules: [a-z0-9,-]+$/.test(error?.message ?? '') ? ` (${error.message})` : ''
-  const testLine = String(error?.stack ?? '').match(/(?:workbench|admin-users|admin-teams|admin-links|users-workbench|profile|account-entry|controls|model-pools|model-endpoints|model-bindings|model-verification)\.mjs:\d+/)?.[0]
+  const testLine = String(error?.stack ?? '').match(/(?:workbench|admin-users|admin-teams|admin-links|users-workbench|profile|account-entry|controls|model-pools|r2-exemplars|model-endpoints|model-bindings|model-verification)\.mjs:\d+/)?.[0]
   const endpointLine = String(error?.stack ?? '').match(/model-endpoints\.mjs:\d+/)?.[0]
   console.error(`FAIL Workbench browser workflow: ${stage}${ruleIds}${testLine ? ` [${testLine}]` : ''}${endpointLine && endpointLine !== testLine ? ` [${endpointLine}]` : ''}`)
+  if (process.argv.includes('--endpoints-only') && page) {
+    // Only the isolated synthetic slot; never dump page text, payloads, or browser console.
+    const states = await page.locator('.section-nav a').evaluateAll(nodes => nodes.map(node => ({ active: node.matches('[aria-current="page"]'), visible: !!node.getClientRects().length }))).catch(() => [])
+    const modal = await page.getByRole('dialog').count().catch(() => -1)
+    const route = new URL(page.url()).pathname
+    const ui = await page.evaluate(() => [document.documentElement.lang, document.documentElement.dataset.mantineColorScheme, !!document.querySelector('.workbench')]).catch(() => [])
+    console.error('R2 browser failure state:', JSON.stringify({ states, modal, route, ui, error: error?.name }))
+  }
   process.exitCode = 1
 } finally {
   await context?.close()

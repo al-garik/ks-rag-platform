@@ -48,7 +48,7 @@ export async function verifyAdminTeams({ origin, page, peer, context, username, 
   await choose(page, 'Appearance', 'Light')
   await page.getByRole('link', { name: 'Admin', exact: true }).click()
   await heading('Users').waitFor()
-  if (!await page.getByRole('link', { name: 'Teams', exact: true }).isVisible()) await button('Show explorer').click()
+  if (!await page.getByRole('link', { name: 'Teams', exact: true }).isVisible()) await button('Show navigation').click()
   await page.getByRole('link', { name: 'Teams', exact: true }).click()
   await heading('Teams').waitFor()
   await page.getByText('No teams yet. Create a team to start adding members.').waitFor()

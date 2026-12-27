@@ -108,7 +108,7 @@ export async function verifyAdminLinks({ origin, page, context, browser, adminLo
     await page.screenshot({ path: `${visual}/users-en-light-3440.png` })
     stage('Invitations: readable ultrawide ledger and aligned filter toolbar')
     const nav = page.getByRole('link', { name: 'Invitations', exact: true })
-    if (!await nav.isVisible()) await button('Show explorer').click()
+    if (!await nav.isVisible()) await button('Show navigation').click()
     await nav.click()
     await page.getByRole('heading', { name: 'Invitations', exact: true }).waitFor()
     await bounded(page.locator('.links-lead:visible'))

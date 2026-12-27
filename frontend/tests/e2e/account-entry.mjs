@@ -139,7 +139,7 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
     await signIn(peer, otherUser, otherInvite.password, 200)
 
     reportStage('password form clears when passive verification observes another account')
-    await page.getByRole('navigation', { name: 'Account navigation' }).getByRole('link', { name: 'Security' }).click()
+    await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Security' }).click()
     await page.locator('input[name=current]').fill(invite.password)
     await page.locator('input[name=password]').fill(newPass)
     await page.locator('input[name=confirm]').fill(newPass)
@@ -173,7 +173,7 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
     await page.goto(`${origin}/account/preferences`)
     await choose(page, 'Appearance', 'Dark')
     await choose(page, 'Language', 'Русский')
-    await page.getByRole('navigation', { name: 'Разделы учётной записи' }).getByRole('link', { name: 'Безопасность' }).click()
+    await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('link', { name: 'Безопасность' }).click()
     for (const [width, height] of viewports) {
       await page.setViewportSize({ width, height })
       await checkLayout(page)
@@ -196,7 +196,7 @@ export async function verifyAccountEntry({ origin, context, page, chromium, chec
     assert.equal(await setZoom(1), 1)
     await page.goto(`${origin}/account/preferences`)
     await choose(page, 'Язык', 'English')
-    await page.getByRole('navigation', { name: 'Account navigation' }).getByRole('link', { name: 'Security' }).click()
+    await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Security' }).click()
     const fillChange = async (current, replacement, confirm = replacement) => {
       await page.locator('input[name=current]').fill(current)
       await page.locator('input[name=password]').fill(replacement)

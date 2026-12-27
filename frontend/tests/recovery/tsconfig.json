@@ -1,4 +1,4 @@
 {
   "extends": "../../tsconfig.json",
-  "include": ["fixture.tsx"]
+  "include": ["fixture.tsx", "catalogue.tsx"]
 }

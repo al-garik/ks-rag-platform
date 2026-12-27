@@ -13,7 +13,8 @@
     "preview": "vite preview --config frontend/vite.config.ts",
     "test:config": "node --test frontend/vite.config.test.mjs",
     "test:e2e": "python3 scripts/dev.py test-e2e",
-    "test:layout": "node frontend/tests/layout/layout.mjs"
+    "test:layout": "node frontend/tests/layout/layout.mjs",
+    "test:catalogue": "node frontend/tests/recovery/catalogue.mjs"
   },
   "dependencies": {
     "@mantine/core": "9.9.1",

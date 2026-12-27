@@ -27,8 +27,13 @@ export function ProfileForm({ account, save, signOut, registerSignOutGuard }: {
   const toast = useFeedback()
   const [invalid, setInvalid] = useState<'display_name' | 'contact_email' | 'avatar'>()
   const attempt = useAttempt()
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => (dirty || attempt.busy)
-    && currentLocation.pathname !== nextLocation.pathname)
+  const blockedFrom = useRef<HTMLElement | null>(null)
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    if ((!dirty && !attempt.busy) || currentLocation.pathname === nextLocation.pathname) return false
+    const active = document.activeElement
+    if (active instanceof HTMLElement && !active.closest('[role=dialog]')) blockedFrom.current = active
+    return true
+  })
   useBeforeUnload((event) => { if (dirty || attempt.busy) event.preventDefault() })
 
   const signingOut = signOutRequested && blocker.state !== 'blocked'
@@ -68,7 +73,14 @@ export function ProfileForm({ account, save, signOut, registerSignOutGuard }: {
   function stay() {
     leaveAfterSave.current = undefined
     setSignOutRequested(false)
-    blocker.reset?.()
+    if (blocker.state === 'blocked') {
+      const target = blockedFrom.current
+      blockedFrom.current = null
+      blocker.reset()
+      requestAnimationFrame(() => {
+        if (target?.isConnected && target.getClientRects().length) target.focus({ preventScroll: true })
+      })
+    }
   }
   function saveAndLeave() {
     const element = form.current

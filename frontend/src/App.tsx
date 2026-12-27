@@ -14,10 +14,11 @@ import { EndpointWorkspace, endpointsRoute } from './model-registry/EndpointWork
 import { ModelsWorkspace, modelsRoute } from './model-registry/ModelsWorkspace'
 import { useRegistryDetails } from './model-registry/RegistrySplit'
 import { PoolWorkspace, modelServicesRoute } from './model-registry/PoolWorkspace'
-import { useAdminTask, useUsersLayout, useUsersTask } from './people/users-layout'
+import { useAdminTask, useUsersTask } from './people/users-layout'
 import type { Snapshot } from './identity/api'
 import { IconButton } from './shared/overlays'
-import { Workbench } from './workbench/Workbench'
+import { Workbench, type NavigationGroup } from './workbench/Workbench'
+import { SectionNav } from './shared/composition'
 import { AccountPage, PreferencesPage, type AccountContext } from './identity/AccountSettings'
 import { Callout, EntryFrame, Heading, NavButton, PreferencesProvider } from './shared/ui'
 
@@ -58,7 +59,7 @@ function Protected() {
 // Built-in feature composition belongs at the route/session boundary, not in the shell or the split engine.
 function SignedIn({ snapshot }: { snapshot: Snapshot }) {
   const { signOut, activity, saveProfile, profileSaving, verify, reauthenticate, adminCommand, teamChange, linkChange, poolChange, endpointChange, modelConfigChange } = useIdentity()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const { t } = useTranslation()
   const [focused, setFocused] = useState(false)
   const navigate = useNavigate()
@@ -68,21 +69,29 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
   const users = useUsersTask(canAdmin)
   const teams = useAdminTask(teamsRoute, canAdmin)
   const invitations = useAdminTask(invitationsRoute, canAdmin)
-  const activeAdmin = invitations.active ? 'invitations' : teams.active ? 'teams' : users.active ? 'users' : undefined
-  const adminActive = !!activeAdmin
+  const adminActive = users.active || teams.active || invitations.active
   const pools = useAdminTask(modelServicesRoute, canAdmin)
   const endpointActive = pools.active && pathname === endpointsRoute
   const modelsActive = pools.active && pathname === modelsRoute
-  const [lastAdmin, rememberAdmin] = useState<'users' | 'teams' | 'invitations'>('users')
-  useLayoutEffect(() => {
-    if (activeAdmin) rememberAdmin(activeAdmin)
-  }, [activeAdmin])
-  const adminHref = { users, teams, invitations }[activeAdmin ?? lastAdmin].href
-  const layout = useUsersLayout(users.active && !!users.id, focused, () => setFocused(false))
   const poolDetails = useRegistryDetails('pools', focused, () => setFocused(false))
-  const endpointDetails = useRegistryDetails('endpoints', focused, () => setFocused(false))
   const modelDetails = useRegistryDetails('models', focused, () => setFocused(false))
-  const registryLayout = modelsActive ? modelDetails : endpointActive ? endpointDetails : poolDetails
+  const registryLayout = modelsActive ? modelDetails : poolDetails
+  const [lastServices, setLastServices] = useState(endpointsRoute)
+  useLayoutEffect(() => { if (pools.active) setLastServices(pathname + search) }, [pathname, search, pools.active])
+  const legacyRegistry = pools.active && !endpointActive
+  const canFocusWorkspace = pathname === '/account' || (legacyRegistry && registryLayout.hasDetail)
+  useLayoutEffect(() => { setFocused(false) }, [pathname])
+  const navigation: NavigationGroup[] = [{ label: 'workspaceNav', links: [
+    { href: '/account', label: 'myAccount', icon: 'account', end: true },
+    ...(pathname.startsWith('/account') ? [
+      { href: '/account/security', label: 'security' as const, end: true },
+      { href: '/account/preferences', label: 'preferences' as const, end: true },
+    ] : []),
+  ] }]
+  if (canAdmin) navigation.push({ label: 'peopleAccess', links: [
+    { href: users.href, label: 'users', icon: 'users' }, { href: teams.href, label: 'teams', icon: 'team' },
+    { href: invitations.href, label: 'invitations', icon: 'link' },
+  ] }, { label: 'servicesNav', links: [{ href: pools.active ? pathname + search : lastServices, label: 'modelServices', icon: 'server' }] })
   const signOutGuard = useRef<(() => void) | null>(null)
   const registerSignOutGuard = useCallback((guard: () => void) => {
     signOutGuard.current = guard
@@ -93,43 +102,31 @@ function SignedIn({ snapshot }: { snapshot: Snapshot }) {
     else void signOut()
   }
   const context = { account: snapshot.account, requestSignOut, signOut, registerSignOutGuard, saveProfile, profileSaving } satisfies AccountContext
-  return <Workbench account={context.account} signOut={requestSignOut} profileSaving={profileSaving} activity={activity} focused={focused} setFocused={setFocused}
-    activeLinks={[
-      { href: '/account', label: 'account', icon: 'account', active: pathname.startsWith('/account') },
-      ...(canAdmin ? [{ href: adminHref, label: 'adminNav', icon: 'users', active: adminActive } as const,
-        { href: endpointsRoute, label: 'modelServices', icon: 'server', active: pools.active } as const] : []),
-    ]}
-    explorer={pools.active ? { label: 'modelServices', heading: 'modelServices', links: [
-      { href: endpointsRoute, label: 'endpoints', end: true },
-      { href: modelsRoute, label: 'modelRegistryTitle', end: true },
-      { href: modelServicesRoute, label: 'capacityPools', end: true },
-    ] } : adminActive ? { label: 'adminNavigation', heading: 'peopleAccess', links: [
-      { href: users.href, label: 'users', icon: 'users' }, { href: teams.href, label: 'teams', icon: 'team' },
-      { href: invitations.href, label: 'invitations' },
-    ] } : {
-      label: 'accountNav', heading: 'account', links: [
-        { href: '/account', label: 'myAccount', icon: 'account', end: true },
-        { href: '/account/security', label: 'security' }, { href: '/account/preferences', label: 'preferences' },
-      ],
-    }}
-    titleActions={pools.active && registryLayout.hasDetail ? <IconButton icon="detail" label={t(registryLayout.open ? 'registryHideDetails' : 'registryShowDetails')}
-      aria-expanded={registryLayout.open} aria-controls={modelsActive ? 'models-inspector' : endpointActive ? 'endpoint-inspector' : 'pool-assignments'}
-      onClick={() => { if (registryLayout.open) registryLayout.hide(); else registryLayout.show() }} /> : users.active && users.id && <IconButton icon="detail" label={t(layout.detailOpen ? 'hideUserDetails' : 'showUserDetails')}
-      aria-expanded={layout.detailOpen} aria-controls="users-detail" onClick={() => layout.show(!layout.detailOpen)} />}
-    resetTaskLayout={users.active ? layout.reset : pools.active ? registryLayout.reset : undefined}>
-    {users.mounted && <div hidden={!users.active} className="users-task"><AdminUsers active={users.active} id={users.id} layout={layout}
+  return <Workbench account={context.account} signOut={requestSignOut} profileSaving={profileSaving} activity={activity}
+    navigation={navigation} focused={canFocusWorkspace && focused} setFocused={canFocusWorkspace ? setFocused : undefined}
+    titleActions={legacyRegistry && registryLayout.hasDetail && <IconButton icon="detail" label={t(registryLayout.open ? 'registryHideDetails' : 'registryShowDetails')}
+      aria-expanded={registryLayout.open} aria-controls={modelsActive ? 'models-inspector' : 'pool-assignments'}
+      onClick={() => { if (registryLayout.open) registryLayout.hide(); else registryLayout.show() }} />}
+    resetTaskLayout={legacyRegistry ? registryLayout.reset : undefined}>
+    {users.mounted && <div hidden={!users.active} className="users-task"><AdminUsers active={users.active} id={users.id}
       snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} command={adminCommand} /></div>}
     {teams.mounted && <div hidden={!teams.active} className="teams-task"><AdminTeams active={teams.active} id={teams.id}
       snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={teamChange} /></div>}
     {invitations.mounted && <div hidden={!invitations.active} className="links-task"><AdminLinks active={invitations.active}
       kind={invitations.id === 'recovery' ? 'recovery' : 'invitations'} snapshot={snapshot} verify={verify}
       reauthenticate={reauthenticate} change={linkChange} /></div>}
-    {pools.mounted && <div hidden={!pools.active || endpointActive || modelsActive} className="pools-task"><PoolWorkspace layout={poolDetails} active={pools.active && !endpointActive && !modelsActive}
-      snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={poolChange} onAddEndpoint={(pool) => { setAddForPool(pool); void navigate(endpointsRoute) }} /></div>}
-    {pools.mounted && <div hidden={!endpointActive} className="pools-task"><EndpointWorkspace layout={endpointDetails} active={endpointActive}
-      snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={endpointChange} addFor={addForPool} consumeAddFor={consumeAddForPool} modelChange={modelConfigChange} /></div>}
-    {pools.mounted && <div hidden={!modelsActive} className="pools-task"><ModelsWorkspace layout={modelDetails} active={modelsActive}
-      snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={modelConfigChange} /></div>}
+    {pools.mounted && <div className="registry-area" hidden={!pools.active}>
+      <div className="registry-navigation"><div className="admin-page"><SectionNav label={t('serviceSections')} links={[
+        { to: endpointsRoute, label: t('serviceConnections') }, { to: modelsRoute, label: t('modelRegistryTitle') },
+        { to: modelServicesRoute, label: t('capacityPools') },
+      ]} /></div></div>
+      <div hidden={!pools.active || endpointActive || modelsActive} className="pools-task"><PoolWorkspace layout={poolDetails} active={pools.active && !endpointActive && !modelsActive}
+        snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={poolChange} onAddEndpoint={(pool) => { setAddForPool(pool); void navigate(endpointsRoute) }} /></div>
+      <div hidden={!endpointActive} className="pools-task"><EndpointWorkspace active={endpointActive}
+        snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={endpointChange} addFor={addForPool} consumeAddFor={consumeAddForPool} modelChange={modelConfigChange} /></div>
+      <div hidden={!modelsActive} className="pools-task"><ModelsWorkspace layout={modelDetails} active={modelsActive}
+        snapshot={snapshot} verify={verify} reauthenticate={reauthenticate} change={modelConfigChange} /></div>
+    </div>}
     {!adminActive && !pools.active && <div className="settings-workspace" key={pathname}><Outlet context={context} /></div>}
   </Workbench>
 }
